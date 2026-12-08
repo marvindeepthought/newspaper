@@ -51,7 +51,7 @@ jobs:
       - run: pip install --require-hashes -r requirements-ci.txt
       - run: ruff check .
       - run: mypy
-      - run: pytest
+      - run: python -m pytest
 
   app:
     needs: changes
