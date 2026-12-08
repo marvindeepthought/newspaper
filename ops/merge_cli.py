@@ -71,9 +71,10 @@ def gather(number: int, pr: dict[str, object]) -> PRState:
     compare = guard_cli.api(f"compare/main...{head}")
     behind = int(str(compare.get("behind_by", 1))) if isinstance(compare, dict) else 1
     mergeable = pr.get("mergeable")
+    again = guard_cli.api(f"pulls/{number}")  # a push during the reads above must hold the PR
     return PRState(
         number=number,
-        head_sha=head,
+        head_sha=guard_cli.head_sha(again) if isinstance(again, dict) else "",
         checked_sha=head,
         risk=level,
         guard_ok=ok,

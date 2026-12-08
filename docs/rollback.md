@@ -15,7 +15,7 @@
 
 ## Kill switch for auto-merge 🆕
 
-- 🆕 **Stop every agent merge at once:** Actions → `merger` → "Disable workflow" (his login). Every merge is his again. Re-enable the same way.
+- 🆕 **Stop the merger at once:** Actions → `merger` → "Disable workflow" (his login). The app then merges nothing. Agents acting as his account could still merge by his admin bypass, which only CLAUDE.md forbids (docs/known-limits.md). Re-enable the same way.
 - 🆕 **Turn auto-merge off in code:** a PR setting `enabled: false` in `config/automerge.yaml` (high risk, so his merge). The merger keeps running as a dry run and logs why each PR is held.
 - 🆕 **Revoke the app:** Settings → GitHub Apps → the merger app → Uninstall, or remove it from the `main` ruleset's bypass list. The `merger` job then fails at the token step and merges nothing.
 

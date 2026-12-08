@@ -52,8 +52,9 @@
 - 🆕 **Off until his card.** `config/automerge.yaml` on main says `enabled: false`; until he flips it (after M1 to M5 have run, 7 days of digests and 3 full-loop PRs), the merger is a dry run that logs why each PR is held.
 - 🆕 **It doesn't trust statuses.** The `guard` and `risk` statuses can be forged by a PR's own workflow, so the merger recomputes both with main's code. CI is read from workflow runs by name (`ops/expected-checks.txt`); a PR adding a workflow named `ci` would be high risk anyway (`.github/`), so it's never auto-merged.
 - 🆕 **The reviewer check is a convention, not a gate.** The `reviewer` status is posted by an agent with the same GitHub identity as the builders, so a builder could post it. The merger requires it, but it proves only that the loop was followed, not that a separate reviewer approved.
-- 🆕 **Whether the agents' own access counts as the admin bypass is unverified.** Testing it needs a real merge, which agents never do. The ruleset API shows no bypass actors to this session. Agents never call the merge API; only the merger job does, with the app token.
+- 🆕 **Agents can bypass the ruleset themselves (live test, 8 Dec).** The `main` ruleset (29022159) gives the Repository admin role bypass `always`, and the API reports `current_user_can_bypass: always` for the agents' access, because agents act as his account. So agents could merge or push to main with no app; only CLAUDE.md stops them. Raised with him on a card. Setting the admin bypass to pull requests only would at least stop direct pushes.
 - 🆕 **The app's key can merge any PR** while it's on the bypass list. It lives only in the `merger` environment (main only) and is read only by the `merge` job, which runs only when `decide` picked a PR. The merge call is pinned to the checked SHA, so a push after the check makes GitHub refuse it.
 - 🆕 **Up to date means 0 commits behind main.** Agents must merge main into their branch; nothing does it for them.
-- 🆕 **Speed.** It runs when `ci` or `guard` finishes and hourly. A merge may wait up to an hour.
+- 🆕 **Speed.** It runs when `ci` or `guard` finishes and hourly; one run at a time, with at most one waiting. A merge may wait up to an hour.
+- 🆕 **Unverified until the first run:** the `merger` environment's main-only branch rule (the API is closed to agents) and the `create-github-app-token` v3.4.0 inputs.
 
