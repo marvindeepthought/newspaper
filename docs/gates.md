@@ -15,7 +15,7 @@
 | # | Gate | Why | How it reaches him | In this repo |
 | --- | --- | --- | --- | --- |
 | G1 | The brief, PRD, tech design, this gate list, and any change to a **Locked:** line | He owns what gets built | Card; the doc's PR | `docs/` changes merge only with his review |
-| G2 | Which issues are `ready` | The issue is the agent's contract | He applies the `ready` label | Agents never apply `ready` |
+| G2 | Which issues exist and what they say (🆕 8 Dec: agents apply `ready` themselves to issues from the approved list once their dependencies have merged) | The issue is the agent's contract | He approves the issue list and any new or changed issue | New or changed issues come to him first |
 | G3 | Every merge to `main` (see merge policy) | His bypass click is the only thing that merges, so it is the enforcer | PR link in the thread; merges batched | Ruleset on `main`; `CLAUDE.md`: agents never merge |
 | G4 | Changes to `.github/`, `tests/acceptance/`, `pipeline/eval/heldout/`, `pipeline/eval/bars.yaml`, 🆕 `config/testset/`, `ops/` | An agent could weaken its own tests or reach the live key | He adds `approved-by-owner`. Agents never add or remove `approved-by-owner` or `ready` (agents post as his account, so a label they add would look like his). After he labels a PR, any further push to it needs a new card | `guard` check + CODEOWNERS |
 | G5 | Anything that spends money or raises a cap: the $1 run cap, $15 month cap, Console limits ($10 prod, $5 dev), any paid plan, a domain | Irreversible spend | Card | Meter refuses past the caps |
