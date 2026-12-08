@@ -94,9 +94,10 @@ def labelled_sha(number: int) -> str | None:
         assert isinstance(data, dict)
         runs = data.get("workflow_runs", [])
         for run in runs:  # newest first
-            # Only runs of main's own copy count: a pull request into another
-            # branch runs that branch's guard.yml, which could fake a title.
-            if run.get("head_branch") != MAIN or not on_main(str(run.get("head_sha", ""))):
+            # Only runs for this PR while it targeted main count. A pull request
+            # into another branch runs that branch's guard.yml, which could fake
+            # a title (docs/known-limits.md).
+            if not into_main(run, number):
                 continue
             parts = (run.get("display_title") or "").split()
             if (
@@ -120,15 +121,21 @@ def git(*args: str) -> str:
     ).stdout
 
 
-def on_main(sha: str) -> bool:
-    """Whether `sha` is a commit on main (the checkout must have main's full history)."""
-    if not re.fullmatch(r"[0-9a-f]{40}", sha):
+def into_main(run: dict[str, object], number: int) -> bool:
+    """Whether a workflow run belongs to pull request `number` with base branch main.
+
+    For pull_request_target runs, GitHub sets head_branch and head_sha to the
+    pull request's head, so the base is read from the run's pull_requests list.
+    """
+    prs = run.get("pull_requests")
+    if not isinstance(prs, list):
         return False
-    try:
-        git("merge-base", "--is-ancestor", sha, "HEAD")
-    except subprocess.CalledProcessError:
-        return False
-    return True
+    for pr in prs:
+        if isinstance(pr, dict) and pr.get("number") == number:
+            base = pr.get("base")
+            if isinstance(base, dict) and base.get("ref") == MAIN:
+                return True
+    return False
 
 
 def fetch(sha: str, number: int) -> bool:

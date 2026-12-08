@@ -4,17 +4,23 @@ from __future__ import annotations
 from ops import guard_cli
 
 SHA = "a" * 40
-MAIN_SHA = "b" * 40
 
 
-def run(title: str, branch: str = "main", head: str = MAIN_SHA) -> dict:
-    # Shape of a GitHub workflow run: `name` is the workflow, `display_title` the run-name.
-    return {"name": "guard", "display_title": title, "head_branch": branch, "head_sha": head}
+def run(title: str, base: str = "main", number: int = 7) -> dict:
+    # Shape of a GitHub pull_request_target run, as seen live on 8 Dec: `name` is the
+    # workflow, `display_title` the run-name, head_branch/head_sha are the PR's head,
+    # and the base branch is only in pull_requests.
+    return {
+        "name": "guard",
+        "display_title": title,
+        "head_branch": "claude/some-branch",
+        "head_sha": SHA,
+        "pull_requests": [{"number": number, "base": {"ref": base}}],
+    }
 
 
 def stub(monkeypatch, runs: list[dict]) -> None:
     monkeypatch.setattr(guard_cli, "api", lambda path: {"workflow_runs": runs})
-    monkeypatch.setattr(guard_cli, "on_main", lambda sha: sha == MAIN_SHA)
 
 
 def test_finds_newest_labeled_run_for_this_pr(monkeypatch):
@@ -31,10 +37,11 @@ def test_ignores_other_prs_and_other_labels(monkeypatch):
     assert guard_cli.labelled_sha(7) is None
 
 
-def test_ignores_runs_not_on_main(monkeypatch):
+def test_ignores_runs_whose_pr_targets_another_branch(monkeypatch):
     stub(monkeypatch, [
-        run(f"guard 7 labeled approved-by-owner {SHA}", branch="side"),
-        run(f"guard 7 labeled approved-by-owner {SHA}", head="e" * 40),
+        run(f"guard 7 labeled approved-by-owner {SHA}", base="side"),
+        {**run(f"guard 7 labeled approved-by-owner {SHA}"), "pull_requests": []},
+        run(f"guard 7 labeled approved-by-owner {SHA}", number=8),
     ])
     assert guard_cli.labelled_sha(7) is None
 
@@ -49,8 +56,7 @@ def test_ignores_malformed_titles(monkeypatch):
 
 
 def test_reads_display_title_not_workflow_name(monkeypatch):
-    stub(monkeypatch, [{"name": f"guard 7 labeled approved-by-owner {SHA}", "display_title": "x",
-                        "head_branch": "main", "head_sha": MAIN_SHA}])
+    stub(monkeypatch, [{**run("x"), "name": f"guard 7 labeled approved-by-owner {SHA}"}])
     assert guard_cli.labelled_sha(7) is None
 
 
