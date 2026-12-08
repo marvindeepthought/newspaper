@@ -31,7 +31,11 @@
 ## Risk rating, added by M1 🆕
 
 - 🆕 **It is a commit status, not a label.** Main's guard run posts status `risk` (always state success; the description starts `high` or `low` with the reasons). Labels would look like his (agents post as his account), so none are used. M2 reads the status from the `guard.yml` run, not by name, for the same forging reason as the guard.
-- 🆕 **"Ready issue"** means the PR body says `Closes #N` (or fixes/resolves) for an open issue with `ready`. A PR with no such line rates high.
+- 🆕 **"Ready issue"** means the PR body's `Issue: <ID>` line names an open issue labelled `ready` whose title starts with that ID. A PR with no such line, or when the lookup fails, rates high. Since agents apply `ready` themselves (G2), this is a convention, not a check on him.
+- 🆕 **Weakened tests.** Adding tests under `pipeline/` or `app/src/` stays low; deleting a test file or removing an assertion line from one rates high. Editing an assertion in place to something weaker is not caught.
+- 🆕 **Content checks are pattern lists** (URLs, hosts, IPs, secret-like strings, skip markers). Broad on purpose (`token` alone rates high), so false highs are expected; a novel pattern can still slip through.
+- 🆕 **"Main's copy" is structural.** The rating runs in `guard.yml` on `workflow_run`, which uses main's files; no unit test can show that. The first live run on a PR that edits `ops/risk.py` proves it.
+- 🆕 **Each run first posts `risk` = high ("rating in progress")**, so an old `low` never stands while a run decides or after it errors.
 - 🆕 **Content checks read the API's patches.** A file with no patch (binary or too big) rates high.
 - 🆕 **Launch flag** is `config/launch.yaml` on main (`launched: false`). Missing or unreadable means launched, so everything rates high. Flip it at launch (a `config/` change, so high risk and his merge).
 - 🆕 **Rating only, no effect yet.** Nothing reads `risk` until M2's enforcer.

@@ -204,7 +204,8 @@ def find_prs(run: dict[str, object]) -> list[int]:
     return sorted(numbers)
 
 
-CLOSES = re.compile(r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#(\d+)", re.I)
+ISSUE_LINE = re.compile(r"^\s*Issue:\s*([A-Za-z]\d+[a-z]?)\s*$", re.M)
+ASSERTION = re.compile(r"\bassert\b|\bexpect\(|\.toBe|\.toEqual|pytest\.raises")
 LAUNCH_FILE = "config/launch.yaml"
 UNREADABLE = "(a file's diff could not be read)"
 
@@ -223,18 +224,40 @@ def added_lines(files: list[dict[str, object]]) -> tuple[str, ...]:
     return tuple(out)
 
 
+def weakened_tests(files: list[dict[str, object]]) -> list[str]:
+    """Test files deleted, or test files losing an assertion. Adding tests stays low risk."""
+    out: list[str] = []
+    for f in files:
+        name = str(f.get("filename", ""))
+        old = str(f.get("previous_filename") or name)
+        if not (risk.TEST_FILE.search(name) or risk.TEST_FILE.search(old)):
+            continue
+        if f.get("status") in ("removed", "renamed") and risk.TEST_FILE.search(old):
+            if f.get("status") == "removed" or not risk.TEST_FILE.search(name):
+                out.append(f"removes a test file: {old}")
+                continue
+        patch = f.get("patch")
+        if not isinstance(patch, str):
+            continue
+        if any(ASSERTION.search(line) for line in patch.splitlines() if line.startswith("-")):
+            out.append(f"removes an assertion: {name}")
+    return out
+
+
 def ready_issue(pr: dict[str, object]) -> bool:
-    """True if the PR body closes an open issue that carries `ready`."""
-    for n in CLOSES.findall(str(pr.get("body") or "")):
-        issue = api(f"issues/{n}")
-        if (
-            isinstance(issue, dict)
-            and issue.get("state") == "open"
-            and "pull_request" not in issue
-            and any(isinstance(x, dict) and x.get("name") == "ready" for x in issue.get("labels") or [])
-        ):
-            return True
-    return False
+    """True if the PR body's `Issue: <ID>` line names an open issue carrying `ready` (title starts with the ID).
+    Any error counts as not ready."""
+    m = ISSUE_LINE.search(str(pr.get("body") or ""))
+    if not m:
+        return False
+    want = m.group(1).upper()
+    try:
+        issues = pages("issues?labels=ready&state=open", limit=5)
+    except Exception:
+        return False
+    return any(
+        "pull_request" not in i and str(i.get("title", "")).split(" ", 1)[0].upper() == want for i in issues
+    )
 
 
 def launched(path: str = LAUNCH_FILE) -> bool:
@@ -251,7 +274,7 @@ def rate_pr(number: int, pr: dict[str, object]) -> tuple[str, list[str]]:
     files = file_list(number, int(str(pr.get("changed_files", 0))))
     added = added_lines(files)
     change = risk.Change(paths_of(files), added, ready_issue(pr), launched())
-    why = risk.reasons(change)
+    why = risk.reasons(change) + weakened_tests(files)
     if UNREADABLE in added:
         why.append("a file's diff could not be read")
     return ("high" if why else "low"), why
@@ -319,6 +342,7 @@ def main() -> int:
         return 1
     # Pending first, so no earlier verdict stands while this run decides.
     set_status(head, "pending", "Guard running")
+    set_risk(head, "high", ["rating in progress"])
     try:
         prs: list[tuple[int, dict[str, object]]] = []
         for number in find_prs(run):
@@ -335,7 +359,6 @@ def main() -> int:
             print("Guard: a pull request has moved on; a newer run judges the new head.")
             return 0
         verdicts = [(number, *judge(number, head, pr)) for number, pr in prs]
-        rated = [rate_pr(number, pr) for number, pr in prs]
     except Exception as e:  # fail closed, one line, no secrets
         set_status(head, "error", "Guard could not decide")
         print(f"Guard could not decide: {escape(type(e).__name__)}: {escape(str(e))[:300]}")
@@ -356,6 +379,10 @@ def main() -> int:
             first = first or (f"#{number}: {messages[0]}" if messages else f"#{number} failed")
     set_status(head, "success" if ok_all else "failure", first or "Guard passed")
     # M1: the risk rating, from main's copy of ops/risk.py. High if any PR on this commit rates high.
+    try:
+        rated = [rate_pr(number, pr) for number, pr in prs]
+    except Exception as e:
+        rated = [("high", [f"could not rate: {escape(type(e).__name__)}"])]
     high = [r for r in rated if r[0] != "low"]
     try:
         set_risk(head, "high" if high else "low", high[0][1] if high else [])

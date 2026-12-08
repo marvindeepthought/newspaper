@@ -39,12 +39,27 @@ HIGH_PATHS: tuple[str, ...] = (
     "app/src/events",
     "app/src/export",
 )
-HIGH_NAMES = re.compile(r"(^|/)(conftest\.py|.*\.lock|.*lock\.json|requirements.*\.txt|setup\.(py|cfg))$")
+HIGH_NAMES = re.compile(
+    r"(^|/)(conftest\.py|.*\.lock|.*lock\.json|requirements.*\.(txt|in)|setup\.(py|cfg)|pyproject\.toml|package\.json"
+    r"|tsconfig.*\.json|(vite|vitest|playwright|eslint)\.config\.\w+|\.env.*)$"
+)
+TEST_FILE = re.compile(r"(^|/)tests?/|(^|/)fixtures/|(^|/)test_[^/]*$|_test\.py$|\.(test|spec)\.\w+$")
 LOW_PREFIXES: tuple[str, ...] = ("pipeline/", "app/src/")
 
-URL = re.compile(r"https?://|\b[a-z0-9-]+\.(com|org|net|io|dev|in|co\.uk|ai)\b", re.I)
-SECRET = re.compile(r"(api[_-]?key|secret|token|password|passwd|sk-ant-|ghp_|github_pat_)", re.I)
-SKIP = re.compile(r"(pytest\.mark\.(skip|xfail)|\.skip\(|\.only\(|test\.fail\(|xit\(|it\.skip|describe\.skip)")
+URL = re.compile(
+    r"[a-z][a-z0-9+.-]*://|(^|[\s'\"(])//[a-z0-9-]+\.|\b\d{1,3}(\.\d{1,3}){3}\b"
+    r"|\b[a-z0-9-]+\.(com|org|net|io|dev|in|uk|lk|news|ai|app|co|me|info|xyz)\b",
+    re.I,
+)
+SECRET = re.compile(
+    r"(api[_-]?key|secret|token|password|passwd|sk-ant-|ghp_|gho_|github_pat_|AKIA[0-9A-Z]{16}|xox[abprs]-"
+    r"|-----BEGIN [A-Z ]*PRIVATE KEY)",
+    re.I,
+)
+SKIP = re.compile(
+    r"(pytest\.mark\.(skip|xfail)|pytest\.(skip|xfail|importorskip)\(|expectedFailure|unittest\.skip|\.skip\(|\.only\("
+    r"|\.fixme\(|\.todo\(|test\.fail\(|\bx(it|describe|test)\(|it\.skip|describe\.skip)"
+)
 
 
 @dataclass(frozen=True)

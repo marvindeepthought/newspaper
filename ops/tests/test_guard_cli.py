@@ -113,7 +113,7 @@ def test_main_no_main_pr_passes(monkeypatch, tmp_path):
 
 def test_main_moved_head_leaves_pending(monkeypatch, tmp_path):
     code, st = _main(monkeypatch, tmp_path, {1: pr("main", B)}, {})
-    assert code == 0 and st == [("pending", "Guard running")]
+    assert code == 0 and st == [("pending", "Guard running"), ("risk", "high")]
 
 
 def test_same_commit_means_nothing_changed():
@@ -132,12 +132,34 @@ def test_added_lines_reads_patches_and_flags_missing_ones():
     assert guard_cli.added_lines(files) == ("y", "z", guard_cli.UNREADABLE)
 
 
-def test_ready_issue_needs_open_ready_issue(monkeypatch):
-    issues = {"5": {"state": "open", "labels": [{"name": "ready"}]}, "6": {"state": "open", "labels": []}}
-    monkeypatch.setattr(guard_cli, "api", lambda path, *a, **k: issues[path.split("/")[1]])
-    assert guard_cli.ready_issue({"body": "Closes #5"})
-    assert not guard_cli.ready_issue({"body": "Closes #6"})
-    assert not guard_cli.ready_issue({"body": "Refs #5"})
+def test_ready_issue_reads_issue_line(monkeypatch):
+    issues = [{"title": "M1 Risk label by rule"}, {"title": "P4 Select", "pull_request": {}}]
+    monkeypatch.setattr(guard_cli, "pages", lambda path, **k: issues)
+    assert guard_cli.ready_issue({"body": "Does a thing.\n\nIssue: M1\n"})
+    assert not guard_cli.ready_issue({"body": "Issue: P4"})
+    assert not guard_cli.ready_issue({"body": "Issue: M2"})
+    assert not guard_cli.ready_issue({"body": "Closes #46"})
+
+
+def test_ready_issue_error_means_not_ready(monkeypatch):
+    def boom(path: str, **k: object) -> list[dict[str, object]]:
+        raise OSError("down")
+
+    monkeypatch.setattr(guard_cli, "pages", boom)
+    assert not guard_cli.ready_issue({"body": "Issue: M1"})
+
+
+def test_weakened_tests_flags_deletions_and_lost_asserts():
+    files: list[dict[str, object]] = [
+        {"filename": "pipeline/tests/test_a.py", "status": "removed"},
+        {"filename": "pipeline/tests/test_b.py", "status": "modified", "patch": "-    assert x == 1\n+    pass"},
+        {"filename": "pipeline/tests/test_c.py", "status": "added", "patch": "+    assert y"},
+        {"filename": "pipeline/x.py", "status": "modified", "patch": "-assert z"},
+    ]
+    assert guard_cli.weakened_tests(files) == [
+        "removes a test file: pipeline/tests/test_a.py",
+        "removes an assertion: pipeline/tests/test_b.py",
+    ]
 
 
 def test_launched_defaults_to_true_when_missing(tmp_path):
@@ -160,3 +182,16 @@ def test_rate_pr_low_only_for_plain_code_with_ready_issue(monkeypatch, tmp_path)
     monkeypatch.setattr(guard_cli, "file_list", lambda n, e: [{"filename": "ops/risk.py", "patch": "+return 'low'"}])
     level, why = guard_cli.rate_pr(1, {})
     assert level == "high" and "high-risk path: ops/risk.py" in why
+
+
+def test_new_content_patterns_rate_high():
+    from ops import risk
+
+    for line in ['key = "AKIAABCDEFGHIJKLMNOP"', "-----BEGIN RSA PRIVATE KEY-----", 'xdescribe("x", () => {})',
+                 "pytest.importorskip('x')", "url = 'wss://feed.example.lk/x'", "host = '10.0.0.1'",
+                 "fetch('//cdn.example.news/a')"]:
+        c = risk.Change(("pipeline/x.py",), (line,), ready_issue=True)
+        assert risk.rate(c) == "high", line
+    for p in ("pipeline/pyproject.toml", "app/src/vite.config.ts", "pipeline/.env.local"):
+        assert risk.rate(risk.Change((p,), (), ready_issue=True)) == "high", p
+    assert risk.rate(risk.Change(("pipeline/tests/test_new.py",), ("assert 1",), ready_issue=True)) == "low"
