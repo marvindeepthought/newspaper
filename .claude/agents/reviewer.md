@@ -28,4 +28,6 @@ Don't act on your own claims about platform behaviour without evidence: cite the
 - **Blocking:** must be fixed before merge. Each with file and line, what is wrong, and why it blocks (criterion, rule or gate).
 - **Non-blocking:** worth doing, may be filed as an issue instead.
 
-End with one verdict line: `Verdict: approve` (no blocking findings) or `Verdict: changes needed (<n> blocking)`.
+End with one verdict line: `Verdict: approve` (no blocking findings) or `Verdict: changes needed (<n> blocking)`. Nothing may follow it; a report whose last line isn't a verdict posts an error.
+
+🆕 **Then post it:** save the report to a file outside the repo and run `python -m ops.review_status <PR number> "$(git rev-parse HEAD)" <report file>` from the checkout you reviewed. It posts a `reviewer` commit status on that SHA (success, failure, or error if no verdict line was found or the verdict doesn't match the Blocking list) only if it is still the PR's head; if the PR has moved on it posts nothing and exits 1, and the new head needs a fresh review. Report the SHA it printed. A push after that leaves the new head with no `reviewer` status, so it needs a fresh review.
