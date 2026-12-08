@@ -21,6 +21,7 @@ import sys
 import urllib.request
 from datetime import datetime, timedelta
 
+from ops import risk
 from ops.guard import LABEL, Event, decide, escape
 
 LIVE_KEY = re.compile(
@@ -71,12 +72,16 @@ def pages(path: str, key: str | None = None, limit: int = 30) -> list[dict[str, 
     return out
 
 
-def pr_files(number: int, expected: int) -> tuple[str, ...]:
+def file_list(number: int, expected: int) -> list[dict[str, object]]:
     if expected >= MAX_FILES:
         raise GuardError(f"the pull request changes {expected} files; the guard can read at most {MAX_FILES - 1}")
     files = pages(f"pulls/{number}/files")
     if len(files) < expected:
         raise GuardError(f"read {len(files)} of {expected} changed files")
+    return files
+
+
+def paths_of(files: list[dict[str, object]]) -> tuple[str, ...]:
     paths: list[str] = []
     for f in files:
         paths.append(str(f["filename"]))
@@ -199,6 +204,93 @@ def find_prs(run: dict[str, object]) -> list[int]:
     return sorted(numbers)
 
 
+ISSUE_LINE = re.compile(r"^\s*Issue:\s*([A-Za-z]\d+[a-z]?)\s*$", re.M)
+ASSERTION = re.compile(r"\bassert\b|\bexpect\(|\.toBe|\.toEqual|pytest\.raises")
+LAUNCH_FILE = "config/launch.yaml"
+UNREADABLE = "(a file's diff could not be read)"
+
+
+def added_lines(files: list[dict[str, object]]) -> tuple[str, ...]:
+    """Lines the PR adds, from the API's patches. A file with no patch (binary or too big) adds a marker
+    that risk.py can't classify, so it rates high."""
+    out: list[str] = []
+    for f in files:
+        patch = f.get("patch")
+        if not isinstance(patch, str):
+            if int(str(f.get("additions", 0))) > 0 or f.get("status") in ("added", "renamed"):
+                out.append(UNREADABLE)
+            continue
+        out.extend(line[1:] for line in patch.splitlines() if line.startswith("+") and not line.startswith("+++"))
+    return tuple(out)
+
+
+def weakened_tests(files: list[dict[str, object]]) -> list[str]:
+    """Test files deleted, or test files losing an assertion. Adding tests stays low risk."""
+    out: list[str] = []
+    for f in files:
+        name = str(f.get("filename", ""))
+        old = str(f.get("previous_filename") or name)
+        if not (risk.TEST_FILE.search(name) or risk.TEST_FILE.search(old)):
+            continue
+        if f.get("status") in ("removed", "renamed") and risk.TEST_FILE.search(old):
+            if f.get("status") == "removed" or not risk.TEST_FILE.search(name):
+                out.append(f"removes a test file: {old}")
+                continue
+        patch = f.get("patch")
+        if not isinstance(patch, str):
+            continue
+        if any(ASSERTION.search(line) for line in patch.splitlines() if line.startswith("-")):
+            out.append(f"removes an assertion: {name}")
+    return out
+
+
+def ready_issue(pr: dict[str, object]) -> bool:
+    """True if the PR body's `Issue: <ID>` line names an open issue carrying `ready` (title starts with the ID).
+    Any error counts as not ready."""
+    m = ISSUE_LINE.search(str(pr.get("body") or ""))
+    if not m:
+        return False
+    want = m.group(1).upper()
+    try:
+        issues = pages("issues?labels=ready&state=open", limit=5)
+    except Exception:
+        return False
+    return any(
+        "pull_request" not in i and str(i.get("title", "")).split(" ", 1)[0].upper() == want for i in issues
+    )
+
+
+def launched(path: str = LAUNCH_FILE) -> bool:
+    """main's launch flag. Missing or unreadable means launched, so everything rates high."""
+    try:
+        with open(path) as f:
+            text = f.read()
+    except OSError:
+        return True
+    return re.search(r"^launched:\s*false\s*$", text, re.M) is None
+
+
+def rate_pr(number: int, pr: dict[str, object]) -> tuple[str, list[str]]:
+    files = file_list(number, int(str(pr.get("changed_files", 0))))
+    added = added_lines(files)
+    change = risk.Change(paths_of(files), added, ready_issue(pr), launched())
+    why = risk.reasons(change) + weakened_tests(files)
+    if UNREADABLE in added:
+        why.append("a file's diff could not be read")
+    return ("high" if why else "low"), why
+
+
+def set_risk(sha: str, level: str, why: list[str]) -> None:
+    text = f"{level}: {'; '.join(why)}" if why else level
+    body: dict[str, object] = {
+        "state": "success",
+        "context": "risk",
+        "description": text[:140],
+        "target_url": run_url(),
+    }
+    api(f"statuses/{sha}", "POST", body)
+
+
 def run_url() -> str:
     server = os.environ.get("GITHUB_SERVER_URL", "https://github.com")
     return f"{server}/{repo()}/actions/runs/{os.environ.get('GITHUB_RUN_ID', '')}"
@@ -224,7 +316,7 @@ def judge(number: int, head: str, pr: dict[str, object]) -> tuple[bool, bool, li
     decision = decide(
         Event(
             action="workflow_run",
-            pr_changed=pr_files(number, int(str(pr.get("changed_files", 0)))),
+            pr_changed=paths_of(file_list(number, int(str(pr.get("changed_files", 0))))),
             labelled=labelled,
             since_label=since,
             into_main=True,
@@ -250,6 +342,7 @@ def main() -> int:
         return 1
     # Pending first, so no earlier verdict stands while this run decides.
     set_status(head, "pending", "Guard running")
+    set_risk(head, "high", ["rating in progress"])
     try:
         prs: list[tuple[int, dict[str, object]]] = []
         for number in find_prs(run):
@@ -285,6 +378,17 @@ def main() -> int:
             ok_all = False
             first = first or (f"#{number}: {messages[0]}" if messages else f"#{number} failed")
     set_status(head, "success" if ok_all else "failure", first or "Guard passed")
+    # M1: the risk rating, from main's copy of ops/risk.py. High if any PR on this commit rates high.
+    try:
+        rated = [rate_pr(number, pr) for number, pr in prs]
+    except Exception as e:
+        rated = [("high", [f"could not rate: {escape(type(e).__name__)}"])]
+    high = [r for r in rated if r[0] != "low"]
+    try:
+        set_risk(head, "high" if high else "low", high[0][1] if high else [])
+    except Exception as e:
+        print(f"Could not post the risk rating: {escape(type(e).__name__)}")
+        ok_all = False
     return 0 if ok_all else 1
 
 

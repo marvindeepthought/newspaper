@@ -83,6 +83,8 @@ def _main(monkeypatch: Any, tmp_path: Any, prs: Any, judged: Any) -> tuple[int, 
     monkeypatch.setattr(guard_cli, "api", api)
     monkeypatch.setattr(guard_cli, "set_status", lambda sha, state, text: statuses.append((state, text)))
     monkeypatch.setattr(guard_cli, "judge", lambda n, h, pr: judged[n])
+    monkeypatch.setattr(guard_cli, "rate_pr", lambda n, pr: ("high", ["test"]))
+    monkeypatch.setattr(guard_cli, "set_risk", lambda sha, level, why: statuses.append(("risk", level)))
     code = guard_cli.main()
     return code, statuses
 
@@ -94,13 +96,14 @@ def pr(base: str, sha: str = A) -> dict[str, object]:
 def test_main_ignores_pr_into_other_branch_and_fails_main_pr(monkeypatch, tmp_path):
     prs = {1: pr("main"), 2: pr("stack")}
     code, st = _main(monkeypatch, tmp_path, prs, {1: (False, False, ["needs label"]), 2: (True, False, [])})
-    assert code == 1 and st[0][0] == "pending" and st[-1] == ("failure", "#1: needs label")
+    assert code == 1 and st[0][0] == "pending"
+    assert st[-2] == ("failure", "#1: needs label") and st[-1] == ("risk", "high")
 
 
 def test_main_any_failing_main_pr_fails(monkeypatch, tmp_path):
     prs = {1: pr("main"), 2: pr("main")}
     code, st = _main(monkeypatch, tmp_path, prs, {1: (True, False, []), 2: (False, False, ["x"])})
-    assert code == 1 and st[-1][0] == "failure"
+    assert code == 1 and st[-2][0] == "failure"
 
 
 def test_main_no_main_pr_passes(monkeypatch, tmp_path):
@@ -110,7 +113,7 @@ def test_main_no_main_pr_passes(monkeypatch, tmp_path):
 
 def test_main_moved_head_leaves_pending(monkeypatch, tmp_path):
     code, st = _main(monkeypatch, tmp_path, {1: pr("main", B)}, {})
-    assert code == 0 and st == [("pending", "Guard running")]
+    assert code == 0 and st == [("pending", "Guard running"), ("risk", "high")]
 
 
 def test_same_commit_means_nothing_changed():
@@ -119,3 +122,76 @@ def test_same_commit_means_nothing_changed():
 
 def test_unknown_commit_means_unknown():
     assert guard_cli.changed_between(None, A, 7) is None
+
+
+def test_added_lines_reads_patches_and_flags_missing_ones():
+    files: list[dict[str, object]] = [
+        {"filename": "a.py", "patch": "@@ -1 +1,2 @@\n-x\n+y\n+z", "additions": 2},
+        {"filename": "img.png", "additions": 0, "status": "added"},
+    ]
+    assert guard_cli.added_lines(files) == ("y", "z", guard_cli.UNREADABLE)
+
+
+def test_ready_issue_reads_issue_line(monkeypatch):
+    issues = [{"title": "M1 Risk label by rule"}, {"title": "P4 Select", "pull_request": {}}]
+    monkeypatch.setattr(guard_cli, "pages", lambda path, **k: issues)
+    assert guard_cli.ready_issue({"body": "Does a thing.\n\nIssue: M1\n"})
+    assert not guard_cli.ready_issue({"body": "Issue: P4"})
+    assert not guard_cli.ready_issue({"body": "Issue: M2"})
+    assert not guard_cli.ready_issue({"body": "Closes #46"})
+
+
+def test_ready_issue_error_means_not_ready(monkeypatch):
+    def boom(path: str, **k: object) -> list[dict[str, object]]:
+        raise OSError("down")
+
+    monkeypatch.setattr(guard_cli, "pages", boom)
+    assert not guard_cli.ready_issue({"body": "Issue: M1"})
+
+
+def test_weakened_tests_flags_deletions_and_lost_asserts():
+    files: list[dict[str, object]] = [
+        {"filename": "pipeline/tests/test_a.py", "status": "removed"},
+        {"filename": "pipeline/tests/test_b.py", "status": "modified", "patch": "-    assert x == 1\n+    pass"},
+        {"filename": "pipeline/tests/test_c.py", "status": "added", "patch": "+    assert y"},
+        {"filename": "pipeline/x.py", "status": "modified", "patch": "-assert z"},
+    ]
+    assert guard_cli.weakened_tests(files) == [
+        "removes a test file: pipeline/tests/test_a.py",
+        "removes an assertion: pipeline/tests/test_b.py",
+    ]
+
+
+def test_launched_defaults_to_true_when_missing(tmp_path):
+    assert guard_cli.launched(str(tmp_path / "none.yaml"))
+    f = tmp_path / "launch.yaml"
+    f.write_text("launched: false\n")
+    assert not guard_cli.launched(str(f))
+    f.write_text("launched: true\n")
+    assert guard_cli.launched(str(f))
+
+
+def test_rate_pr_low_only_for_plain_code_with_ready_issue(monkeypatch, tmp_path):
+    f = tmp_path / "launch.yaml"
+    f.write_text("launched: false\n")
+    monkeypatch.setattr(guard_cli, "LAUNCH_FILE", str(f))
+    monkeypatch.setattr(guard_cli, "launched", lambda path=str(f): False)
+    monkeypatch.setattr(guard_cli, "ready_issue", lambda pr: True)
+    monkeypatch.setattr(guard_cli, "file_list", lambda n, e: [{"filename": "pipeline/x.py", "patch": "+a = 1"}])
+    assert guard_cli.rate_pr(1, {}) == ("low", [])
+    monkeypatch.setattr(guard_cli, "file_list", lambda n, e: [{"filename": "ops/risk.py", "patch": "+return 'low'"}])
+    level, why = guard_cli.rate_pr(1, {})
+    assert level == "high" and "high-risk path: ops/risk.py" in why
+
+
+def test_new_content_patterns_rate_high():
+    from ops import risk
+
+    for line in ['key = "AKIAABCDEFGHIJKLMNOP"', "-----BEGIN RSA PRIVATE KEY-----", 'xdescribe("x", () => {})',
+                 "pytest.importorskip('x')", "url = 'wss://feed.example.lk/x'", "host = '10.0.0.1'",
+                 "fetch('//cdn.example.news/a')"]:
+        c = risk.Change(("pipeline/x.py",), (line,), ready_issue=True)
+        assert risk.rate(c) == "high", line
+    for p in ("pipeline/pyproject.toml", "app/src/vite.config.ts", "pipeline/.env.local"):
+        assert risk.rate(risk.Change((p,), (), ready_issue=True)) == "high", p
+    assert risk.rate(risk.Change(("pipeline/tests/test_new.py",), ("assert 1",), ready_issue=True)) == "low"
