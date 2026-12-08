@@ -1,13 +1,24 @@
-# TDD section 9. Fails a pull request that changes protected paths unless the
-# owner has added the approved-by-owner label, and fails if any workflow other
-# than daily.yml (or the secrets presence check) names the live key.
-# Uses pull_request (never pull_request_target), so fork PRs get no secrets.
+# TDD section 9, docs/gates.md G4, issue H3.
+# Fails a pull request that changes protected paths without the owner's
+# approved-by-owner label, removes that label when a later push changes a
+# protected path, and fails if any workflow other than daily.yml (or the
+# secrets presence check) names the live key.
+#
+# Runs on pull_request_target so the workflow file and the guard script both
+# come from main, never from the pull request: a PR that edits the guard
+# can't pass itself. It never checks out or runs the PR's code (it reads the
+# file list from the API and diffs commit trees with git) and uses no
+# secrets. Limits: docs/known-limits.md.
 name: guard
 on:
-  pull_request:
+  pull_request_target:
     types: [opened, synchronize, reopened, labeled, unlabeled]
 permissions:
   contents: read
+  pull-requests: write
+concurrency:
+  group: guard-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 jobs:
   guard:
     runs-on: ubuntu-latest
@@ -15,26 +26,16 @@ jobs:
     steps:
       - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
         with:
-          fetch-depth: 0
-      - name: Protected paths need the approved-by-owner label
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Guard (main's copy)
+        id: guard
         env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-          HEAD: ${{ github.event.pull_request.head.sha }}
-          LABELLED: ${{ contains(github.event.pull_request.labels.*.name, 'approved-by-owner') }}
-        run: |
-          changed=$(git diff --name-only "$BASE" "$HEAD" | grep -E '^(\.github/|tests/acceptance/|pipeline/eval/heldout/|pipeline/eval/bars\.yaml$)' || true)
-          if [ -n "$changed" ] && [ "$LABELLED" != "true" ]; then
-            echo "These protected files changed and need the owner's approved-by-owner label:"
-            echo "$changed"
-            exit 1
-          fi
-          echo "Protected paths OK."
-      - name: Only daily.yml may name the live key
-        run: |
-          bad=$(grep -l -E 'ANTHROPIC_API_KEY([^_]|$)' .github/workflows/*.yml | grep -v -E '/(daily|secrets-check|guard)\.yml$' || true)
-          if [ -n "$bad" ]; then
-            echo "These workflows name ANTHROPIC_API_KEY but only daily.yml may:"
-            echo "$bad"
-            exit 1
-          fi
-          echo "Live key OK."
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 -m ops.guard_cli
+      - name: Remove the stale label
+        if: always() && steps.guard.outputs.remove_label == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: gh api -X DELETE "repos/${GITHUB_REPOSITORY}/issues/${PR}/labels/approved-by-owner" || true

@@ -61,9 +61,19 @@ class Decision:
     messages: tuple[str, ...] = field(default_factory=tuple)
 
 
+def _is_protected(path: str) -> bool:
+    for entry in PROTECTED:
+        if entry.endswith("/"):
+            if path.startswith(entry):
+                return True
+        elif path == entry:
+            return True
+    return False
+
+
 def protected(paths: tuple[str, ...] | list[str]) -> list[str]:
     """Return the protected paths among `paths`, sorted, without duplicates."""
-    raise NotImplementedError
+    return sorted({p for p in paths if _is_protected(p)})
 
 
 def decide(event: Event) -> Decision:
@@ -78,7 +88,43 @@ def decide(event: Event) -> Decision:
     - Protected paths changed and the label is present otherwise: pass.
     Every path named in a message goes through `escape`.
     """
-    raise NotImplementedError
+    changed = protected(event.pr_changed)
+    if not changed:
+        return Decision(ok=True, remove_label=False, messages=("No protected paths changed.",))
+    if not event.labelled:
+        return Decision(
+            ok=False,
+            remove_label=False,
+            messages=tuple(
+                f"Protected path changed without the {LABEL} label: {escape(p)}" for p in changed
+            ),
+        )
+    if event.action == "synchronize":
+        if event.push_changed is None:
+            return Decision(
+                ok=False,
+                remove_label=True,
+                messages=(
+                    f"A new push arrived and its changes are unknown; the {LABEL} label "
+                    "was removed and the owner must label again.",
+                ),
+            )
+        pushed = protected(event.push_changed)
+        if pushed:
+            return Decision(
+                ok=False,
+                remove_label=True,
+                messages=tuple(
+                    f"A push after the {LABEL} label changed a protected path; the label "
+                    f"was removed and the owner must label again: {escape(p)}"
+                    for p in pushed
+                ),
+            )
+    return Decision(
+        ok=True,
+        remove_label=False,
+        messages=tuple(f"Protected path changed with the {LABEL} label: {escape(p)}" for p in changed),
+    )
 
 
 def escape(text: str) -> str:
@@ -88,4 +134,9 @@ def escape(text: str) -> str:
     newlines and other control characters, so a file name or commit subject
     can't inject a log command or fake a log line.
     """
-    raise NotImplementedError
+    out = "".join(
+        f"\\x{ord(c):02x}" if ord(c) < 0x20 or ord(c) == 0x7F else c for c in text
+    )
+    if out.lstrip().startswith("::"):
+        out = "[escaped] " + out
+    return out
