@@ -1,0 +1,3 @@
+# Workflows (by name) that must have a successful pull_request run on the PR head before the merger app may merge it (issue M2).
+# Read from main only. One name per line.
+ci

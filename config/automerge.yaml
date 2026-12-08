@@ -1,0 +1,2 @@
+# Read by the merger from main (issue M2). Only the owner turns this on, by card, after M1-M5 have run (docs/gates.md).
+enabled: false
