@@ -1,0 +1,7 @@
+# Kirushanth reviews everything; these paths are also guarded by the
+# approved-by-owner label check in .github/workflows/guard.yml.
+*                          @marvindeepthought
+/.github/                  @marvindeepthought
+/tests/acceptance/         @marvindeepthought
+/pipeline/eval/heldout/    @marvindeepthought
+/pipeline/eval/bars.yaml   @marvindeepthought
