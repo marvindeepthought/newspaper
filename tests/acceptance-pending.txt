@@ -1,0 +1,3 @@
+# Acceptance criteria not built yet (docs/issues.md). One per line, e.g.
+# criterion_07. Tests naming a listed criterion must fail; a pass fails CI.
+# Builders remove only their own lines; the list only shrinks.
