@@ -1,0 +1,45 @@
+"""The pending-list rule (issue H2): listed criteria must fail; a pass fails the run."""
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def run(tmp_path: Path, body: str, pending: str) -> subprocess.CompletedProcess[str]:
+    acc = tmp_path / "tests" / "acceptance"
+    acc.mkdir(parents=True)
+    (acc / "test_planted.py").write_text(body)
+    pend = tmp_path / "pending.txt"
+    pend.write_text(pending)
+    env = {**os.environ, "NEWS_PENDING_FILE": str(pend), "PYTHONPATH": str(ROOT)}
+    return subprocess.run(
+        [sys.executable, "-m", "pytest", "-q", "-p", "tests.pending", "-o", "addopts=", "--rootdir", str(tmp_path),
+         str(tmp_path / "tests")],
+        capture_output=True, text=True, env=env, cwd=tmp_path,
+    )
+
+
+def test_pending_test_that_fails_is_xfail(tmp_path: Path) -> None:
+    r = run(tmp_path, "def test_criterion_07():\n    raise NotImplementedError\n", "criterion_07\n")
+    assert r.returncode == 0, r.stdout
+    assert "1 xfailed" in r.stdout
+
+
+def test_pending_test_that_passes_fails_the_run(tmp_path: Path) -> None:
+    r = run(tmp_path, "def test_criterion_07():\n    pass\n", "criterion_07\n")
+    assert r.returncode != 0
+    assert "XPASS(strict)" in r.stdout or "1 failed" in r.stdout
+
+
+def test_unlisted_failing_test_fails_the_run(tmp_path: Path) -> None:
+    r = run(tmp_path, "def test_criterion_07():\n    raise NotImplementedError\n", "# nothing pending\n")
+    assert r.returncode != 0
+
+
+def test_comments_and_blank_lines_ignored(tmp_path: Path) -> None:
+    r = run(tmp_path, "def test_criterion_07():\n    pass\n", "\n# criterion_07\n")
+    assert r.returncode == 0
