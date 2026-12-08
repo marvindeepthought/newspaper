@@ -14,3 +14,11 @@
 - **Size cap.** A pull request changing 3,000 or more files, or one whose file list can't be read in full, fails.
 - **The live-key check** looks for the key's name, `secrets[`, `toJSON(secrets)` and `secrets: inherit` in every workflow except `daily.yml` and `secrets-check.yml`. A workflow could still reach a secret by other means; his review of `.github/` covers it.
 - **`ops/guard_cli.py`** (the API and git glue) has no unit tests; it is exercised by the guard's live runs. Revisit when H2's CI exists.
+
+## Agent loop and schedules, added by H1 🆕
+
+- 🆕 **Agents can't start workflows.** A dispatch from the agents' account gets 403, so every workflow start is the owner's: `dev-run` (evals, recordings), a `daily.yml --rerun`, and any rerun. Until that changes, a bad edition waits on him, and TDD §11's recovery table ("agent" for reruns) is wrong. A workflow can only be dispatched once it is on `main`, so every dispatch check is post-merge. Revisit if the app gains Actions write.
+- 🆕 **One `approved-by-owner` label covered later pushes** until H3. Closed by H3's per-commit guard (section above).
+- 🆕 **The 60-day schedule pause is unverified for this repo.** In a public repo GitHub pauses a schedule after 60 days without activity. Whether the daily commits to the orphan `data` branch count as activity is a guess; if they don't, `daily.yml` and `watchdog.yml` stop together. Revisit at 50 days after go-live: check the Actions tab, and re-enable (his login) if paused.
+- 🆕 **Scheduler-stall blind spot** (TDD §11). The watchdog is a scheduled workflow too. If GitHub's scheduler stalls for hours, neither the daily run nor the watchdog starts, no email comes, and the app just shows Delayed. An outside dead-man service would close it, at the cost of a new account and host (G7). Revisit if it happens once.
+- 🆕 **Prompts before evals** (approved 8 Dec). The v1 prompts in P2, P3 and P6 may merge before the eval exists; `daily.yml` is not switched on for real editions until E4 passes.
