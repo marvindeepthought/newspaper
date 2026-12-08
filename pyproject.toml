@@ -10,6 +10,7 @@ packages = ["pipeline", "ops"]
 # The network is blocked for the whole session (TDD section 12); a test that
 # opens a socket fails. Unix sockets stay allowed for local tooling.
 addopts = "--disable-socket --allow-unix-socket -p tests.pending"
+pythonpath = ["."]
 testpaths = ["pipeline/tests", "ops/tests", "tests"]
 
 [tool.ruff]
