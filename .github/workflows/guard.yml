@@ -1,27 +1,26 @@
-# TDD section 9, docs/gates.md G4, issue H3.
+# TDD section 9, docs/gates.md G4, issue H3 (rebuilt 8 Dec on workflow_run).
 # Fails a pull request that changes protected paths without the owner's
-# approved-by-owner label, removes that label when a later push changes a
-# protected path, and fails if any workflow other than daily.yml (or the
-# secrets presence check) names the live key.
+# approved-by-owner label, removes that label when a protected path changed
+# after it was given, and fails if any workflow other than daily.yml (or the
+# secrets presence check) names the live key. Reports a commit status `guard`
+# on the PR's head commit.
 #
-# Runs on pull_request_target so the workflow file and the guard script both
-# come from main, never from the pull request: a PR that edits the guard
-# can't pass itself. It never checks out or runs the PR's code (it reads the
-# file list from the API and diffs commit trees with git) and uses no
-# secrets. Limits: docs/known-limits.md.
+# workflow_run always uses main's copy of this file and of ops/, so a PR that
+# edits the guard can't pass itself. It never checks out or runs the PR's code
+# and uses no secrets. Limits: docs/known-limits.md.
 name: guard
-# Read by ops/guard_cli.py to find the commit the owner labelled. Built by
-# GitHub from the event. Only runs on main, at a commit on main, are trusted.
-run-name: guard ${{ github.event.pull_request.number }} ${{ github.event.action }} ${{ github.event.label.name || '-' }} ${{ github.event.pull_request.head.sha }}
 on:
-  pull_request_target:
-    types: [opened, synchronize, reopened, labeled, unlabeled, edited]
+  workflow_run:
+    workflows: [guard-trigger]
+    types: [completed]
 permissions:
   contents: read
   actions: read
   pull-requests: write
+  issues: write
+  statuses: write
 concurrency:
-  group: guard-${{ github.event.pull_request.number }}
+  group: guard-${{ github.event.workflow_run.head_sha }}
   cancel-in-progress: false
 jobs:
   guard:
@@ -30,16 +29,8 @@ jobs:
     steps:
       - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
         with:
-          fetch-depth: 0
           persist-credentials: false
       - name: Guard (main's copy)
-        id: guard
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: python3 -m ops.guard_cli
-      - name: Remove the stale label
-        if: always() && steps.guard.outputs.remove_label == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
-        run: gh api -X DELETE "repos/${GITHUB_REPOSITORY}/issues/${PR}/labels/approved-by-owner"

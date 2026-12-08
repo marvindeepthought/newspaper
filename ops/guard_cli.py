@@ -1,18 +1,15 @@
-"""Runs the owner-label guard for one pull request event (issue H3).
+"""Runs the owner-label guard for one pull request (issues H3, guard rebuild).
 
-Called by .github/workflows/guard.yml with main's copy of this repo checked
-out. It never checks out or runs the pull request's code: it reads the PR's
-file list from the API and, for a push, diffs two commit trees with git.
+Two workflows: `guard-trigger.yml` runs on every pull request event and does
+nothing; when it completes, `guard.yml` runs on `workflow_run`, which always
+uses main's copy of the workflow and of this script. It never checks out or
+runs the pull request's code: it reads the PR from the API and diffs commit
+trees with git. It reports a commit status `guard` on the PR's head commit.
 
-Exit 0 to pass, 1 to fail. When the label must go, it writes
-`remove_label=true` to $GITHUB_OUTPUT before any other check runs, so a later
-crash can't leave a stale label.
-
-Which commit the label covers: every run of this workflow is named (run-name)
-`guard <PR> <action> <label> <head sha>` by GitHub from the event itself, and
-only main's copy of guard.yml can produce pull_request_target runs. So the
-newest such run with action `labeled` and label `approved-by-owner` names the
-commit the owner labelled. A pull request can't fake one.
+Which commit the owner's label covers: the PR timeline gives the time of the
+latest `labeled approved-by-owner` event (set by GitHub). The label event also
+triggers `guard-trigger.yml`; that run's head_sha (set by GitHub) is the head
+the label was given on. A PR can't fake either value.
 """
 from __future__ import annotations
 
@@ -22,6 +19,7 @@ import re
 import subprocess
 import sys
 import urllib.request
+from datetime import datetime, timedelta
 
 from ops.guard import LABEL, Event, decide, escape
 
@@ -30,105 +28,99 @@ LIVE_KEY = re.compile(
 )
 MAY_NAME_LIVE_KEY = {"daily.yml", "secrets-check.yml"}
 MAX_FILES = 3000  # the pull request files API stops here
-GUARD_WORKFLOW = "guard.yml"
+TRIGGER_WORKFLOW = "guard-trigger.yml"
 MAIN = "main"
-
-
-def api(path: str) -> object:
-    req = urllib.request.Request(
-        f"https://api.github.com/repos/{os.environ['GITHUB_REPOSITORY']}/{path}",
-        headers={
-            "Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}",
-            "Accept": "application/vnd.github+json",
-        },
-    )
-    with urllib.request.urlopen(req, timeout=30) as r:
-        return json.load(r)
+CONTEXT = "guard"
+LABEL_WINDOW = timedelta(minutes=5)
+SHA = re.compile(r"[0-9a-f]{40}")
 
 
 class GuardError(Exception):
     pass
 
 
+def repo() -> str:
+    return os.environ["GITHUB_REPOSITORY"]
+
+
+def api(path: str, method: str = "GET", body: dict[str, object] | None = None) -> object:
+    req = urllib.request.Request(
+        f"https://api.github.com/repos/{repo()}/{path}",
+        method=method,
+        data=json.dumps(body).encode() if body is not None else None,
+        headers={
+            "Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}",
+            "Accept": "application/vnd.github+json",
+        },
+    )
+    with urllib.request.urlopen(req, timeout=30) as r:
+        raw = r.read()
+    return json.loads(raw) if raw else None
+
+
+def pages(path: str, key: str | None = None, limit: int = 30) -> list[dict[str, object]]:
+    out: list[dict[str, object]] = []
+    sep = "&" if "?" in path else "?"
+    for page in range(1, limit + 1):
+        data = api(f"{path}{sep}per_page=100&page={page}")
+        batch = data.get(key, []) if key and isinstance(data, dict) else data
+        assert isinstance(batch, list)
+        out.extend(batch)
+        if len(batch) < 100:
+            break
+    return out
+
+
 def pr_files(number: int, expected: int) -> tuple[str, ...]:
     if expected >= MAX_FILES:
         raise GuardError(f"the pull request changes {expected} files; the guard can read at most {MAX_FILES - 1}")
+    files = pages(f"pulls/{number}/files")
+    if len(files) < expected:
+        raise GuardError(f"read {len(files)} of {expected} changed files")
     paths: list[str] = []
-    seen = 0
-    page = 1
-    while True:
-        batch = api(f"pulls/{number}/files?per_page=100&page={page}")
-        assert isinstance(batch, list)
-        seen += len(batch)
-        for f in batch:
-            paths.append(f["filename"])
-            if f.get("previous_filename"):
-                paths.append(f["previous_filename"])
-        if len(batch) < 100:
-            break
-        page += 1
-    if seen < expected:
-        raise GuardError(f"read {seen} of {expected} changed files")
+    for f in files:
+        paths.append(str(f["filename"]))
+        if f.get("previous_filename"):
+            paths.append(str(f["previous_filename"]))
     return tuple(paths)
 
 
-def live_labels(number: int) -> set[str]:
-    out: set[str] = set()
-    page = 1
-    while True:
-        batch = api(f"issues/{number}/labels?per_page=100&page={page}")
-        assert isinstance(batch, list)
-        out |= {label["name"] for label in batch}
-        if len(batch) < 100:
-            return out
-        page += 1
+def _time(value: object) -> datetime:
+    return datetime.fromisoformat(str(value).replace("Z", "+00:00"))
 
 
-def labelled_sha(number: int) -> str | None:
-    """The head SHA the owner's label was given on, from this workflow's own runs."""
-    page = 1
-    while page <= 10:
-        data = api(
-            f"actions/workflows/{GUARD_WORKFLOW}/runs?event=pull_request_target&per_page=100&page={page}"
-        )
-        assert isinstance(data, dict)
-        runs = data.get("workflow_runs", [])
-        for run in runs:  # newest first
-            # Only runs of main's own copy count: a pull request into another
-            # branch runs that branch's guard.yml, which could fake a title.
-            if run.get("head_branch") != MAIN or not on_main(str(run.get("head_sha", ""))):
-                continue
-            parts = (run.get("display_title") or "").split()
-            if (
-                len(parts) == 5
-                and parts[0] == "guard"
-                and parts[1] == str(number)
-                and parts[2] == "labeled"
-                and parts[3] == LABEL
-                and re.fullmatch(r"[0-9a-f]{40}", parts[4])
-            ):
-                return parts[4]
-        if len(runs) < 100:
-            return None
-        page += 1
-    return None
+def label_time(timeline: list[dict[str, object]]) -> datetime | None:
+    """Time of the latest `labeled approved-by-owner` event, from the PR timeline."""
+    times = []
+    for e in timeline:
+        label = e.get("label")
+        if e.get("event") == "labeled" and isinstance(label, dict) and label.get("name") == LABEL:
+            times.append(_time(e["created_at"]))
+    return max(times) if times else None
+
+
+def labelled_sha(number: int, when: datetime | None, runs: list[dict[str, object]]) -> str | None:
+    """The head the label was given on: the first trigger run for this PR at or after `when`."""
+    if when is None:
+        return None
+    best: tuple[datetime, str] | None = None
+    for run in runs:
+        prs = run.get("pull_requests")
+        if not isinstance(prs, list) or not any(isinstance(p, dict) and p.get("number") == number for p in prs):
+            continue
+        created = _time(run.get("created_at"))
+        sha = str(run.get("head_sha", ""))
+        if not SHA.fullmatch(sha) or not (when - timedelta(seconds=5) <= created <= when + LABEL_WINDOW):
+            continue
+        if best is None or created < best[0]:
+            best = (created, sha)
+    return best[1] if best else None
 
 
 def git(*args: str) -> str:
     return subprocess.run(
         ["git", *args], check=True, capture_output=True, text=True, errors="replace"
     ).stdout
-
-
-def on_main(sha: str) -> bool:
-    """Whether `sha` is a commit on main (the checkout must have main's full history)."""
-    if not re.fullmatch(r"[0-9a-f]{40}", sha):
-        return False
-    try:
-        git("merge-base", "--is-ancestor", sha, "HEAD")
-    except subprocess.CalledProcessError:
-        return False
-    return True
 
 
 def fetch(sha: str, number: int) -> bool:
@@ -162,12 +154,12 @@ def live_key_offenders(head: str, number: int) -> list[str]:
     try:
         listing = git("ls-tree", "-z", f"{head}:.github/workflows")
     except subprocess.CalledProcessError:
-        return []  # no workflows folder in this pull request
+        return []
     bad = []
     for entry in filter(None, listing.split("\0")):
         meta, name = entry.split("\t", 1)
         if meta.split()[1] != "blob":
-            bad.append(name)  # a submodule or folder where a workflow should be
+            bad.append(name)
             continue
         if name in MAY_NAME_LIVE_KEY or not name.endswith((".yml", ".yaml")):
             continue
@@ -176,32 +168,88 @@ def live_key_offenders(head: str, number: int) -> list[str]:
     return bad
 
 
-def main() -> int:
-    with open(os.environ["GITHUB_EVENT_PATH"]) as f:
-        ev = json.load(f)
-    pr = ev["pull_request"]
-    number = int(pr["number"])
-    head = pr["head"]["sha"]
-    labelled = LABEL in live_labels(number)
-    since = changed_between(labelled_sha(number), head, number) if labelled else None
+def find_pr(run: dict[str, object]) -> int | None:
+    prs = run.get("pull_requests")
+    if isinstance(prs, list):
+        for p in prs:
+            if isinstance(p, dict) and isinstance(p.get("number"), int):
+                return int(p["number"])
+    # Fork PRs leave pull_requests empty; ask which open PR has this head.
+    found = api(f"commits/{run.get('head_sha')}/pulls")
+    if isinstance(found, list):
+        for p in found:
+            if isinstance(p, dict) and p.get("state") == "open" and isinstance(p.get("number"), int):
+                return int(p["number"])
+    return None
+
+
+def set_status(sha: str, state: str, text: str) -> None:
+    api(f"statuses/{sha}", "POST", {"state": state, "context": CONTEXT, "description": text[:140]})
+
+
+def judge(number: int, head: str) -> tuple[bool, bool, list[str]]:
+    """Return (ok, remove_label, messages) for PR `number` at `head`."""
+    pr = api(f"pulls/{number}")
+    assert isinstance(pr, dict)
+    labels = {str(label["name"]) for label in pages(f"issues/{number}/labels")}
+    labelled = LABEL in labels
+    since = None
+    if labelled:
+        when = label_time(pages(f"issues/{number}/timeline"))
+        runs = pages(f"actions/workflows/{TRIGGER_WORKFLOW}/runs?event=pull_request", key="workflow_runs", limit=10)
+        since = changed_between(labelled_sha(number, when, runs), head, number)
     decision = decide(
         Event(
-            action=ev.get("action", ""),
+            action="workflow_run",
             pr_changed=pr_files(number, int(pr.get("changed_files", 0))),
             labelled=labelled,
             since_label=since,
-            into_main=pr["base"]["ref"] == ev["repository"]["default_branch"],
+            into_main=pr["base"]["ref"] == MAIN,
         )
     )
-    if decision.remove_label and "GITHUB_OUTPUT" in os.environ:
-        with open(os.environ["GITHUB_OUTPUT"], "a") as out:
-            out.write("remove_label=true\n")
-    for m in decision.messages:
-        print(m)
+    messages = list(decision.messages)
     ok = decision.ok
     for name in live_key_offenders(head, number):
-        print(f"Only daily.yml may name the live key or pass all secrets, but this workflow does: {escape(name)}")
+        messages.append(
+            f"Only daily.yml may name the live key or pass all secrets, but this workflow does: {escape(name)}"
+        )
         ok = False
+    return ok, decision.remove_label, messages
+
+
+def main() -> int:
+    with open(os.environ["GITHUB_EVENT_PATH"]) as f:
+        ev = json.load(f)
+    run = ev["workflow_run"]
+    head = str(run["head_sha"])
+    if not SHA.fullmatch(head):
+        print("Guard: the triggering run has no valid head commit.")
+        return 1
+    number = find_pr(run)
+    if number is None:
+        print("Guard: no open pull request for this commit; nothing to judge.")
+        return 0
+    pr = api(f"pulls/{number}")
+    assert isinstance(pr, dict)
+    if pr["head"]["sha"] != head:
+        print("Guard: the pull request has moved on; a newer run judges the new head.")
+        return 0
+    set_status(head, "pending", "Guard running")
+    try:
+        ok, remove_label, messages = judge(number, head)
+    except Exception as e:  # fail closed, one line, no secrets
+        set_status(head, "error", "Guard could not decide")
+        print(f"Guard could not decide: {escape(type(e).__name__)}: {escape(str(e))[:300]}")
+        return 1
+    if remove_label:
+        try:
+            api(f"issues/{number}/labels/{LABEL}", "DELETE")
+        except Exception as e:
+            messages.append(f"Could not remove the stale label: {escape(type(e).__name__)}")
+            ok = False
+    for m in messages:
+        print(m)
+    set_status(head, "success" if ok else "failure", messages[0] if messages else "Guard")
     return 0 if ok else 1
 
 
