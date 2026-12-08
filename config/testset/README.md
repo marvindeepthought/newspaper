@@ -8,4 +8,4 @@ The held-out half moves to `pipeline/eval/heldout/` once all batches are in, and
 
 | Batch | Date | Stories | out / in / must |
 | --- | --- | --- | --- |
-| b1-2026-12-08 | 8 Dec 2026 | 47 (about 4 per feed, last 36 hours) | 9 / 34 / 4 |
+| b1-2026-12-08 | 8 Dec 2026 | 47 (about 4 per feed, last 36 hours) | 10 / 33 / 4 |
