@@ -1,0 +1,63 @@
+# Merge enforcer, issue M2 (docs/gates.md, docs/rollback.md).
+# Runs main's copy only (schedule and workflow_run, never pull_request). Job
+# `decide` judges every open PR into main with main's guard and risk code and
+# needs no secrets. Job `merge` runs only when `decide` picked a PR, in the
+# `merger` environment (main only), where the merger app's key lives; it
+# merges each PR pinned to the checked head SHA. Auto-merge stays off until
+# config/automerge.yaml on main says `enabled: true` (his card).
+# Kill switch: disable this workflow, and every merge is his again.
+name: merger
+on:
+  workflow_run:
+    workflows: [ci, guard]
+    types: [completed]
+  schedule:
+    - cron: "17 * * * *"
+permissions:
+  contents: read
+  actions: read
+  pull-requests: read
+  issues: read
+  statuses: read
+concurrency:
+  group: merger
+  cancel-in-progress: false
+jobs:
+  decide:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      merge: ${{ steps.decide.outputs.merge }}
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        with:
+          ref: main
+          persist-credentials: false
+      - id: decide
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 -m ops.merge_cli decide
+  merge:
+    needs: decide
+    if: needs.decide.outputs.merge != '' && needs.decide.outputs.merge != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: merger
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        with:
+          ref: main
+          persist-credentials: false
+      - id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ vars.MERGER_APP_ID }}
+          private-key: ${{ secrets.MERGER_APP_KEY }}
+          repositories: newspaper
+          permission-contents: write
+          permission-pull-requests: write
+      - env:
+          GITHUB_TOKEN: ${{ github.token }}
+          MERGER_TOKEN: ${{ steps.app.outputs.token }}
+          PICKS: ${{ needs.decide.outputs.merge }}
+        run: python3 -m ops.merge_cli merge "$PICKS"

@@ -12,3 +12,10 @@
 ## Rehearsal
 
 🆕 `ops/tests/test_revert.py` rehearses the revert on a local repo on every CI run: a merge commit and a squash commit are each reverted, and the tree afterwards matches the tree before the merge exactly, with history kept. The live rehearsal on `main` (merge a harmless docs change, revert it, check `git diff` is empty) runs once the M2 enforcer exists, so it costs no owner merges; it is a condition of switching auto-merge on (docs/issues.md).
+
+## Kill switch for auto-merge 🆕
+
+- 🆕 **Stop every agent merge at once:** Actions → `merger` → "Disable workflow" (his login). Every merge is his again. Re-enable the same way.
+- 🆕 **Turn auto-merge off in code:** a PR setting `enabled: false` in `config/automerge.yaml` (high risk, so his merge). The merger keeps running as a dry run and logs why each PR is held.
+- 🆕 **Revoke the app:** Settings → GitHub Apps → the merger app → Uninstall, or remove it from the `main` ruleset's bypass list. The `merger` job then fails at the token step and merges nothing.
+

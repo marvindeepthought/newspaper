@@ -46,3 +46,14 @@
 - 🆕 **A convention, not a gate.** The reviewer posts as the owner's account, like every agent, so any agent could post a passing `reviewer` status. His review and merge are the real gate; M2 must treat the status as a record of the review, not proof of it.
 - 🆕 **Pinned to the reviewed commit.** The reviewer passes the SHA it reviewed (`git rev-parse HEAD` in its checkout); the script posts only if that is still the PR head, otherwise it posts nothing and exits 1. A push between that head read and the post (well under a second) is the only window left. A later push leaves the new head with no status.
 - 🆕 **Only the last line counts.** A report whose last non-empty line isn't `Verdict: approve` or `Verdict: changes needed (<n> blocking)` with n of 1 or more posts `error`, never success. If the report has a Blocking section, an approve with items listed there, or a count that differs from the number listed, also posts `error` ("verdict does not match findings").
+
+## Merge enforcer (`.github/workflows/merger.yml`, `ops/merge.py`, `ops/merge_cli.py`), added by M2 🆕
+
+- 🆕 **Off until his card.** `config/automerge.yaml` on main says `enabled: false`; until he flips it (after M1 to M5 have run, 7 days of digests and 3 full-loop PRs), the merger is a dry run that logs why each PR is held.
+- 🆕 **It doesn't trust statuses.** The `guard` and `risk` statuses can be forged by a PR's own workflow, so the merger recomputes both with main's code. CI is read from workflow runs by name (`ops/expected-checks.txt`); a PR adding a workflow named `ci` would be high risk anyway (`.github/`), so it's never auto-merged.
+- 🆕 **The reviewer check is a convention, not a gate.** The `reviewer` status is posted by an agent with the same GitHub identity as the builders, so a builder could post it. The merger requires it, but it proves only that the loop was followed, not that a separate reviewer approved.
+- 🆕 **Whether the agents' own access counts as the admin bypass is unverified.** Testing it needs a real merge, which agents never do. The ruleset API shows no bypass actors to this session. Agents never call the merge API; only the merger job does, with the app token.
+- 🆕 **The app's key can merge any PR** while it's on the bypass list. It lives only in the `merger` environment (main only) and is read only by the `merge` job, which runs only when `decide` picked a PR. The merge call is pinned to the checked SHA, so a push after the check makes GitHub refuse it.
+- 🆕 **Up to date means 0 commits behind main.** Agents must merge main into their branch; nothing does it for them.
+- 🆕 **Speed.** It runs when `ci` or `guard` finishes and hourly. A merge may wait up to an hour.
+

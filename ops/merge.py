@@ -52,9 +52,34 @@ class Verdict:
 
 
 def decide(state: PRState) -> Verdict:
-    raise NotImplementedError
+    why: list[str] = []
+    if not state.enabled:
+        why.append("auto-merge is off (config/automerge.yaml)")
+    if state.base != "main":
+        why.append(f"base is {state.base}, not main")
+    if state.draft:
+        why.append("draft")
+    if state.risk != "low":
+        why.append(f"risk is {state.risk or 'unknown'}, not low")
+    if not state.guard_ok:
+        why.append("guard fails")
+    if not state.expected:
+        why.append("no expected checks listed (ops/expected-checks.txt)")
+    for name in state.expected:
+        got = state.checks.get(name)
+        if got != "success":
+            why.append(f"check {name} is {got or 'missing'}")
+    if state.behind_by != 0:
+        why.append(f"{state.behind_by} commits behind main")
+    if state.mergeable is not True:
+        why.append("not mergeable" if state.mergeable is False else "mergeable state unknown")
+    if state.reviewer != "success":
+        why.append(f"reviewer status is {state.reviewer or 'missing'}")
+    if state.head_sha != state.checked_sha:
+        why.append("pushed after the checks")
+    return Verdict(merge=not why, reasons=tuple(why))
 
 
 def merge_body(state: PRState) -> dict[str, str]:
     """Body for PUT /pulls/{n}/merge: squash, pinned to the checked head SHA."""
-    raise NotImplementedError
+    return {"sha": state.checked_sha, "merge_method": "squash"}
