@@ -15,9 +15,9 @@
 | # | Gate | Why | How it reaches him | In this repo |
 | --- | --- | --- | --- | --- |
 | G1 | The brief, PRD, tech design, this gate list, and any change to a **Locked:** line | He owns what gets built | Card; the doc's PR | `docs/` changes merge only with his review |
-| G2 | Which issues are `ready` | The issue is the agent's contract | He applies the `ready` label | Agents never apply `ready` |
+| G2 | Which issues exist and what they say (🆕 8 Dec: agents apply `ready` themselves to issues from the approved list once their dependencies have merged) | The issue is the agent's contract | He approves the issue list and any new or changed issue | New or changed issues come to him first |
 | G3 | Every merge to `main` (see merge policy) | His bypass click is the only thing that merges, so it is the enforcer | PR link in the thread; merges batched | Ruleset on `main`; `CLAUDE.md`: agents never merge |
-| G4 | Changes to `.github/`, `tests/acceptance/`, `pipeline/eval/heldout/`, `pipeline/eval/bars.yaml`, 🆕 `config/testset/`, `ops/` | An agent could weaken its own tests or reach the live key | He adds `approved-by-owner`. Agents never add or remove `approved-by-owner` or `ready` (agents post as his account, so a label they add would look like his). After he labels a PR, any further push to it needs a new card | `guard` check + CODEOWNERS |
+| G4 | Changes to `.github/`, `tests/acceptance/`, `pipeline/eval/heldout/`, `pipeline/eval/bars.yaml`, 🆕 `config/testset/`, `ops/` | An agent could weaken its own tests or reach the live key | He adds `approved-by-owner`. Agents never add or remove `approved-by-owner` (agents post as his account, so a label they add would look like his); 🆕 `ready` follows G2. After he labels a PR, any further push to it needs a new card | `guard` check + CODEOWNERS |
 | G5 | Anything that spends money or raises a cap: the $1 run cap, $15 month cap, Console limits ($10 prod, $5 dev), any paid plan, a domain | Irreversible spend | Card | Meter refuses past the caps |
 | G6 | A prompt or model change | It changes what he reads every morning | PR must link a passing eval result in `eval/results/` | TDD §12 |
 | G7 | New accounts or services, new secrets, new network hosts (including a new feed or article host in `config/sources.yaml`, or a host added to the cloud allowlist) | Attack surface, terms, lock-in | Card, then step-by-step setup | `secrets-check`; `sources.yaml` changes |
@@ -26,6 +26,7 @@
 | G10 | Things only his account can do: re-enable `daily.yml` and `watchdog.yml` at go-live so failure emails reach him; start any workflow by hand, including `dev-run` (evals, recordings) and a `daily.yml --rerun` (production spend). Agents get 403 on dispatch, so until that changes a bad edition waits on him; Cloudflare dashboard rollback; installing on the phone | GitHub and Cloudflare tie these to his login | One step at a time | TDD §11 "Who" is wrong for reruns until dispatch works |
 | G11 | Destructive or settings changes: force-push or history rewrite on any branch; deleting `main`, `data`, tags, releases or Actions artifacts; rotating or deleting secrets, environments, rulesets or app permissions; deleting the Cloudflare project or a deployment | Can't be undone, or weakens the guards | Card | Ruleset on `main`; the `data` writer only adds files |
 | G12 | Any content that might be personal or third-party (article text, usage exports, anything about him beyond this project) before it is pushed | The repo is public; a push can be copied before it is reverted | Card | `CLAUDE.md` rule |
+| 🆕 G13 | The repo's code security settings stay on: secret scanning, push protection, private vulnerability reporting and Dependabot alerts (he turned all four on 8 Dec). Turning any off, or making a new public repo without them | The repo is public; push protection is the only thing that stops a pasted key before it is public | Card; setup checklist for any new public repo | Agents can confirm only private vulnerability reporting through the API (enabled, checked 8 Dec); the other three are his word, checked in Settings → Code security |
 
 ## Merge policy
 
@@ -41,7 +42,7 @@ Real review, not just the click, for PRs touching: `.github/`, `tests/acceptance
 
 ## Runs without asking
 
-🆕 Creating branches, opening and updating PRs, running tests and lint, editing files on a branch, drafting docs, filing and editing issues (except `ready`), recording model replies and synthetic or RSS-snippet fixtures (never fetched article text), running queries on test data, and anything else that can be undone after he sees it. Agents do it, then report. Everything pushed is public: when unsure whether something is personal or third-party, ask (G12). Posting anywhere outside this repo is G8.
+🆕 Creating branches, opening and updating PRs, running tests and lint, editing files on a branch, drafting docs, filing and editing issues (🆕 `ready` only as G2 allows), recording model replies and synthetic or RSS-snippet fixtures (never fetched article text), running queries on test data, and anything else that can be undone after he sees it. Agents do it, then report. Everything pushed is public: when unsure whether something is personal or third-party, ask (G12). Posting anywhere outside this repo is G8.
 
 ## Interventions
 
