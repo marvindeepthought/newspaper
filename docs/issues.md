@@ -136,7 +136,8 @@ Criterion 35's run-missing part is built in P9 as a script; O3 only wires it to 
 ### M4 Rollback, rehearsed
 **Goal:** a tested way to undo a bad merge: a revert PR, rehearsed once on a harmless change before auto-merge goes live. (Playbook stage 8; TDD §11 recovery)
 **Acceptance criteria:**
-- Dry run: a harmless docs change is merged, then `ops/revert.sh <PR>` opens a revert PR; once merged, `main` matches its earlier tree (`git diff` empty), link in the PR.
+- Unit (local repo): `ops/revert.py` reverts a merge commit and a squash commit, and the tree afterwards matches the tree before the merge (`git diff` empty), with history kept.
+- 🆕 Live rehearsal on `main` (a harmless docs change merged, then reverted, `git diff` empty) runs once M2 exists, so it costs no owner merges; it is part of switching auto-merge on. (Changed 8 Dec by the builder to cut owner merges; the script is Python, not shell, so it is unit-tested.)
 - Check: `docs/rollback.md` lists the steps for code, an app deploy (revert redeploys via O4) and a bad edition (`--rerun`, the owner's click).
 **Depends on:** none. **Eval type:** code only. **Note:** the app-deploy step is re-tested in O4.
 
@@ -146,7 +147,7 @@ Criterion 35's run-missing part is built in P9 as a script; O3 only wires it to 
 - Unit: a verdict file with no blocking findings → a passing `reviewer` check on that SHA; any blocking finding → failing; a later push → the old check no longer counts for the new SHA.
 **Depends on:** H1. **Eval type:** code only.
 
-**Switching auto-merge on** (not an issue): once M1 to M5 have merged, M4 has been rehearsed, 7 days of digests have reached the owner, and at least 3 PRs have passed the full loop under his merges, an agent brings one card. Only his choice switches it on, and he can switch it off by disabling the enforcer. Until then every merge stays his. It goes off again at launch.
+**Switching auto-merge on** (not an issue): once M1 to M5 have merged, M4's live rehearsal has run under the enforcer, 7 days of digests have reached the owner, and at least 3 PRs have passed the full loop under his merges, an agent brings one card. Only his choice switches it on, and he can switch it off by disabling the enforcer. Until then every merge stays his. It goes off again at launch.
 
 ### T1 Pipeline acceptance tests
 **Goal:** the PRD's pipeline criteria as black-box tests in `tests/acceptance/pipeline/`, through H4's CLI and file formats only. (PRD §12 criteria 1 to 10 and 35; TDD §12 file names)
