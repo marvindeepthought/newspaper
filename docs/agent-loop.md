@@ -53,7 +53,7 @@ A builder that thinks a test is wrong stops and reports. The fix goes through th
 ## Two eval kinds 🆕
 
 - **Code only.** Deterministic tests in CI decide it. No model call; recorded replies where a model step is involved.
-- **Code + model test set.** Also needs the eval in `pipeline/eval/` against the labelled test set, run with the test key through `dev-run.yml` (never CI). Agents get 403 on dispatch, so the owner starts it (G10). The PR links a passing result in `eval/results/`. Every prompt or model change is this kind (G6). Prompts live in `pipeline/prompts/`, one versioned file each.
+- **Code + model test set.** Also needs the eval in `pipeline/eval/` against the labelled test set, run with the test key through `dev-run.yml` (never CI). Agents get 403 on dispatch, so the owner starts it (G10). The PR links a passing result in `eval/results/`. Every prompt or model change is this kind (G6), except the v1 prompts in P2, P3 and P6, which may merge before evals exist while `daily.yml` stays off (Locked 8 Dec; see `docs/known-limits.md`). Prompts live in `pipeline/prompts/`, one versioned file each.
 
 Each issue in docs/issues.md names its kind.
 
