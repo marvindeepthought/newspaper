@@ -55,6 +55,8 @@ def test_labelled_sha_matches_by_branch_when_run_lists_no_pr():
     other: dict[str, object] = dict(mine, head_sha=C, head_branch="claude/y", created_at="2026-12-08T20:00:00Z")
     assert guard_cli.labelled_sha(7, T, [fork, other, mine], pr) == A
     assert guard_cli.labelled_sha(7, T, [fork, other], pr) is None
+    gone: dict[str, object] = {"head": {"ref": "claude/x", "repo": None}}
+    assert guard_cli.labelled_sha(7, T, [dict(mine, head_repository=None)], gone) is None
 
 
 def test_labelled_sha_ignores_bad_sha_and_no_label():

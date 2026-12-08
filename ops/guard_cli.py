@@ -117,9 +117,8 @@ def run_is_for(run: dict[str, object], number: int, pr: dict[str, object]) -> bo
     head = pr.get("head")
     if not isinstance(head, dict) or not head.get("ref"):
         return False
-    return run.get("head_branch") == head.get("ref") and _repo_name(run.get("head_repository")) == _repo_name(
-        head.get("repo")
-    )
+    mine, theirs = _repo_name(head.get("repo")), _repo_name(run.get("head_repository"))
+    return bool(mine) and mine == theirs and run.get("head_branch") == head.get("ref")
 
 
 def labelled_sha(
