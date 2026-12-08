@@ -1,0 +1,24 @@
+# Candidate feeds for the source spike (TDD section 15). Not final:
+# the spike checks each one from GitHub's hosted runners, and the
+# confirmed list comes back to Kirushanth for approval.
+locked:
+  - {name: The Hindu (national), topic: india, url: "https://www.thehindu.com/news/national/feeder/default.rss"}
+  - {name: The Hindu (international), topic: world, url: "https://www.thehindu.com/news/international/feeder/default.rss"}
+  - {name: The Hindu (business), topic: business, url: "https://www.thehindu.com/business/feeder/default.rss"}
+  - {name: Indian Express (India), topic: india, url: "https://indianexpress.com/section/india/feed/"}
+  - {name: Indian Express (business), topic: business, url: "https://indianexpress.com/section/business/feed/"}
+  - {name: Livemint (news), topic: india, url: "https://www.livemint.com/rss/news"}
+  - {name: Livemint (economy), topic: economy, url: "https://www.livemint.com/rss/economy"}
+world_choose_one:
+  - {name: BBC World, topic: world, url: "https://feeds.bbci.co.uk/news/world/rss.xml"}
+  - {name: Guardian World, topic: world, url: "https://www.theguardian.com/world/rss"}
+  - {name: Al Jazeera, topic: world, url: "https://www.aljazeera.com/xml/rss/all.xml"}
+candidates:
+  - {name: ESPNcricinfo, topic: sports, url: "https://www.espncricinfo.com/rss/content/story/feeds/0.xml"}
+  - {name: BBC Cricket, topic: sports, url: "https://feeds.bbci.co.uk/sport/cricket/rss.xml"}
+  - {name: BBC Football, topic: sports, url: "https://feeds.bbci.co.uk/sport/football/rss.xml"}
+  - {name: BBC Technology, topic: tech, url: "https://feeds.bbci.co.uk/news/technology/rss.xml"}
+  - {name: Ars Technica, topic: tech, url: "https://feeds.arstechnica.com/arstechnica/index"}
+  - {name: The Hindu (sci-tech), topic: science, url: "https://www.thehindu.com/sci-tech/science/feeder/default.rss"}
+  - {name: BBC Science, topic: science, url: "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml"}
+  - {name: Nature news, topic: science, url: "https://www.nature.com/nature.rss"}

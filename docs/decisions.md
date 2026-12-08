@@ -1,0 +1,41 @@
+# Decisions
+
+Every locked decision, newest last. A line is never edited; a later line supersedes it. Source docs: docs/brief.md (decision log), docs/prd.md, docs/tdd.md.
+
+## From the brief's decision log
+
+- 2026-12-03, **Locked:** learning build for your own use, not a business. (Section 1)
+- 2026-12-03, **Locked:** v1 excludes accounts, other users, in-app topic settings, push, archive or search, sharing, regional languages, learning from swipes. (Section 2)
+- 2026-12-03, **Locked:** Reuters dropped (no public RSS since 2020); the world feed is chosen from BBC World, The Guardian World or Al Jazeera in step 0.8. Indian sources are The Hindu, Indian Express and Livemint. (Spec, Risks)
+- 2026-12-03, **Locked:** topics are India, world, business, economy, sports, tech, science; never celebrity, crime or astrology. Sports is cricket and football only, at most 2 cards, results and major news only. (Section 2)
+- 2026-12-03, **Locked:** PWA installed on iPhone, to ship faster and focus on the pipeline; a standalone app only if usage grows. Supersedes the unconfirmed Expo recommendation. (Section 5)
+- 2026-12-03, **Locked:** pipeline at 5 AM IST, edition at 7 AM IST. (Section 2)
+- 2026-12-03, **Locked:** saved items stay on the phone until cleared. (Section 2)
+- 2026-12-03, **Locked:** full article text for kept stories only, RSS text if paywalled. Supersedes "RSS only, no scraping". (Section 4)
+- 2026-12-03, **Locked:** cap of 20 stories per edition. Supersedes the cap of 25. (Section 2)
+* 2026-12-04, **Locked:** agents write the code under the playbook loop; you own the scoring rubric, the prompts and the labelled test set. (Section 8, D1)
+* 2026-12-04, **Locked:** usage events are logged on the phone with a small stats screen; no server. (Section 3, D3)
+- 2026-12-04, **Locked:** agents do nearly all the work end to end with minimal intervention from you; testing whether they can is part of the point. You only approve gates, set money, create accounts and label the test set. Supersedes the 4 Dec D1 line that had you own the rubric and prompts. (Sections 1, 6)
+- 2026-12-04, **Locked:** Newspaper runs in parallel with your other projects not on weekends only. Supersedes the 4 Dec D2 line. (Section 7)
+* 2026-12-04, **Locked:** model spend caps of $15 a month and $1 a run, with a separate test key; any raise comes to you. (Section 4, D1)
+- 2026-12-04, **Locked:** you label about 40 real stories yourself, blind to the model's guesses; a quarter is held out for scoring. (Section 6, step 0.10)
+* 2026-12-04, **Locked:** brief approved (Gate A), including the 21-day bars and your prediction read as 18 of 21 mornings finished. Next: the PRD. (Whole page)
+- 2026-12-06, **Locked:** PRD v1 approved (Gate B, part 1), with its section 11 defaults: nothing shown before 7 AM; edition window 7:00 AM to 11:59 PM IST; floor of 5; order by score; a phone keeps the version it loaded that day; skip stories under 40 words of source; held-out slice of 10 (5 in, 5 out); export reminder after 7 days. (PRD §11)
+- 2026-12-06, **Locked:** selection adds a cap of 6 stories per topic, ties broken by source count then recency, and the draft scoring rubric bands (threshold 6) to be tuned against your labels. (PRD §5.2, §7)
+- 2026-12-05, **Locked:** private repo on GitHub Free; jobs run on your Mac mini through mac-runner-kit, as two runners (one for secrets, one for agent CI). (TDD §15)
+- 2026-12-07, **Locked:** 🆕 public repo, with every job on GitHub's hosted runners for now; fetched article text is never committed; no workflow runs on comments, mentions or pull\_request\_target. Moving the scheduled job to your Mac is an open follow-up: the kit serves private repos only. Supersedes the 2026-12-05 line. (TDD §6, §15)
+- 2026-12-07, **Locked:** 🆕 strong model evals. You label about 120 stories blind, with about 60 held out. Each held-out story is scored 3 times. Every summary gets a code fact-check plus a judge model, which is first checked against your 20 grades. Haiku and Sonnet are compared per step, and the cheapest that meets every bar wins. Any prompt or model change needs a passing eval. Supersedes the PRD's held-out slice of 10 and its 20-summary spot-check. (TDD §12)
+- 2026-12-08, **Locked:** 🆕 the tech design is approved (Gate B, part 2), including its section 15 Locked lines, the secrets, hosts and accounts in section 13, and the PRD amendments it carries (the run-missing check at 6:11, and the model evals). This is conditional on the feed spike. (TDD)
+
+## From the tech design (section 15), approved 8 Dec 2026
+
+- Locked: 🆕 private repo on GitHub Free; jobs run on your Mac mini through mac-runner-kit as two runners (newspaper-prod holds secrets; newspaper-ci runs agents' code with no model key); the watchdog runs on GitHub-hosted runners; repo variables switch any job back to ubuntu-latest.
+- Locked: 🆕 (7 Dec, supersedes the 5 Dec runner line above) public repo; every job on GitHub's hosted runners; fetched article text never committed; no workflow runs on comments, mentions or pull\_request\_target; the live key in a production environment limited to main; moving the scheduled job to your Mac is an open follow-up.
+- Locked: hosting on Cloudflare Pages via Direct Upload from GitHub Actions; every deploy carries every edition; the default `pages.dev` address.
+- Locked: the job writes only to an orphan `data` branch; `main` changes only by reviewed pull request.
+- Locked: Claude Haiku 5.5 for all model steps; no request over 80K input tokens; score in batches of about 15.
+- Locked: the meter reserves worst-case cost and stops a run at $1 and the month at $15; Console limits $10 prod and $5 dev.
+- Locked: agents can't change workflow files or acceptance tests without you; only `daily.yml` reads the live key.
+- Locked: alerts are GitHub failure emails; you re-enable the scheduled workflows so they reach you; run-missing check at 6:11.
+- Locked: the app is Preact, Vite and Workbox; the service worker caches the shell only; IndexedDB holds editions, saves and events.
+- Locked: secrets, the access rule and hosts as listed in section 13.
