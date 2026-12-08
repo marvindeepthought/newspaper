@@ -12,7 +12,7 @@
 
 **Acceptance tests.** The PRD's criteria live in `tests/acceptance/`, which needs the owner's `approved-by-owner` label. To keep that to four labels instead of about twenty, a separate test-author agent writes them up front in T1 (pipeline) and T2a to T2c (app), black-box, from the contracts in H4 and H6, and they land red. So red tests don't block every later PR, `tests/acceptance-pending.txt` (outside the protected path) lists the criteria not built yet; those run as strict expected failures (`xfail(strict=True)` in pytest, `test.fail` in Playwright), so an accidental pass also fails CI. A builder PR removes only its own criteria from the list; the reviewer checks the list only shrinks. A builder that thinks a test is wrong stops and reports; the fix goes through the test author and a new label.
 
-**Labels:** `wave:1` to `wave:4`, `area:harness|pipeline|app|ops|eval|launch`, `needs-you` (blocked on an owner step), `ready` (owner only).
+**Labels:** `wave:1` to `wave:4`, `risk:high` / `risk:low` (set by M1 only), `area:harness|pipeline|app|ops|eval|launch`, `needs-you` (blocked on an owner step), `ready` (owner only).
 
 **Steps only the owner can do** (G10): any `dev-run` (agents get 403 on dispatch), labelling and grading, re-enabling schedules, installing. These issues carry `needs-you` and say exactly which click. A workflow can only be dispatched once it is on `main`, so every dispatch check is post-merge.
 
@@ -24,7 +24,7 @@
 
 | Wave | Issues | Can start when |
 | --- | --- | --- |
-| 1 Harness and tests | H1, H2, H3, H4, H5, H6, T1, T2a, T2b, T2c | owner marks them `ready`; recommended first batch H1, H2, H3 |
+| 1 Harness and tests | H1, H2, H3, M1 to M5, H4, H5, H6, T1, T2a, T2b, T2c | owner marks them `ready`; recommended first batch H1, H2, H3 |
 | 2 Build, in parallel | P1 to P9, P8b, A1a to A7, P10 | H2 + T1 for P; H6 + T2 for A |
 | 3 Ops and evals | O1 to O5, R1, E1a, E1b, E2, E3, E4 | see each issue |
 | 4 Launch | L1 | everything above |
@@ -72,6 +72,7 @@ Criterion 35's run-missing part is built in P9 as a script; O3 only wires it to 
 **Acceptance criteria:**
 - Unit (fixture event payloads into `ops/guard.py`): protected file changed, labelled, then a later commit touches a protected path → fail naming the file; a later commit touching only unprotected paths → pass; `config/testset/labels.jsonl` changed without the label → fail.
 - Unit: untrusted text (file names, commit subjects) is escaped in the output.
+- Check: the guard's decision comes from `main`'s copy of the guard script, not the PR's, so a PR that edits the guard can't pass itself. Fixture: a PR that rewrites `ops/guard.py` to always pass still fails on a protected change without the label. How it runs from `main` without `pull_request_target` (locked out) is verified, not recalled, in the PR.
 - Check: the guard's limits are written next to it and in `docs/known-limits.md`.
 **Depends on:** H2. **Eval type:** code only. **Needs you:** `approved-by-owner`, real review. **Note:** the stage 12 first PR, since the playbook wants the guard before any build.
 
@@ -105,6 +106,47 @@ Criterion 35's run-missing part is built in P9 as a script; O3 only wires it to 
 - Check: TS types are generated from H4's schema into `app/src/edition.ts`, and CI fails if they drift.
 - Check: `app/tests/README.md` is the contract for T2: how to set clock and zone, serve a fixture, a 404 or a broken file, go offline, stub `navigator.share`; the `data-testid` names; swipe and tap helpers; the exact on-screen strings from PRD §4; and a shared stats fixture (3 finished, 2 opened, 2 missed) in `fixtures/stats/` that P10 also uses.
 **Depends on:** H2, H4. **Eval type:** code only. **Needs you:** real review (lockfile).
+
+### M1 Risk label by rule
+**Goal:** a deterministic script, always run from `main`'s copy, rates every PR high or low risk from its changed paths and content, defaulting to high; the first step toward low-risk auto-merge. (Playbook stage 8 merge policy; gates.md)
+**Acceptance criteria:**
+- Unit (fixture diffs into `ops/risk.py`, using `--name-status` so both sides of a rename or delete count): any change under `.github/`, `tests/`, `tests/acceptance-pending.txt`, `pipeline/eval/`, `pipeline/prompts/`, `config/`, the meter and price file, the data-branch writer, test and lint configs (`conftest.py`, vitest, eslint, ruff), `app/public/_headers`, the vite and service-worker config, the event logging and export code, `docs/`, `CLAUDE.md`, `ops/`, any lockfile or dependency manifest → high.
+- Unit (content): a diff adding a new URL or host, a secret-like string, or a new skip or expected-failure marker → high.
+- Unit: a PR touching only other `pipeline/` or `app/src/` code, linked to a `ready` issue → low; anything it can't classify, with no linked `ready` issue, or after launch (a `launched` flag in `main`'s config) → high.
+- Unit: a planted PR that edits `ops/risk.py` to return low still comes out high, because the classifier is read from `main`.
+**Depends on:** H3. **Eval type:** code only. **Needs you:** `approved-by-owner` (workflow), real review.
+
+### M2 Merge enforcer
+**Goal:** a workflow that runs only from `main` (on `workflow_run` or a schedule, never on `pull_request`) merges a PR only when every condition holds, with the checked head SHA pinned. (Playbook stage 8)
+**Acceptance criteria:**
+- Unit (fixture states into `ops/merge.py`): merge only when M1 (from `main`) says low at the head SHA, every workflow named in `main`'s `ops/expected-checks.txt` is green on that SHA, the branch is up to date with `main`, there is no conflict and the reviewer check passed; any one false, or a push after the checks → no merge, reason logged. The merge call passes `sha=<head>`.
+- Live test, reported in the PR: whether the agents' own GitHub access already counts as the admin bypass on the `main` ruleset. If it does, the owner hears it on a card at once.
+- Check: a kill switch is written in `docs/rollback.md`: disable the enforcer workflow, and every merge is the owner's again.
+- Check: `docs/known-limits.md` records that the reviewer check is written by an agent sharing the builders' identity, so it is a convention, not a gate.
+**Depends on:** M1, H2, H3, M5. **Eval type:** code only. **Needs you:** `approved-by-owner`, real review, and a card before `ready`. Recommended route past the ruleset: a GitHub App on the bypass list, its key in an environment limited to `main` and used only by the enforcer job. It is a token that can merge anything, so it is a new secret (G7). Dropping the approval rule instead is rejected: a PR can add a workflow whose job has the same name and fake a required check.
+
+### M3 Daily merge digest
+**Goal:** one message a day listing every PR merged in the last 24 hours, and a weekly pick of 2 merged low-risk PRs for the owner to read in full. (Playbook stage 8)
+**Acceptance criteria:**
+- Unit (fixture merges into `ops/digest.py`): 3 merges → 3 lines with title, risk, merger (enforcer or owner), link; 0 merges → no message; the weekly pick is seeded by the ISO week, so a test can predict it.
+- Check: posted as a comment on a pinned "Merge digest" issue the owner is subscribed to (in the repo, so no new host); the first post is confirmed received by the owner on the go-live card.
+- Check: `docs/rollback.md` says what happens if a spot-checked PR should have been high: fix M1's rule in a PR, and log a row in `interventions.md`.
+**Depends on:** M2. **Eval type:** code only. **Needs you:** `approved-by-owner` (workflow).
+
+### M4 Rollback, rehearsed
+**Goal:** a tested way to undo a bad merge: a revert PR, rehearsed once on a harmless change before auto-merge goes live. (Playbook stage 8; TDD §11 recovery)
+**Acceptance criteria:**
+- Dry run: a harmless docs change is merged, then `ops/revert.sh <PR>` opens a revert PR; once merged, `main` matches its earlier tree (`git diff` empty), link in the PR.
+- Check: `docs/rollback.md` lists the steps for code, an app deploy (revert redeploys via O4) and a bad edition (`--rerun`, the owner's click).
+**Depends on:** none. **Eval type:** code only. **Note:** the app-deploy step is re-tested in O4.
+
+### M5 Reviewer check run
+**Goal:** the reviewer step writes its verdict as a named check run on the head SHA, which M2 reads. (Playbook stage 12; H1 role file)
+**Acceptance criteria:**
+- Unit: a verdict file with no blocking findings → a passing `reviewer` check on that SHA; any blocking finding → failing; a later push → the old check no longer counts for the new SHA.
+**Depends on:** H1. **Eval type:** code only.
+
+**Switching auto-merge on** (not an issue): once M1 to M5 have merged, M4 has been rehearsed, 7 days of digests have reached the owner, and at least 3 PRs have passed the full loop under his merges, an agent brings one card. Only his choice switches it on, and he can switch it off by disabling the enforcer. Until then every merge stays his. It goes off again at launch.
 
 ### T1 Pipeline acceptance tests
 **Goal:** the PRD's pipeline criteria as black-box tests in `tests/acceptance/pipeline/`, through H4's CLI and file formats only. (PRD §12 criteria 1 to 10 and 35; TDD §12 file names)

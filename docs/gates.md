@@ -37,7 +37,7 @@ Every PR, before it goes on the list: every expected workflow ran on the latest 
 
 Real review, not just the click, for PRs touching: `.github/`, `tests/acceptance/`, `pipeline/eval/`, `pipeline/prompts/`, the cost meter and price file (`pipeline/meter*`, `pipeline/models*`), `config/sources.yaml`, the `data` branch writer, `docs/decisions.md`, `docs/gates.md`, `CLAUDE.md`, any dependency or lockfile change, a change to the meaning of a spec, and launch. Other docs and code are a read-through.
 
-Revisit after launch: if merges become the bottleneck, the playbook's risk-tiered policy (risk label by rule, a deterministic enforcer, a daily digest, a rehearsed rollback) is built as its own issues first.
+🆕 Aim (8 Dec): low-risk auto-merge, built as issues M1 to M5 (risk label by rule, an enforcer run from `main`, a daily digest, a rehearsed rollback, a reviewer check). It switches on only by his card choice once they exist and have run; see docs/issues.md.
 
 ## Runs without asking
 
