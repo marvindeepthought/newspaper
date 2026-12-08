@@ -104,14 +104,33 @@ def label_time(timeline: list[dict[str, object]]) -> datetime | None:
     return max(times) if times else None
 
 
-def labelled_sha(number: int, when: datetime | None, runs: list[dict[str, object]]) -> str | None:
+def _repo_name(obj: object) -> str:
+    return str(obj.get("full_name", "")) if isinstance(obj, dict) else ""
+
+
+def run_is_for(run: dict[str, object], number: int, pr: dict[str, object]) -> bool:
+    """Whether a trigger run belongs to this PR. Runs listed through the API often have an empty
+    pull_requests list (seen live on 8 Dec), so the PR's head branch and repo are matched too."""
+    prs = run.get("pull_requests")
+    if isinstance(prs, list) and any(isinstance(p, dict) and p.get("number") == number for p in prs):
+        return True
+    head = pr.get("head")
+    if not isinstance(head, dict) or not head.get("ref"):
+        return False
+    return run.get("head_branch") == head.get("ref") and _repo_name(run.get("head_repository")) == _repo_name(
+        head.get("repo")
+    )
+
+
+def labelled_sha(
+    number: int, when: datetime | None, runs: list[dict[str, object]], pr: dict[str, object] | None = None
+) -> str | None:
     """The head the label was given on: the trigger run for this PR created nearest to `when`."""
     if when is None:
         return None
     best: tuple[datetime, str] | None = None
     for run in runs:
-        prs = run.get("pull_requests")
-        if not isinstance(prs, list) or not any(isinstance(p, dict) and p.get("number") == number for p in prs):
+        if not run_is_for(run, number, pr or {}):
             continue
         created = _time(run.get("created_at"))
         sha = str(run.get("head_sha", ""))
@@ -312,7 +331,7 @@ def judge(number: int, head: str, pr: dict[str, object]) -> tuple[bool, bool, li
     if labelled:
         when = label_time(pages(f"issues/{number}/timeline"))
         runs = pages(f"actions/workflows/{TRIGGER_WORKFLOW}/runs?event=pull_request", key="workflow_runs", limit=10)
-        since = changed_between(labelled_sha(number, when, runs), head, number)
+        since = changed_between(labelled_sha(number, when, runs, pr), head, number)
     decision = decide(
         Event(
             action="workflow_run",
