@@ -1,6 +1,7 @@
 """Glue tests for ops/guard_cli.py (workflow_run design). Pure rules: test_guard.py."""
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime
 
 from ops import guard_cli
@@ -48,14 +49,64 @@ def test_labelled_sha_ignores_bad_sha_and_no_label():
     assert guard_cli.labelled_sha(7, None, [run(A, "2026-12-08T20:00:01Z")]) is None
 
 
-def test_find_pr_from_payload():
-    assert guard_cli.find_pr({"pull_requests": [{"number": 12}], "head_sha": A}) == 12
-
-
-def test_find_pr_falls_back_to_commit_lookup(monkeypatch):
+def test_find_prs_merges_payload_and_commit_lookup(monkeypatch):
     monkeypatch.setattr(guard_cli, "api", lambda path, *a, **k: [{"state": "closed", "number": 3},
                                                                  {"state": "open", "number": 9}])
-    assert guard_cli.find_pr({"pull_requests": [], "head_sha": A}) == 9
+    assert guard_cli.find_prs({"pull_requests": [{"number": 12}], "head_sha": A}) == [9, 12]
+
+
+def test_labelled_sha_prefers_run_nearest_label_time():
+    runs = [run(A, "2026-12-08T20:00:01Z"), run(B, "2026-12-08T20:00:04Z")]
+    assert guard_cli.labelled_sha(7, T, runs) == A
+    runs = [run(A, "2026-12-08T19:59:58Z"), run(B, "2026-12-08T20:00:03Z")]
+    assert guard_cli.labelled_sha(7, T, runs) == A
+
+
+def _main(monkeypatch, tmp_path, prs, judged):
+    statuses: list[tuple[str, str]] = []
+    event = tmp_path / "event.json"
+    event.write_text(json.dumps({"workflow_run": {"head_sha": A, "pull_requests": []}}))
+    monkeypatch.setenv("GITHUB_EVENT_PATH", str(event))
+    monkeypatch.setenv("GITHUB_REPOSITORY", "o/r")
+
+    def api(path, method="GET", body=None):
+        if path.startswith("commits/"):
+            return [{"state": "open", "number": n} for n in prs]
+        if path.startswith("pulls/"):
+            return prs[int(path.split("/")[1])]
+        raise AssertionError(path)
+
+    monkeypatch.setattr(guard_cli, "api", api)
+    monkeypatch.setattr(guard_cli, "set_status", lambda sha, state, text: statuses.append((state, text)))
+    monkeypatch.setattr(guard_cli, "judge", lambda n, h, pr: judged[n])
+    code = guard_cli.main()
+    return code, statuses
+
+
+def pr(base: str, sha: str = A) -> dict[str, object]:
+    return {"state": "open", "base": {"ref": base}, "head": {"sha": sha}}
+
+
+def test_main_ignores_pr_into_other_branch_and_fails_main_pr(monkeypatch, tmp_path):
+    prs = {1: pr("main"), 2: pr("stack")}
+    code, st = _main(monkeypatch, tmp_path, prs, {1: (False, False, ["needs label"]), 2: (True, False, [])})
+    assert code == 1 and st[0][0] == "pending" and st[-1] == ("failure", "#1: needs label")
+
+
+def test_main_any_failing_main_pr_fails(monkeypatch, tmp_path):
+    prs = {1: pr("main"), 2: pr("main")}
+    code, st = _main(monkeypatch, tmp_path, prs, {1: (True, False, []), 2: (False, False, ["x"])})
+    assert code == 1 and st[-1][0] == "failure"
+
+
+def test_main_no_main_pr_passes(monkeypatch, tmp_path):
+    code, st = _main(monkeypatch, tmp_path, {2: pr("stack")}, {})
+    assert code == 0 and st[-1][0] == "success"
+
+
+def test_main_moved_head_leaves_pending(monkeypatch, tmp_path):
+    code, st = _main(monkeypatch, tmp_path, {1: pr("main", B)}, {})
+    assert code == 0 and st == [("pending", "Guard running")]
 
 
 def test_same_commit_means_nothing_changed():

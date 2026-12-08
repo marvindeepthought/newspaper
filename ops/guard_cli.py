@@ -100,7 +100,7 @@ def label_time(timeline: list[dict[str, object]]) -> datetime | None:
 
 
 def labelled_sha(number: int, when: datetime | None, runs: list[dict[str, object]]) -> str | None:
-    """The head the label was given on: the first trigger run for this PR at or after `when`."""
+    """The head the label was given on: the trigger run for this PR created nearest to `when`."""
     if when is None:
         return None
     best: tuple[datetime, str] | None = None
@@ -112,7 +112,7 @@ def labelled_sha(number: int, when: datetime | None, runs: list[dict[str, object
         sha = str(run.get("head_sha", ""))
         if not SHA.fullmatch(sha) or not (when - timedelta(seconds=5) <= created <= when + LABEL_WINDOW):
             continue
-        if best is None or created < best[0]:
+        if best is None or abs(created - when) < abs(best[0] - when):
             best = (created, sha)
     return best[1] if best else None
 
@@ -168,29 +168,36 @@ def live_key_offenders(head: str, number: int) -> list[str]:
     return bad
 
 
-def find_pr(run: dict[str, object]) -> int | None:
+def find_prs(run: dict[str, object]) -> list[int]:
+    """Open PRs into main whose head is the run's commit (a status is per commit, so judge them all)."""
+    numbers: set[int] = set()
     prs = run.get("pull_requests")
     if isinstance(prs, list):
-        for p in prs:
-            if isinstance(p, dict) and isinstance(p.get("number"), int):
-                return int(p["number"])
-    # Fork PRs leave pull_requests empty; ask which open PR has this head.
+        numbers.update(int(p["number"]) for p in prs if isinstance(p, dict) and isinstance(p.get("number"), int))
+    # Fork PRs leave pull_requests empty; other PRs may share the commit.
     found = api(f"commits/{run.get('head_sha')}/pulls")
     if isinstance(found, list):
         for p in found:
             if isinstance(p, dict) and p.get("state") == "open" and isinstance(p.get("number"), int):
-                return int(p["number"])
-    return None
+                numbers.add(int(p["number"]))
+    return sorted(numbers)
+
+
+def run_url() -> str:
+    server = os.environ.get("GITHUB_SERVER_URL", "https://github.com")
+    return f"{server}/{repo()}/actions/runs/{os.environ.get('GITHUB_RUN_ID', '')}"
 
 
 def set_status(sha: str, state: str, text: str) -> None:
-    api(f"statuses/{sha}", "POST", {"state": state, "context": CONTEXT, "description": text[:140]})
+    api(
+        f"statuses/{sha}",
+        "POST",
+        {"state": state, "context": CONTEXT, "description": text[:140], "target_url": run_url()},
+    )
 
 
-def judge(number: int, head: str) -> tuple[bool, bool, list[str]]:
+def judge(number: int, head: str, pr: dict[str, object]) -> tuple[bool, bool, list[str]]:
     """Return (ok, remove_label, messages) for PR `number` at `head`."""
-    pr = api(f"pulls/{number}")
-    assert isinstance(pr, dict)
     labels = {str(label["name"]) for label in pages(f"issues/{number}/labels")}
     labelled = LABEL in labels
     since = None
@@ -201,10 +208,10 @@ def judge(number: int, head: str) -> tuple[bool, bool, list[str]]:
     decision = decide(
         Event(
             action="workflow_run",
-            pr_changed=pr_files(number, int(pr.get("changed_files", 0))),
+            pr_changed=pr_files(number, int(str(pr.get("changed_files", 0)))),
             labelled=labelled,
             since_label=since,
-            into_main=pr["base"]["ref"] == MAIN,
+            into_main=True,
         )
     )
     messages = list(decision.messages)
@@ -217,6 +224,16 @@ def judge(number: int, head: str) -> tuple[bool, bool, list[str]]:
     return ok, decision.remove_label, messages
 
 
+def base_ref(pr: dict[str, object]) -> str:
+    base = pr.get("base")
+    return str(base.get("ref")) if isinstance(base, dict) else ""
+
+
+def head_sha(pr: dict[str, object]) -> str:
+    head = pr.get("head")
+    return str(head.get("sha")) if isinstance(head, dict) else ""
+
+
 def main() -> int:
     with open(os.environ["GITHUB_EVENT_PATH"]) as f:
         ev = json.load(f)
@@ -225,32 +242,44 @@ def main() -> int:
     if not SHA.fullmatch(head):
         print("Guard: the triggering run has no valid head commit.")
         return 1
-    number = find_pr(run)
-    if number is None:
-        print("Guard: no open pull request for this commit; nothing to judge.")
-        return 0
-    pr = api(f"pulls/{number}")
-    assert isinstance(pr, dict)
-    if pr["head"]["sha"] != head:
-        print("Guard: the pull request has moved on; a newer run judges the new head.")
-        return 0
+    # Pending first, so no earlier verdict stands while this run decides.
     set_status(head, "pending", "Guard running")
     try:
-        ok, remove_label, messages = judge(number, head)
+        prs: list[tuple[int, dict[str, object]]] = []
+        for number in find_prs(run):
+            pr = api(f"pulls/{number}")
+            if isinstance(pr, dict) and pr.get("state") == "open" and base_ref(pr) == MAIN:
+                prs.append((number, pr))
+        if not prs:
+            # Not a PR into main: the status is only for PRs into main.
+            set_status(head, "success", "No open pull request into main at this commit")
+            print("Guard: no open pull request into main at this commit; nothing to judge.")
+            return 0
+        if any(head_sha(pr) != head for _, pr in prs):
+            # A newer push exists; its own run decides. Leave pending, which blocks a merge of this commit.
+            print("Guard: a pull request has moved on; a newer run judges the new head.")
+            return 0
+        verdicts = [(number, *judge(number, head, pr)) for number, pr in prs]
     except Exception as e:  # fail closed, one line, no secrets
         set_status(head, "error", "Guard could not decide")
         print(f"Guard could not decide: {escape(type(e).__name__)}: {escape(str(e))[:300]}")
         return 1
-    if remove_label:
-        try:
-            api(f"issues/{number}/labels/{LABEL}", "DELETE")
-        except Exception as e:
-            messages.append(f"Could not remove the stale label: {escape(type(e).__name__)}")
-            ok = False
-    for m in messages:
-        print(m)
-    set_status(head, "success" if ok else "failure", messages[0] if messages else "Guard")
-    return 0 if ok else 1
+    ok_all = True
+    first = ""
+    for number, ok, remove_label, messages in verdicts:
+        if remove_label:
+            try:
+                api(f"issues/{number}/labels/{LABEL}", "DELETE")
+            except Exception as e:
+                messages.append(f"Could not remove the stale label: {escape(type(e).__name__)}")
+                ok = False
+        for m in messages:
+            print(f"#{number}: {m}")
+        if not ok:
+            ok_all = False
+            first = first or (f"#{number}: {messages[0]}" if messages else f"#{number} failed")
+    set_status(head, "success" if ok_all else "failure", first or "Guard passed")
+    return 0 if ok_all else 1
 
 
 if __name__ == "__main__":
