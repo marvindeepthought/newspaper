@@ -1,0 +1,2 @@
+# Read by the guard from main (ops/guard_cli.py, issue M1). Set to true at launch: every PR then rates high risk.
+launched: false

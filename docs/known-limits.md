@@ -5,15 +5,20 @@
 ## Guard (`.github/workflows/guard.yml`, `ops/guard.py`, `ops/guard_cli.py`), added by H3
 
 - **It stops mistakes, not a determined cheater.** Agents post as the owner's GitHub account, so a label an agent adds looks like his. The rule that agents never add `approved-by-owner` is a convention; his review and merge are the real gate.
-- **It runs main's copy.** The workflow uses `pull_request_target`, so the workflow file and the guard scripts come from `main`; nothing from the pull request is checked out or run, and no secrets are used. A change to the guard is judged by the old guard and takes effect only after he merges it. The PR that moves the guard to this trigger gets no `guard` run at all and is merged by his bypass.
-- **The label covers a commit.** The commit is read from this workflow's own `labeled` runs (their run-name, built by GitHub). If any protected path differs between that commit and the head, the label comes off and the run fails, however many pushes, closes or reopens came between. If the commit can't be found or read, the label comes off too. A push landing in the seconds between his look and his click would be covered; that window is accepted.
-- **Only main's runs are trusted.** A pull request into another branch runs that branch's `guard.yml`, so runs are trusted only when they ran on `main` at a commit on `main`.
-- **The guard run sits on main's commit, not the PR head.** With `pull_request_target`, the run's commit is main's tip; the PR's head SHA is only in the run title. The batch list matches guard runs by title, and whether the ruleset's required `guard` check shows as passed on the PR head is checked on the first live run.
-- **Fails closed, needs a relabel:** a label given more than 1,000 guard runs ago; a PR labelled before this guard merged (any open PR then needs relabelling); a labelled commit that was force-pushed away.
-- **A same-named check can be faked.** A pull request can add a workflow with a job called `guard`. Adding a workflow is itself a protected change, so the real guard fails, but two `guard` checks then show. He reads the guard run's link on the batch list, not the check name. Revisit when M2 reads runs by workflow path.
+- 🆕 **It runs main's copy, through two workflows** (rebuilt 8 Dec). `guard-trigger.yml` runs on every pull request event, has no permissions and does nothing. Its completion starts `guard.yml` on `workflow_run`, which always runs main's copy of the workflow and of `ops/`; nothing from the pull request is checked out or run, and no secrets are used. A change to the guard is judged by the old guard and takes effect only after he merges it. The PR that brings this design gets no working guard run and is merged by his bypass.
+- 🆕 **The verdict is a commit status `guard`** on the PR's head commit, not a check run. Whether the ruleset's required `guard` check accepts it is checked on the first run after merge; if not, the ruleset's check source needs changing (his settings).
+- 🆕 **The label covers a commit.** The PR timeline gives the time of the latest `approved-by-owner` label (set by GitHub); the label event also starts `guard-trigger.yml`, and the first such run for the PR within 5 minutes after that time gives the commit (its head SHA, set by GitHub). If any protected path differs between that commit and the head, the label comes off and the guard fails. If the commit can't be found or read, the label comes off too. A push landing in the seconds between his look and his click would be covered; that window is accepted.
+- 🆕 **A PR can switch its own trigger off.** A PR that edits or deletes `guard-trigger.yml` changes a protected path; if the trigger then doesn't run, no `guard` status is posted and the ruleset blocks the merge (fails closed), unless he bypasses.
+- 🆕 **Stale runs stay pending.** Each run first marks the commit `pending`. If the PR's head has moved, the old commit stays pending (unmergeable) and the newer push's run decides.
+- 🆕 **The Actions event policy he added for `pull_request_target`** is no longer used by any workflow. It is harmless to leave; he can remove it any time.
+- **Fails closed, needs a relabel:** 🆕 a label whose trigger run is older than the latest 1,000 trigger runs; a PR labelled before this guard merged (any open PR then needs relabelling); a labelled commit that was force-pushed away.
+- 🆕 **A `guard` status can be forged.** Statuses belong to a commit and the latest one wins, so a workflow added by a PR from a branch in this repo could post `guard`=success over the real verdict (if PR workflows get `statuses: write`; unverified). Adding a workflow is a protected change, so the real guard fails it first, but a later forged status would replace that. The real status links its `guard.yml` run; the batch list must link a `guard.yml` run (checked by workflow path and its trigger run's head SHA), not just trust the status. How to find that run reliably is checked on the first live run. A job named `guard` adds a check run beside it, with the same answer. Revisit with M2.
+- 🆕 **One status for every PR on a commit.** If two open PRs into main share a head commit, both are judged and any failure fails the commit. PRs into other branches, and stacked PRs that only contain the commit, are not judged.
+- 🆕 **A fork PR can't be approved by label.** Runs for fork PRs don't list the PR, so the labelled commit is never found and the label comes off (fails closed).
+- 🆕 **Label timing.** The labelled commit is the trigger run created nearest to the label time (from 5 s before to 5 min after). A push within seconds of his click could be taken instead; if the label's run isn't listed yet when the guard runs, the label comes off and he relabels.
 - **Size cap.** A pull request changing 3,000 or more files, or one whose file list can't be read in full, fails.
 - **The live-key check** looks for the key's name, `secrets[`, `toJSON(secrets)` and `secrets: inherit` in every workflow except `daily.yml` and `secrets-check.yml`. A workflow could still reach a secret by other means; his review of `.github/` covers it.
-- **`ops/guard_cli.py`** (the API and git glue) has no unit tests; it is exercised by the guard's live runs. Revisit when H2's CI exists.
+- 🆕 **`ops/guard_cli.py`** (the API and git glue) has unit tests for finding the PR and the labelled commit; the API calls themselves are exercised only by live runs.
 
 ## Agent loop and schedules, added by H1 🆕
 
@@ -22,6 +27,18 @@
 - 🆕 **The 60-day schedule pause is unverified for this repo.** In a public repo GitHub pauses a schedule after 60 days without activity. Whether the daily commits to the orphan `data` branch count as activity is a guess; if they don't, `daily.yml` and `watchdog.yml` stop together. Revisit at 50 days after go-live: check the Actions tab, and re-enable (his login) if paused.
 - 🆕 **Scheduler-stall blind spot** (TDD §11). The watchdog is a scheduled workflow too. If GitHub's scheduler stalls for hours, neither the daily run nor the watchdog starts, no email comes, and the app just shows Delayed. An outside dead-man service would close it, at the cost of a new account and host (G7). Revisit if it happens once.
 - 🆕 **Prompts before evals** (approved 8 Dec). The v1 prompts in P2, P3 and P6 may merge before the eval exists; `daily.yml` is not switched on for real editions until E4 passes.
+
+## Risk rating, added by M1 🆕
+
+- 🆕 **It is a commit status, not a label.** Main's guard run posts status `risk` (always state success; the description starts `high` or `low` with the reasons). Labels would look like his (agents post as his account), so none are used. M2 reads the status from the `guard.yml` run, not by name, for the same forging reason as the guard.
+- 🆕 **"Ready issue"** means the PR body's `Issue: <ID>` line names an open issue labelled `ready` whose title starts with that ID. A PR with no such line, or when the lookup fails, rates high. Since agents apply `ready` themselves (G2), this is a convention, not a check on him.
+- 🆕 **Weakened tests.** Adding tests under `pipeline/` or `app/src/` stays low; deleting a test file or removing an assertion line from one rates high. Editing an assertion in place to something weaker is not caught.
+- 🆕 **Content checks are pattern lists** (URLs, hosts, IPs, secret-like strings, skip markers). Broad on purpose (`token` alone rates high), so false highs are expected; a novel pattern can still slip through.
+- 🆕 **"Main's copy" is structural.** The rating runs in `guard.yml` on `workflow_run`, which uses main's files; no unit test can show that. The first live run on a PR that edits `ops/risk.py` proves it.
+- 🆕 **Each run first posts `risk` = high ("rating in progress")**, so an old `low` never stands while a run decides or after it errors.
+- 🆕 **Content checks read the API's patches.** A file with no patch (binary or too big) rates high.
+- 🆕 **Launch flag** is `config/launch.yaml` on main (`launched: false`). Missing or unreadable means launched, so everything rates high. Flip it at launch (a `config/` change, so high risk and his merge).
+- 🆕 **Rating only, no effect yet.** Nothing reads `risk` until M2's enforcer.
 
 ## Reviewer status (`ops/review_status.py`), added by M5 🆕
 

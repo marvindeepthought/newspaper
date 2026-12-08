@@ -1,0 +1,13 @@
+# Does nothing. Its completion starts guard.yml (workflow_run), which runs
+# main's copy of the guard. See ops/guard_cli.py and docs/known-limits.md.
+name: guard-trigger
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled, edited]
+permissions: {}
+jobs:
+  trigger:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: echo "guard runs next, from main"

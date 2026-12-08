@@ -64,7 +64,7 @@ Criterion 35's run-missing part is built in P9 as a script; O3 only wires it to 
 - CI: a PR touching `app/` runs eslint, tsc, Vitest and Playwright on WebKit with iPhone emulation, on the hello app.
 - CI: path filters skip the unrelated half; a newer push cancels the older run.
 - CI: criteria listed in `tests/acceptance-pending.txt` run as strict expected failures; a planted pending test that passes fails CI.
-- Check: no secrets, no `pull_request_target` (except `guard.yml`, by the owner's 8 Dec card), actions pinned to a SHA, `permissions: contents: read`.
+- Check: no secrets, no `pull_request_target` 🆕 (the guard uses `workflow_run` since 8 Dec), actions pinned to a SHA, `permissions: contents: read`.
 **Depends on:** none. **Eval type:** code only. **Needs you:** `approved-by-owner`, real review (workflow, lockfiles). **Out of scope:** deploy workflows (O-issues).
 
 ### H3 Guard: label per commit, and the labels file protected
