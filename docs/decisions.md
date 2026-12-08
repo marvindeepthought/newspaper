@@ -43,3 +43,4 @@ Every locked decision, newest last. A line is never edited; a later line superse
 ## After approval
 
 - 2026-12-08, **Locked:** feed list in config/sources.yaml after the source spike (run 48014168788). Indian Express dropped for v1 (403 to GitHub's IPs; can return via a Mac-side fetch later); BBC World is the world feed; ESPNcricinfo and Nature dropped. Supersedes the 2026-12-03 source line.
+- 2026-12-08, **Locked:** 🆕 gate list in docs/gates.md (Gate C, with the 4 Dec caps): only Kirushanth approves, by his own message or a card choice; asks come as one decision card with one recommendation, batched; every merge stays his until he says otherwise, batched into one sitting; agents never apply `ready`. (docs/gates.md)
