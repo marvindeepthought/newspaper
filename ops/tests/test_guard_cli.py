@@ -51,8 +51,11 @@ def test_labelled_sha_ignores_bad_sha_and_no_label():
 
 
 def test_find_prs_merges_payload_and_commit_lookup(monkeypatch):
-    monkeypatch.setattr(guard_cli, "api", lambda path, *a, **k: [{"state": "closed", "number": 3},
-                                                                 {"state": "open", "number": 9}])
+    monkeypatch.setattr(guard_cli, "api", lambda path, *a, **k: [
+        {"state": "closed", "number": 3, "head": {"sha": A}},
+        {"state": "open", "number": 9, "head": {"sha": A}},
+        {"state": "open", "number": 10, "head": {"sha": B}},  # stacked PR that only contains the commit
+    ])
     assert guard_cli.find_prs({"pull_requests": [{"number": 12}], "head_sha": A}) == [9, 12]
 
 
@@ -72,7 +75,7 @@ def _main(monkeypatch: Any, tmp_path: Any, prs: Any, judged: Any) -> tuple[int, 
 
     def api(path: str, method: str = "GET", body: object = None) -> object:
         if path.startswith("commits/"):
-            return [{"state": "open", "number": n} for n in prs]
+            return [{"state": "open", "number": n, "head": {"sha": A}} for n in prs]
         if path.startswith("pulls/"):
             return prs[int(path.split("/")[1])]
         raise AssertionError(path)

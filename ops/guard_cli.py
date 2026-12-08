@@ -168,17 +168,33 @@ def live_key_offenders(head: str, number: int) -> list[str]:
     return bad
 
 
+def base_ref(pr: dict[str, object]) -> str:
+    base = pr.get("base")
+    return str(base.get("ref")) if isinstance(base, dict) else ""
+
+
+def head_sha(pr: dict[str, object]) -> str:
+    head = pr.get("head")
+    return str(head.get("sha")) if isinstance(head, dict) else ""
+
+
 def find_prs(run: dict[str, object]) -> list[int]:
     """Open PRs into main whose head is the run's commit (a status is per commit, so judge them all)."""
     numbers: set[int] = set()
     prs = run.get("pull_requests")
     if isinstance(prs, list):
         numbers.update(int(p["number"]) for p in prs if isinstance(p, dict) and isinstance(p.get("number"), int))
-    # Fork PRs leave pull_requests empty; other PRs may share the commit.
+    # Fork PRs leave pull_requests empty, and other PRs may share the head commit. The lookup also lists
+    # PRs that merely contain the commit (a stacked PR), so keep only those whose head it is.
     found = api(f"commits/{run.get('head_sha')}/pulls")
     if isinstance(found, list):
         for p in found:
-            if isinstance(p, dict) and p.get("state") == "open" and isinstance(p.get("number"), int):
+            if (
+                isinstance(p, dict)
+                and p.get("state") == "open"
+                and isinstance(p.get("number"), int)
+                and head_sha(p) == run.get("head_sha")
+            ):
                 numbers.add(int(p["number"]))
     return sorted(numbers)
 
@@ -222,16 +238,6 @@ def judge(number: int, head: str, pr: dict[str, object]) -> tuple[bool, bool, li
         )
         ok = False
     return ok, decision.remove_label, messages
-
-
-def base_ref(pr: dict[str, object]) -> str:
-    base = pr.get("base")
-    return str(base.get("ref")) if isinstance(base, dict) else ""
-
-
-def head_sha(pr: dict[str, object]) -> str:
-    head = pr.get("head")
-    return str(head.get("sha")) if isinstance(head, dict) else ""
 
 
 def main() -> int:
