@@ -141,9 +141,10 @@ Criterion 35's run-missing part is built in P9 as a script; O3 only wires it to 
 **Depends on:** none. **Eval type:** code only. **Note:** the app-deploy step is re-tested in O4.
 
 ### M5 Reviewer check run
-**Goal:** the reviewer step writes its verdict as a named check run on the head SHA, which M2 reads. (Playbook stage 12; H1 role file)
+**Goal:** the reviewer step writes its verdict as a named 🆕 commit status (context `reviewer`) on the head SHA, which M2 reads. (Playbook stage 12; H1 role file)
 **Acceptance criteria:**
-- Unit: a verdict file with no blocking findings → a passing `reviewer` check on that SHA; any blocking finding → failing; a later push → the old check no longer counts for the new SHA.
+- Unit: a verdict file with no blocking findings → a passing `reviewer` 🆕 commit status on that SHA; any blocking finding → failing; 🆕 no verdict line → error; a later push → the old status no longer counts for the new SHA.
+- 🆕 A commit status, not a check run: the agents' GitHub access is refused every write under check-runs, and commit statuses work with the same access. Agents post as the owner's account, so the status is a convention, not a gate (docs/known-limits.md). Built in `ops/review_status.py`.
 **Depends on:** H1. **Eval type:** code only.
 
 **Switching auto-merge on** (not an issue): once M1 to M5 have merged, M4 has been rehearsed, 7 days of digests have reached the owner, and at least 3 PRs have passed the full loop under his merges, an agent brings one card. Only his choice switches it on, and he can switch it off by disabling the enforcer. Until then every merge stays his. It goes off again at launch.

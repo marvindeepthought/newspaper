@@ -31,7 +31,7 @@ Branch `claude/<issue-id>-<slug>` (for example `claude/p4-select`), one PR into 
 | 3. Build | Builder | Smallest change that passes the tests, plus its own unit tests | |
 | 4. Verify | Builder | Lint, types, tests locally (commands in `CLAUDE.md`); fix and repeat | All green locally |
 | 5. CI | Platform | Clean run, paid APIs mocked; preview or dry run where one applies | Every expected workflow ran on the latest commit and is green |
-| 6. Review | Reviewer | Fresh-context check of the diff against issue, specs and definition of done; runs the checks | No blocking findings |
+| 6. Review | Reviewer | Fresh-context check of the diff against issue, specs and definition of done; runs the checks; 🆕 ends by running `python -m ops.review_status <PR> <report>`, which posts its verdict as a `reviewer` commit status on the head SHA | No blocking findings, and a passing `reviewer` status on the latest commit |
 | 7. Owner | Kirushanth | Reads PR and reviewer report; merges from the batch list (gates.md, merge policy) | Merged |
 
 PRD criteria already have acceptance tests from T1 and T2a to T2c; for those issues step 1 is done and the builder works against the existing tests and the pending list. Harness and unit-level issues get their red tests in step 1, in the issue's own test folder.
