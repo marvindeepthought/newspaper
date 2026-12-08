@@ -29,7 +29,7 @@ PROTECTED: tuple[str, ...] = (
     "pipeline/eval/heldout/",
     "pipeline/eval/bars.yaml",
     "config/testset/",
-    "ops/guard.py",
+    "ops/",
 )
 
 
@@ -38,20 +38,23 @@ class Event:
     """What the workflow passes in for one pull request event.
 
     action: the pull_request event action ("opened", "synchronize",
-        "reopened", "labeled", "unlabeled", ...).
+        "reopened", "labeled", "unlabeled", "edited", ...).
     pr_changed: every path changed between the pull request's base and its
         head (both sides of a rename included).
-    push_changed: for "synchronize" only, every path whose content differs
-        between the previous head and the new head (a tree diff, so it works
-        for force-pushes too). None when not known; the guard then treats the
-        push as touching a protected path.
-    labelled: whether the label is on the pull request now.
+    labelled: whether the label is on the pull request now (read live, not
+        from the event payload).
+    since_label: every path whose content differs between the commit the
+        label was given on and the current head (a tree diff). Empty when the
+        head is that commit. None when that commit is not known or can't be
+        read; the guard then treats the label as stale.
+    into_main: whether the pull request's base branch is main.
     """
 
     action: str
     pr_changed: tuple[str, ...]
     labelled: bool
-    push_changed: tuple[str, ...] | None = None
+    since_label: tuple[str, ...] | None = None
+    into_main: bool = True
 
 
 @dataclass(frozen=True)
@@ -79,15 +82,19 @@ def protected(paths: tuple[str, ...] | list[str]) -> list[str]:
 def decide(event: Event) -> Decision:
     """Decide one event.
 
-    Rules:
+    Rules, in order:
+    - Not into main: pass (the guard runs again if the base is changed to main).
     - No protected path changed in the pull request: pass; never remove the label.
     - Protected paths changed and the label is absent: fail, naming each path.
-    - A "synchronize" push whose own changes touch a protected path (or are
-      unknown) while the label is present: the label no longer covers the new
-      commit, so fail and remove it; the owner labels again after looking.
-    - Protected paths changed and the label is present otherwise: pass.
-    Every path named in a message goes through `escape`.
+    - Label present but `since_label` is None, or names a protected path: the
+      label no longer covers the head, so fail and remove it; the owner
+      labels again after looking. Name each such path.
+    - Otherwise (label present, nothing protected changed since it was given): pass.
+    Every path named in a message goes through `escape`, and every message is
+    one line.
     """
+    if not event.into_main:
+        return Decision(ok=True, remove_label=False, messages=("Not a pull request into main.",))
     changed = protected(event.pr_changed)
     if not changed:
         return Decision(ok=True, remove_label=False, messages=("No protected paths changed.",))
@@ -99,27 +106,26 @@ def decide(event: Event) -> Decision:
                 f"Protected path changed without the {LABEL} label: {escape(p)}" for p in changed
             ),
         )
-    if event.action == "synchronize":
-        if event.push_changed is None:
-            return Decision(
-                ok=False,
-                remove_label=True,
-                messages=(
-                    f"A new push arrived and its changes are unknown; the {LABEL} label "
-                    "was removed and the owner must label again.",
-                ),
-            )
-        pushed = protected(event.push_changed)
-        if pushed:
-            return Decision(
-                ok=False,
-                remove_label=True,
-                messages=tuple(
-                    f"A push after the {LABEL} label changed a protected path; the label "
-                    f"was removed and the owner must label again: {escape(p)}"
-                    for p in pushed
-                ),
-            )
+    if event.since_label is None:
+        return Decision(
+            ok=False,
+            remove_label=True,
+            messages=(
+                f"The commit the {LABEL} label was given on is unknown; the label was "
+                "removed and the owner must label again.",
+            ),
+        )
+    stale = protected(event.since_label)
+    if stale:
+        return Decision(
+            ok=False,
+            remove_label=True,
+            messages=tuple(
+                f"A protected path changed after the {LABEL} label was given; the label "
+                f"was removed and the owner must label again: {escape(p)}"
+                for p in stale
+            ),
+        )
     return Decision(
         ok=True,
         remove_label=False,

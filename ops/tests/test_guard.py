@@ -28,7 +28,7 @@ def _is_workflow_command(line: str) -> bool:
 
 @pytest.mark.parametrize(
     "path",
-    ["pipeline/eval/bars.yaml", "ops/guard.py"],
+    ["pipeline/eval/bars.yaml"],
 )
 def test_protected_exact_file_entry_matches(path):
     assert protected([path]) == [path]
@@ -44,6 +44,12 @@ def test_protected_exact_file_entry_matches(path):
         "pipeline/eval/heldout/labels.jsonl",
         "config/testset/labels.jsonl",
         "config/testset/other.txt",
+        "ops/guard.py",
+        "ops/guard_cli.py",
+        "ops/__init__.py",
+        "ops/anything",
+        "ops/guard.py.bak",
+        "ops/tests/test_guard.py",
     ],
 )
 def test_protected_folder_prefix_matches(path):
@@ -67,8 +73,10 @@ def test_protected_testset_labels_file_is_protected():
         "pipeline/eval/heldout",
         ".githubx",
         ".githubx/workflows/x.yml",
-        "ops/guard.py.bak",
-        "ops/guard_test.py",
+        "ops",
+        "opsx/a",
+        "opsx/guard.py",
+        "x/ops/a",
         "x/.github/workflows/a.yml",
         "sub/ops/guard.py",
         "docs/prd.md",
@@ -112,26 +120,50 @@ def test_protected_rename_both_sides_counted():
 # decide(): no protected change
 # --------------------------------------------------------------------------
 
-
-@pytest.mark.parametrize("labelled", [False, True])
-@pytest.mark.parametrize("action", ["opened", "synchronize", "reopened", "labeled", "unlabeled"])
-def test_decide_no_protected_change_passes(action, labelled):
-    push = UNPROTECTED if action == "synchronize" else None
-    d = decide(Event(action=action, pr_changed=UNPROTECTED, labelled=labelled, push_changed=push))
-    assert d.ok is True
+ACTIONS = ["opened", "synchronize", "reopened", "labeled", "unlabeled", "edited"]
+LABEL_CHECK_ACTIONS = ["opened", "synchronize", "reopened", "labeled", "edited"]
 
 
 @pytest.mark.parametrize("labelled", [False, True])
-@pytest.mark.parametrize("action", ["opened", "synchronize", "reopened", "labeled", "unlabeled"])
-def test_decide_no_protected_change_never_removes_label(action, labelled):
-    push = UNPROTECTED if action == "synchronize" else None
-    d = decide(Event(action=action, pr_changed=UNPROTECTED, labelled=labelled, push_changed=push))
-    assert d.remove_label is False
-
-
-def test_decide_no_protected_change_synchronize_unknown_push_still_passes_and_keeps_label():
-    d = decide(Event(action="synchronize", pr_changed=UNPROTECTED, labelled=True, push_changed=None))
+@pytest.mark.parametrize("since", [None, (), UNPROTECTED])
+@pytest.mark.parametrize("action", ACTIONS)
+def test_decide_no_protected_change_passes_and_keeps_label(action, since, labelled):
+    d = decide(Event(action=action, pr_changed=UNPROTECTED, labelled=labelled, since_label=since))
     assert (d.ok, d.remove_label) == (True, False)
+
+
+def test_decide_no_protected_change_in_pr_passes_even_if_since_label_names_protected():
+    # Rule order: no protected path in the pull request passes first (e.g. a
+    # protected edit that was later reverted).
+    d = decide(
+        Event(action="synchronize", pr_changed=UNPROTECTED, labelled=True, since_label=("ops/guard.py",))
+    )
+    assert (d.ok, d.remove_label) == (True, False)
+
+
+# --------------------------------------------------------------------------
+# decide(): not into main
+# --------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("labelled,since", [(False, None), (True, None), (True, ("ops/guard.py",))])
+@pytest.mark.parametrize("action", ACTIONS)
+def test_decide_not_into_main_passes_even_with_protected_changes(action, labelled, since):
+    d = decide(
+        Event(
+            action=action,
+            pr_changed=("ops/guard.py", ".github/workflows/ci.yml"),
+            labelled=labelled,
+            since_label=since,
+            into_main=False,
+        )
+    )
+    assert (d.ok, d.remove_label) == (True, False)
+
+
+def test_decide_into_main_defaults_to_true():
+    d = decide(Event(action="opened", pr_changed=("ops/guard.py",), labelled=False))
+    assert d.ok is False
 
 
 # --------------------------------------------------------------------------
@@ -139,17 +171,20 @@ def test_decide_no_protected_change_synchronize_unknown_push_still_passes_and_ke
 # --------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("action", ["opened", "synchronize", "reopened", "labeled", "unlabeled"])
-def test_decide_protected_change_without_label_fails(action):
+@pytest.mark.parametrize("since", [None, (), ("ops/guard.py",)])
+@pytest.mark.parametrize("action", ACTIONS)
+def test_decide_protected_change_without_label_fails(action, since):
     d = decide(
-        Event(
-            action=action,
-            pr_changed=("docs/prd.md", "ops/guard.py"),
-            labelled=False,
-            push_changed=("ops/guard.py",) if action == "synchronize" else None,
-        )
+        Event(action=action, pr_changed=("docs/prd.md", "ops/guard.py"), labelled=False, since_label=since)
     )
     assert d.ok is False
+
+
+@pytest.mark.parametrize("since", [None, ("ops/guard.py",)])
+@pytest.mark.parametrize("action", ACTIONS)
+def test_decide_protected_change_without_label_does_not_remove_label(action, since):
+    d = decide(Event(action=action, pr_changed=("ops/guard.py",), labelled=False, since_label=since))
+    assert d.remove_label is False
 
 
 def test_decide_protected_change_without_label_names_each_path():
@@ -160,49 +195,23 @@ def test_decide_protected_change_without_label_names_each_path():
         assert p in text
 
 
-def test_decide_testset_labels_change_without_label_fails():
+def test_decide_testset_labels_change_without_label_fails_and_names_file():
     d = decide(Event(action="opened", pr_changed=("config/testset/labels.jsonl",), labelled=False))
     assert d.ok is False
-
-
-def test_decide_testset_labels_change_without_label_names_file():
-    d = decide(Event(action="opened", pr_changed=("config/testset/labels.jsonl",), labelled=False))
     assert "config/testset/labels.jsonl" in _all_text(d)
 
 
-def test_decide_pr_rewriting_guard_without_label_fails():
-    # A PR that rewrites ops/guard.py is itself a protected change.
-    d = decide(Event(action="opened", pr_changed=("ops/guard.py",), labelled=False))
+@pytest.mark.parametrize("path", ["ops/guard.py", "ops/guard_cli.py", "ops/__init__.py", "ops/anything"])
+def test_decide_pr_touching_ops_without_label_fails(path):
+    d = decide(Event(action="opened", pr_changed=(path,), labelled=False))
     assert d.ok is False
+    assert path in _all_text(d)
 
 
-def test_decide_unlabeled_event_with_protected_change_fails():
-    d = decide(Event(action="unlabeled", pr_changed=("pipeline/eval/bars.yaml",), labelled=False))
-    assert d.ok is False
-
-
-def test_decide_synchronize_without_label_protected_change_fails():
-    d = decide(
-        Event(
-            action="synchronize",
-            pr_changed=("pipeline/eval/heldout/a.jsonl",),
-            labelled=False,
-            push_changed=("pipeline/eval/heldout/a.jsonl",),
-        )
-    )
-    assert d.ok is False
-
-
-def test_decide_synchronize_without_label_does_not_remove_label():
-    d = decide(
-        Event(
-            action="synchronize",
-            pr_changed=("pipeline/eval/heldout/a.jsonl",),
-            labelled=False,
-            push_changed=("pipeline/eval/heldout/a.jsonl",),
-        )
-    )
-    assert d.remove_label is False
+@pytest.mark.parametrize("path", ["opsx/a", "x/ops/a"])
+def test_decide_ops_near_miss_without_label_passes(path):
+    d = decide(Event(action="opened", pr_changed=(path,), labelled=False))
+    assert (d.ok, d.remove_label) == (True, False)
 
 
 # --------------------------------------------------------------------------
@@ -210,99 +219,100 @@ def test_decide_synchronize_without_label_does_not_remove_label():
 # --------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("action", ["opened", "reopened", "labeled"])
-def test_decide_labelled_protected_change_passes(action):
-    d = decide(Event(action=action, pr_changed=("ops/guard.py", "docs/prd.md"), labelled=True))
-    assert d.ok is True
+@pytest.mark.parametrize("action", ACTIONS)
+def test_decide_labelled_nothing_since_label_passes_and_keeps_label(action):
+    d = decide(
+        Event(action=action, pr_changed=("ops/guard.py", "docs/prd.md"), labelled=True, since_label=())
+    )
+    assert (d.ok, d.remove_label) == (True, False)
 
 
-@pytest.mark.parametrize("action", ["opened", "reopened", "labeled"])
-def test_decide_labelled_protected_change_keeps_label(action):
-    d = decide(Event(action=action, pr_changed=("ops/guard.py", "docs/prd.md"), labelled=True))
-    assert d.remove_label is False
-
-
-def test_decide_synchronize_labelled_push_touching_protected_fails():
+@pytest.mark.parametrize("action", ACTIONS)
+def test_decide_labelled_only_unprotected_since_label_passes_and_keeps_label(action):
     d = decide(
         Event(
-            action="synchronize",
-            pr_changed=("config/testset/labels.jsonl", "docs/prd.md"),
+            action=action,
+            pr_changed=("ops/guard.py", "docs/prd.md"),
             labelled=True,
-            push_changed=("config/testset/labels.jsonl",),
+            since_label=("docs/prd.md", "pipeline/run.py"),
         )
     )
-    assert d.ok is False
+    assert (d.ok, d.remove_label) == (True, False)
 
 
-def test_decide_synchronize_labelled_push_touching_protected_removes_label():
+@pytest.mark.parametrize("action", LABEL_CHECK_ACTIONS)
+def test_decide_labelled_since_label_touching_protected_fails_and_removes_label(action):
+    # Covers "push twice" (second push after labelling) and
+    # "close, push, reopen" (reopened event with a changed head).
     d = decide(
         Event(
-            action="synchronize",
+            action=action,
             pr_changed=("config/testset/labels.jsonl", "docs/prd.md"),
             labelled=True,
-            push_changed=("config/testset/labels.jsonl",),
+            since_label=("config/testset/labels.jsonl",),
         )
     )
-    assert d.remove_label is True
+    assert (d.ok, d.remove_label) == (False, True)
 
 
-def test_decide_synchronize_labelled_push_touching_protected_names_file():
+@pytest.mark.parametrize("action", LABEL_CHECK_ACTIONS)
+def test_decide_labelled_since_label_touching_protected_names_file(action):
     d = decide(
         Event(
-            action="synchronize",
+            action=action,
             pr_changed=("tests/acceptance/test_a.py", "docs/prd.md"),
             labelled=True,
-            push_changed=("tests/acceptance/test_a.py", "docs/prd.md"),
+            since_label=("tests/acceptance/test_a.py", "docs/prd.md"),
         )
     )
     assert "tests/acceptance/test_a.py" in _all_text(d)
 
 
-def test_decide_synchronize_labelled_push_touching_only_unprotected_passes():
+def test_decide_push_twice_second_push_to_ops_removes_label():
+    # Label given on commit A (touching ops/guard.py); a later push edits
+    # ops/guard_cli.py. The label no longer covers the head.
     d = decide(
         Event(
             action="synchronize",
-            pr_changed=("ops/guard.py", "docs/prd.md"),
+            pr_changed=("ops/guard.py", "ops/guard_cli.py"),
             labelled=True,
-            push_changed=("docs/prd.md",),
+            since_label=("ops/guard_cli.py",),
         )
     )
-    assert d.ok is True
+    assert (d.ok, d.remove_label) == (False, True)
+    assert "ops/guard_cli.py" in _all_text(d)
 
 
-def test_decide_synchronize_labelled_push_touching_only_unprotected_keeps_label():
+def test_decide_close_push_reopen_removes_label():
     d = decide(
         Event(
-            action="synchronize",
-            pr_changed=("ops/guard.py", "docs/prd.md"),
+            action="reopened",
+            pr_changed=(".github/workflows/ci.yml",),
             labelled=True,
-            push_changed=("docs/prd.md",),
+            since_label=(".github/workflows/ci.yml",),
         )
     )
-    assert d.remove_label is False
+    assert (d.ok, d.remove_label) == (False, True)
 
 
-def test_decide_synchronize_labelled_unknown_push_fails():
-    d = decide(
-        Event(action="synchronize", pr_changed=(".github/workflows/ci.yml",), labelled=True, push_changed=None)
-    )
-    assert d.ok is False
+@pytest.mark.parametrize("action", LABEL_CHECK_ACTIONS)
+def test_decide_labelled_unknown_since_label_fails_and_removes_label(action):
+    d = decide(Event(action=action, pr_changed=(".github/workflows/ci.yml",), labelled=True, since_label=None))
+    assert (d.ok, d.remove_label) == (False, True)
 
 
-def test_decide_synchronize_labelled_unknown_push_removes_label():
-    d = decide(
-        Event(action="synchronize", pr_changed=(".github/workflows/ci.yml",), labelled=True, push_changed=None)
-    )
-    assert d.remove_label is True
+def test_decide_labelled_since_label_defaults_to_unknown():
+    d = decide(Event(action="opened", pr_changed=("ops/guard.py",), labelled=True))
+    assert (d.ok, d.remove_label) == (False, True)
 
 
-def test_decide_synchronize_labelled_push_touching_protected_near_miss_passes():
+def test_decide_labelled_since_label_protected_near_miss_passes():
     d = decide(
         Event(
             action="synchronize",
-            pr_changed=("ops/guard.py", "pipeline/eval/bars.yaml.bak"),
+            pr_changed=("ops/guard.py", "pipeline/eval/bars.yaml.bak", "opsx/a"),
             labelled=True,
-            push_changed=("pipeline/eval/bars.yaml.bak",),
+            since_label=("pipeline/eval/bars.yaml.bak", "opsx/a", "x/ops/a"),
         )
     )
     assert (d.ok, d.remove_label) == (True, False)
@@ -335,11 +345,24 @@ def test_decide_messages_name_untrusted_path_only_in_escaped_form():
     assert EVIL_PATH not in text
 
 
-def test_decide_synchronize_messages_escape_untrusted_path():
+@pytest.mark.parametrize("action", LABEL_CHECK_ACTIONS)
+def test_decide_since_label_messages_escape_untrusted_path(action):
     path = "tests/acceptance/x\r::warning::fake"
-    d = decide(Event(action="synchronize", pr_changed=(path,), labelled=True, push_changed=(path,)))
+    d = decide(Event(action=action, pr_changed=(path,), labelled=True, since_label=(path,)))
+    assert (d.ok, d.remove_label) == (False, True)
     text = _all_text(d)
     assert escape(path) in text and path not in text
+    for m in d.messages:
+        assert "\n" not in m and "\r" not in m
+        assert not _is_workflow_command(m)
+
+
+def test_decide_unknown_since_label_messages_are_single_safe_lines():
+    d = decide(Event(action="synchronize", pr_changed=(EVIL_PATH,), labelled=True, since_label=None))
+    for m in d.messages:
+        assert "\n" not in m and "\r" not in m
+        assert not _is_workflow_command(m)
+    assert EVIL_PATH not in _all_text(d)
 
 
 # --------------------------------------------------------------------------
