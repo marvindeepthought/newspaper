@@ -80,6 +80,8 @@ def _main(monkeypatch: Any, tmp_path: Any, prs: Any, judged: Any) -> tuple[int, 
     monkeypatch.setattr(guard_cli, "api", api)
     monkeypatch.setattr(guard_cli, "set_status", lambda sha, state, text: statuses.append((state, text)))
     monkeypatch.setattr(guard_cli, "judge", lambda n, h, pr: judged[n])
+    monkeypatch.setattr(guard_cli, "rate_pr", lambda n, pr: ("high", ["test"]))
+    monkeypatch.setattr(guard_cli, "set_risk", lambda sha, level, why: statuses.append(("risk", level)))
     code = guard_cli.main()
     return code, statuses
 
@@ -91,13 +93,14 @@ def pr(base: str, sha: str = A) -> dict[str, object]:
 def test_main_ignores_pr_into_other_branch_and_fails_main_pr(monkeypatch, tmp_path):
     prs = {1: pr("main"), 2: pr("stack")}
     code, st = _main(monkeypatch, tmp_path, prs, {1: (False, False, ["needs label"]), 2: (True, False, [])})
-    assert code == 1 and st[0][0] == "pending" and st[-1] == ("failure", "#1: needs label")
+    assert code == 1 and st[0][0] == "pending"
+    assert st[-2] == ("failure", "#1: needs label") and st[-1] == ("risk", "high")
 
 
 def test_main_any_failing_main_pr_fails(monkeypatch, tmp_path):
     prs = {1: pr("main"), 2: pr("main")}
     code, st = _main(monkeypatch, tmp_path, prs, {1: (True, False, []), 2: (False, False, ["x"])})
-    assert code == 1 and st[-1][0] == "failure"
+    assert code == 1 and st[-2][0] == "failure"
 
 
 def test_main_no_main_pr_passes(monkeypatch, tmp_path):
@@ -116,3 +119,41 @@ def test_same_commit_means_nothing_changed():
 
 def test_unknown_commit_means_unknown():
     assert guard_cli.changed_between(None, A, 7) is None
+
+
+def test_added_lines_reads_patches_and_flags_missing_ones():
+    files: list[dict[str, object]] = [
+        {"filename": "a.py", "patch": "@@ -1 +1,2 @@\n-x\n+y\n+z", "additions": 2},
+        {"filename": "img.png", "additions": 0, "status": "added"},
+    ]
+    assert guard_cli.added_lines(files) == ("y", "z", guard_cli.UNREADABLE)
+
+
+def test_ready_issue_needs_open_ready_issue(monkeypatch):
+    issues = {"5": {"state": "open", "labels": [{"name": "ready"}]}, "6": {"state": "open", "labels": []}}
+    monkeypatch.setattr(guard_cli, "api", lambda path, *a, **k: issues[path.split("/")[1]])
+    assert guard_cli.ready_issue({"body": "Closes #5"})
+    assert not guard_cli.ready_issue({"body": "Closes #6"})
+    assert not guard_cli.ready_issue({"body": "Refs #5"})
+
+
+def test_launched_defaults_to_true_when_missing(tmp_path):
+    assert guard_cli.launched(str(tmp_path / "none.yaml"))
+    f = tmp_path / "launch.yaml"
+    f.write_text("launched: false\n")
+    assert not guard_cli.launched(str(f))
+    f.write_text("launched: true\n")
+    assert guard_cli.launched(str(f))
+
+
+def test_rate_pr_low_only_for_plain_code_with_ready_issue(monkeypatch, tmp_path):
+    f = tmp_path / "launch.yaml"
+    f.write_text("launched: false\n")
+    monkeypatch.setattr(guard_cli, "LAUNCH_FILE", str(f))
+    monkeypatch.setattr(guard_cli, "launched", lambda path=str(f): False)
+    monkeypatch.setattr(guard_cli, "ready_issue", lambda pr: True)
+    monkeypatch.setattr(guard_cli, "file_list", lambda n, e: [{"filename": "pipeline/x.py", "patch": "+a = 1"}])
+    assert guard_cli.rate_pr(1, {}) == ("low", [])
+    monkeypatch.setattr(guard_cli, "file_list", lambda n, e: [{"filename": "ops/risk.py", "patch": "+return 'low'"}])
+    level, why = guard_cli.rate_pr(1, {})
+    assert level == "high" and "high-risk path: ops/risk.py" in why

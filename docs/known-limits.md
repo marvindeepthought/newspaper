@@ -27,3 +27,12 @@
 - 🆕 **The 60-day schedule pause is unverified for this repo.** In a public repo GitHub pauses a schedule after 60 days without activity. Whether the daily commits to the orphan `data` branch count as activity is a guess; if they don't, `daily.yml` and `watchdog.yml` stop together. Revisit at 50 days after go-live: check the Actions tab, and re-enable (his login) if paused.
 - 🆕 **Scheduler-stall blind spot** (TDD §11). The watchdog is a scheduled workflow too. If GitHub's scheduler stalls for hours, neither the daily run nor the watchdog starts, no email comes, and the app just shows Delayed. An outside dead-man service would close it, at the cost of a new account and host (G7). Revisit if it happens once.
 - 🆕 **Prompts before evals** (approved 8 Dec). The v1 prompts in P2, P3 and P6 may merge before the eval exists; `daily.yml` is not switched on for real editions until E4 passes.
+
+## Risk rating, added by M1 🆕
+
+- 🆕 **It is a commit status, not a label.** Main's guard run posts status `risk` (always state success; the description starts `high` or `low` with the reasons). Labels would look like his (agents post as his account), so none are used. M2 reads the status from the `guard.yml` run, not by name, for the same forging reason as the guard.
+- 🆕 **"Ready issue"** means the PR body says `Closes #N` (or fixes/resolves) for an open issue with `ready`. A PR with no such line rates high.
+- 🆕 **Content checks read the API's patches.** A file with no patch (binary or too big) rates high.
+- 🆕 **Launch flag** is `config/launch.yaml` on main (`launched: false`). Missing or unreadable means launched, so everything rates high. Flip it at launch (a `config/` change, so high risk and his merge).
+- 🆕 **Rating only, no effect yet.** Nothing reads `risk` until M2's enforcer.
+

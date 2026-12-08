@@ -21,6 +21,7 @@ import sys
 import urllib.request
 from datetime import datetime, timedelta
 
+from ops import risk
 from ops.guard import LABEL, Event, decide, escape
 
 LIVE_KEY = re.compile(
@@ -71,12 +72,16 @@ def pages(path: str, key: str | None = None, limit: int = 30) -> list[dict[str, 
     return out
 
 
-def pr_files(number: int, expected: int) -> tuple[str, ...]:
+def file_list(number: int, expected: int) -> list[dict[str, object]]:
     if expected >= MAX_FILES:
         raise GuardError(f"the pull request changes {expected} files; the guard can read at most {MAX_FILES - 1}")
     files = pages(f"pulls/{number}/files")
     if len(files) < expected:
         raise GuardError(f"read {len(files)} of {expected} changed files")
+    return files
+
+
+def paths_of(files: list[dict[str, object]]) -> tuple[str, ...]:
     paths: list[str] = []
     for f in files:
         paths.append(str(f["filename"]))
@@ -183,6 +188,70 @@ def find_prs(run: dict[str, object]) -> list[int]:
     return sorted(numbers)
 
 
+CLOSES = re.compile(r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#(\d+)", re.I)
+LAUNCH_FILE = "config/launch.yaml"
+UNREADABLE = "(a file's diff could not be read)"
+
+
+def added_lines(files: list[dict[str, object]]) -> tuple[str, ...]:
+    """Lines the PR adds, from the API's patches. A file with no patch (binary or too big) adds a marker
+    that risk.py can't classify, so it rates high."""
+    out: list[str] = []
+    for f in files:
+        patch = f.get("patch")
+        if not isinstance(patch, str):
+            if int(str(f.get("additions", 0))) > 0 or f.get("status") in ("added", "renamed"):
+                out.append(UNREADABLE)
+            continue
+        out.extend(line[1:] for line in patch.splitlines() if line.startswith("+") and not line.startswith("+++"))
+    return tuple(out)
+
+
+def ready_issue(pr: dict[str, object]) -> bool:
+    """True if the PR body closes an open issue that carries `ready`."""
+    for n in CLOSES.findall(str(pr.get("body") or "")):
+        issue = api(f"issues/{n}")
+        if (
+            isinstance(issue, dict)
+            and issue.get("state") == "open"
+            and "pull_request" not in issue
+            and any(isinstance(x, dict) and x.get("name") == "ready" for x in issue.get("labels") or [])
+        ):
+            return True
+    return False
+
+
+def launched(path: str = LAUNCH_FILE) -> bool:
+    """main's launch flag. Missing or unreadable means launched, so everything rates high."""
+    try:
+        with open(path) as f:
+            text = f.read()
+    except OSError:
+        return True
+    return re.search(r"^launched:\s*false\s*$", text, re.M) is None
+
+
+def rate_pr(number: int, pr: dict[str, object]) -> tuple[str, list[str]]:
+    files = file_list(number, int(str(pr.get("changed_files", 0))))
+    added = added_lines(files)
+    change = risk.Change(paths_of(files), added, ready_issue(pr), launched())
+    why = risk.reasons(change)
+    if UNREADABLE in added:
+        why.append("a file's diff could not be read")
+    return ("high" if why else "low"), why
+
+
+def set_risk(sha: str, level: str, why: list[str]) -> None:
+    text = f"{level}: {'; '.join(why)}" if why else level
+    body: dict[str, object] = {
+        "state": "success",
+        "context": "risk",
+        "description": text[:140],
+        "target_url": run_url(),
+    }
+    api(f"statuses/{sha}", "POST", body)
+
+
 def run_url() -> str:
     server = os.environ.get("GITHUB_SERVER_URL", "https://github.com")
     return f"{server}/{repo()}/actions/runs/{os.environ.get('GITHUB_RUN_ID', '')}"
@@ -208,7 +277,7 @@ def judge(number: int, head: str, pr: dict[str, object]) -> tuple[bool, bool, li
     decision = decide(
         Event(
             action="workflow_run",
-            pr_changed=pr_files(number, int(str(pr.get("changed_files", 0)))),
+            pr_changed=paths_of(file_list(number, int(str(pr.get("changed_files", 0))))),
             labelled=labelled,
             since_label=since,
             into_main=True,
@@ -260,6 +329,7 @@ def main() -> int:
             print("Guard: a pull request has moved on; a newer run judges the new head.")
             return 0
         verdicts = [(number, *judge(number, head, pr)) for number, pr in prs]
+        rated = [rate_pr(number, pr) for number, pr in prs]
     except Exception as e:  # fail closed, one line, no secrets
         set_status(head, "error", "Guard could not decide")
         print(f"Guard could not decide: {escape(type(e).__name__)}: {escape(str(e))[:300]}")
@@ -279,6 +349,13 @@ def main() -> int:
             ok_all = False
             first = first or (f"#{number}: {messages[0]}" if messages else f"#{number} failed")
     set_status(head, "success" if ok_all else "failure", first or "Guard passed")
+    # M1: the risk rating, from main's copy of ops/risk.py. High if any PR on this commit rates high.
+    high = [r for r in rated if r[0] != "low"]
+    try:
+        set_risk(head, "high" if high else "low", high[0][1] if high else [])
+    except Exception as e:
+        print(f"Could not post the risk rating: {escape(type(e).__name__)}")
+        ok_all = False
     return 0 if ok_all else 1
 
 
