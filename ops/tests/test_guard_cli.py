@@ -45,6 +45,20 @@ def test_labelled_sha_ignores_other_prs_and_late_runs():
     assert guard_cli.labelled_sha(7, T, runs) is None
 
 
+def test_labelled_sha_matches_by_branch_when_run_lists_no_pr():
+    pr: dict[str, object] = {"head": {"ref": "claude/x", "repo": {"full_name": "o/r"}}}
+    mine: dict[str, object] = {"head_sha": A, "created_at": "2026-12-08T20:00:01Z", "pull_requests": [],
+            "head_branch": "claude/x", "head_repository": {"full_name": "o/r"}}
+    fork: dict[str, object] = dict(
+        mine, head_sha=B, head_repository={"full_name": "evil/r"}, created_at="2026-12-08T20:00:00Z"
+    )
+    other: dict[str, object] = dict(mine, head_sha=C, head_branch="claude/y", created_at="2026-12-08T20:00:00Z")
+    assert guard_cli.labelled_sha(7, T, [fork, other, mine], pr) == A
+    assert guard_cli.labelled_sha(7, T, [fork, other], pr) is None
+    gone: dict[str, object] = {"head": {"ref": "claude/x", "repo": None}}
+    assert guard_cli.labelled_sha(7, T, [dict(mine, head_repository=None)], gone) is None
+
+
 def test_labelled_sha_ignores_bad_sha_and_no_label():
     assert guard_cli.labelled_sha(7, T, [run("main", "2026-12-08T20:00:01Z")]) is None
     assert guard_cli.labelled_sha(7, None, [run(A, "2026-12-08T20:00:01Z")]) is None
