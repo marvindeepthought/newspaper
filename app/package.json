@@ -8,8 +8,9 @@
     "build": "tsc --noEmit && vite build",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
-    "e2e": "playwright test --trace off"
+        "link": "ln -sfn app/node_modules ../node_modules",
+    "test": "npm run -s link && vitest run",
+    "e2e": "npm run -s link && playwright test --trace off"
   },
   "dependencies": {
     "preact": "11.3.0"

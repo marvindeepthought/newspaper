@@ -12,3 +12,4 @@ app/playwright-report/
 .mypy_cache/
 .ruff_cache/
 .pytest_cache/
+/node_modules

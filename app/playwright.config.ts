@@ -5,9 +5,13 @@ import { defineConfig, devices } from "@playwright/test";
 const browser = process.env.PW_BROWSER ?? "webkit";
 
 export default defineConfig({
-  testDir: ".",
-  testMatch: ["tests/e2e/**/*.spec.ts", "../tests/acceptance/app/**/*.spec.ts"],
+  // Repo root, so the protected acceptance specs in tests/acceptance/app/ run too.
+  // They resolve packages through the root node_modules link made by `npm run e2e`.
+  testDir: "..",
+  testMatch: ["app/tests/e2e/**/*.spec.ts", "tests/acceptance/app/**/*.spec.ts"],
+  testIgnore: ["**/node_modules/**"],
   retries: 0,
+  forbidOnly: !!process.env.CI,
   use: { baseURL: "http://localhost:4173" },
   projects: [
     {

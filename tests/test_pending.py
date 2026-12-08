@@ -43,3 +43,21 @@ def test_unlisted_failing_test_fails_the_run(tmp_path: Path) -> None:
 def test_comments_and_blank_lines_ignored(tmp_path: Path) -> None:
     r = run(tmp_path, "def test_criterion_07():\n    pass\n", "\n# criterion_07\n")
     assert r.returncode == 0
+
+
+def test_whole_token_match() -> None:
+    from tests.pending import is_pending
+
+    assert is_pending("test_criterion_1_selects", {"criterion_1"})
+    assert not is_pending("test_criterion_10_selects", {"criterion_1"})
+
+
+def test_bad_line_is_rejected(tmp_path: Path) -> None:
+    import pytest
+
+    from tests.pending import load_pending
+
+    f = tmp_path / "p.txt"
+    f.write_text("criterion\n")
+    with pytest.raises(ValueError):
+        load_pending(f)
