@@ -11,7 +11,7 @@
 # secrets. Limits: docs/known-limits.md.
 name: guard
 # Read by ops/guard_cli.py to find the commit the owner labelled. Built by
-# GitHub from the event; a pull request can't produce runs of main's guard.yml.
+# GitHub from the event. Only runs on main, at a commit on main, are trusted.
 run-name: guard ${{ github.event.pull_request.number }} ${{ github.event.action }} ${{ github.event.label.name || '-' }} ${{ github.event.pull_request.head.sha }}
 on:
   pull_request_target:
@@ -30,6 +30,7 @@ jobs:
     steps:
       - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
         with:
+          fetch-depth: 0
           persist-credentials: false
       - name: Guard (main's copy)
         id: guard

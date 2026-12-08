@@ -31,6 +31,7 @@ LIVE_KEY = re.compile(
 MAY_NAME_LIVE_KEY = {"daily.yml", "secrets-check.yml"}
 MAX_FILES = 3000  # the pull request files API stops here
 GUARD_WORKFLOW = "guard.yml"
+MAIN = "main"
 
 
 def api(path: str) -> object:
@@ -93,7 +94,11 @@ def labelled_sha(number: int) -> str | None:
         assert isinstance(data, dict)
         runs = data.get("workflow_runs", [])
         for run in runs:  # newest first
-            parts = (run.get("name") or "").split()
+            # Only runs of main's own copy count: a pull request into another
+            # branch runs that branch's guard.yml, which could fake a title.
+            if run.get("head_branch") != MAIN or not on_main(str(run.get("head_sha", ""))):
+                continue
+            parts = (run.get("display_title") or "").split()
             if (
                 len(parts) == 5
                 and parts[0] == "guard"
@@ -110,7 +115,20 @@ def labelled_sha(number: int) -> str | None:
 
 
 def git(*args: str) -> str:
-    return subprocess.run(["git", *args], check=True, capture_output=True, text=True).stdout
+    return subprocess.run(
+        ["git", *args], check=True, capture_output=True, text=True, errors="replace"
+    ).stdout
+
+
+def on_main(sha: str) -> bool:
+    """Whether `sha` is a commit on main (the checkout must have main's full history)."""
+    if not re.fullmatch(r"[0-9a-f]{40}", sha):
+        return False
+    try:
+        git("merge-base", "--is-ancestor", sha, "HEAD")
+    except subprocess.CalledProcessError:
+        return False
+    return True
 
 
 def fetch(sha: str, number: int) -> bool:
