@@ -39,3 +39,7 @@ Every locked decision, newest last. A line is never edited; a later line superse
 - Locked: alerts are GitHub failure emails; you re-enable the scheduled workflows so they reach you; run-missing check at 6:11.
 - Locked: the app is Preact, Vite and Workbox; the service worker caches the shell only; IndexedDB holds editions, saves and events.
 - Locked: secrets, the access rule and hosts as listed in section 13.
+
+## After approval
+
+- 2026-12-08, **Locked:** feed list in config/sources.yaml after the source spike (run 48014168788). Indian Express dropped for v1 (403 to GitHub's IPs; can return via a Mac-side fetch later); BBC World is the world feed; ESPNcricinfo and Nature dropped. Supersedes the 2026-12-03 source line.
