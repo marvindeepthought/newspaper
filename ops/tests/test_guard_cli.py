@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime
+from typing import Any
 
 from ops import guard_cli
 
@@ -62,14 +63,14 @@ def test_labelled_sha_prefers_run_nearest_label_time():
     assert guard_cli.labelled_sha(7, T, runs) == A
 
 
-def _main(monkeypatch, tmp_path, prs, judged):
+def _main(monkeypatch: Any, tmp_path: Any, prs: Any, judged: Any) -> tuple[int, list[tuple[str, str]]]:
     statuses: list[tuple[str, str]] = []
     event = tmp_path / "event.json"
     event.write_text(json.dumps({"workflow_run": {"head_sha": A, "pull_requests": []}}))
     monkeypatch.setenv("GITHUB_EVENT_PATH", str(event))
     monkeypatch.setenv("GITHUB_REPOSITORY", "o/r")
 
-    def api(path, method="GET", body=None):
+    def api(path: str, method: str = "GET", body: object = None) -> object:
         if path.startswith("commits/"):
             return [{"state": "open", "number": n} for n in prs]
         if path.startswith("pulls/"):
