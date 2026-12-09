@@ -11,6 +11,7 @@ def parser() -> argparse.ArgumentParser:
     run = sub.add_parser("run", help="build one edition")
     run.add_argument("--now", required=True, help="the run's clock, ISO time with offset")
     run.add_argument("--feeds", required=True, help="directory of feed files")
+    run.add_argument("--editions", help="published edition files (<date>.v<n>.json); omitted = no continuing stories")
     run.add_argument("--replies", required=True, help="directory of recorded model replies")
     run.add_argument("--out", required=True, help="run folder to write")
     run.add_argument("--rerun", action="store_true", help="start the next edition version")

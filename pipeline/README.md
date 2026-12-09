@@ -5,16 +5,17 @@
 ## CLI
 
 ```
-python -m pipeline run --now <ts> --feeds <dir> --replies <dir> --out <dir> [--rerun] [--from <stage>] [--kill-after <stage>]
+python -m pipeline run --now <ts> --feeds <dir> [--editions <dir>] --replies <dir> --out <dir> [--rerun] [--from <stage>] [--kill-after <stage>]
 ```
 
 | Flag | Meaning |
 | --- | --- |
 | `--now <ts>` | The run's clock, ISO time with offset (e.g. `2026-12-11T05:07:00+05:30`). The edition date is the IST date of `<ts>`; the fetch window is the 24 hours before 05:07 IST on that date, so a late run or retry gets the same window. |
 | `--feeds <dir>` | Feed files, one per source in `config/sources.yaml`, named `<source-id>.xml`. In production the fetch stage fills it; tests pass recorded feeds. |
+| `--editions <dir>` | Published edition files, named `<date>.v<n>.json` (the `data` branch's `editions/` in production; a fixture folder in tests). The run reads the highest version of the previous IST date's file there: its stories drive the continuing-story rule in select and are yesterday's headlines given to summarise as hidden context. No file for that date, or no `--editions` flag, means no continuing stories; production always passes it. The run never writes here; publish does, after validate. |
 | `--replies <dir>` | Recorded model replies (format below). With a replies dir, a call with no matching reply is an error, never a live call. Without one (production only), calls go to the API through the meter. |
 | `--out <dir>` | The run folder (layout below). Existing state there is reused (resume rules, TDD §6). |
-| `--rerun` | Start the next edition version in `<out>/../v<n+1>/`; by default reuse fetch, cluster and score from the previous version and redo select onward. |
+| `--rerun` | `--out` names the previous version's folder (`.../v<n>/`). The run writes the next version to the sibling `.../v<n+1>/`, reusing fetch, cluster and score from `v<n>` by default and redoing select onward. |
 | `--from <stage>` | With `--rerun`: redo from this stage instead. |
 | `--kill-after <stage>` | Tests only: stop right after this stage as a crash would (no final summary), to test resume. |
 
@@ -34,7 +35,7 @@ One JSON file per model call in `<replies>/`, named `<stage>-<key>.json`, where 
 }
 ```
 
-`response` is the API's message object as returned (structured output in `content`). Recordings are made only by `dev-run.yml` with the test key and committed with the prompt version that made them (TDD §12); a prompt change without new recordings fails CI.
+`response` is the API's message object as returned (structured output in `content`). Recordings are made only by `dev-run.yml` with the test key and committed with the prompt version that made them (TDD §12). A test whose recording is missing fails, because a missing reply is an error.
 
 ## Run folder
 
@@ -67,13 +68,16 @@ The run's exit code and `summary.txt` carry every alert (TDD §11):
 | 5 | `source-down: <source ids>` | a feed failed 3 runs in a row (after publishing) |
 | 1 | `error: <exception type>: <message>` | anything else |
 
+When several apply, the first row in this order wins: 2, 3, 4, 1, 5, then thin, then ok. A source-down alert is written only after publishing, so an edition that is both thin and has a source down exits 5 and names both (`source-down: <ids>; thin <n> stories`).
+
 The workflow copies `summary.txt` to the run's summary page, which GitHub's failure email links to.
 
 ## Watchdog
 
-`python -m pipeline watchdog --now <ts> --data <dir>` (built in O3) reads the `data` branch checkout at `<dir>`:
+`python -m ops.watchdog --now <ts> --data <dir> --site <base-url>` (script built in P9, scheduled by O3's `watchdog.yml` at 06:11 and 07:11 IST):
 
-- input: `runs/<date>/` for today's IST date, and `editions/<date>.v*.json`;
-- at 06:11 IST: exit 1 with `missing-run <date>` if no `runs/<date>/v*/` folder exists;
-- at 07:11 IST: exit 1 with `missing-edition <date>` if no edition file for the date exists;
-- otherwise exit 0 with `ok <date>`. One line on stdout either way.
+- `--data <dir>`: a checkout of the `data` branch; it reads `runs/<date>/` for today's IST date.
+- `--site <base-url>`: where the edition is served (`https://<project>.pages.dev` in production; tests pass a `file://` folder URL, since CI has no network). It reads `<base-url>/editions/<date>.json`.
+- Before 07:11 IST: exit 1 with `missing-run <date>` if no `runs/<date>/v*/` folder exists.
+- From 07:11 IST: also exit 1 with `missing-edition <date>` if the edition is not live, meaning the URL doesn't return a JSON edition whose `edition_date` is today.
+- Otherwise exit 0 with `ok <date>`. It prints one line on stdout either way.

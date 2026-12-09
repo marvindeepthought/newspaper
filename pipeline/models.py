@@ -26,6 +26,9 @@ class RunContext(Model):
     edition_date: date
     edition_version: int = Field(ge=1)
     feeds_dir: Path  # recorded feed files (tests) or a cache of fetched ones
+    # Published editions (--editions). The previous IST date's newest version feeds select's
+    # continuing-story rule and summarise's hidden context. None means no continuing stories.
+    editions_dir: Path | None = None
     replies_dir: Path  # recorded model replies; a missing reply in tests is an error, never a live call
     out_dir: Path  # run folder: state/, score.jsonl, summary.jsonl, log.jsonl, cost.jsonl
 
