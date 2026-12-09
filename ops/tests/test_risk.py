@@ -63,3 +63,12 @@ def test_risky_content_is_high(line: str) -> None:
 
 def test_plain_code_lines_stay_low() -> None:
     assert rate(ch("pipeline/select.py", lines=("def select(clusters):", "    return sorted(clusters)"))) == "low"
+
+
+def test_known_limits_notes_stay_low() -> None:
+    assert rate(ch("pipeline/select.py", "docs/known-limits.md")) == "low"
+
+
+@pytest.mark.parametrize("path", ["docs/known-limits.md.bak", "docs/known-limits/x.md", "docs/decisions.md"])
+def test_known_limits_exception_is_exact(path: str) -> None:
+    assert rate(ch(path)) == "high"

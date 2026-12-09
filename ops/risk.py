@@ -9,6 +9,10 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+# Exact paths that stay low risk even inside a high-risk folder. docs/known-limits.md holds descriptive
+# notes every builder PR adds (definition of done), not specs (his card, 9 Dec).
+LOW_EXCEPTIONS: tuple[str, ...] = ("docs/known-limits.md",)
+
 # Paths that always make a PR high risk. Entries ending in "/" are folders.
 HIGH_PATHS: tuple[str, ...] = (
     ".github/",
@@ -79,6 +83,8 @@ class Change:
 
 
 def _high_path(path: str) -> bool:
+    if path in LOW_EXCEPTIONS:
+        return False
     if HIGH_NAMES.search(path):
         return True
     for entry in HIGH_PATHS:
@@ -102,7 +108,7 @@ def reasons(change: Change) -> list[str]:
     for p in change.paths:
         if _high_path(p):
             out.append(f"high-risk path: {p}")
-        elif not p.startswith(LOW_PREFIXES):
+        elif not p.startswith(LOW_PREFIXES) and p not in LOW_EXCEPTIONS:
             out.append(f"unclassified path: {p}")
     for line in change.added_lines:
         if URL.search(line):
