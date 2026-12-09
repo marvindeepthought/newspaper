@@ -145,7 +145,7 @@ Criterion 35's run-missing part is built in P9 as a script; O3 only wires it to 
 **Goal:** the reviewer step writes its verdict as a named 🆕 commit status (context `reviewer`) on the head SHA, which M2 reads. (Playbook stage 12; H1 role file)
 **Acceptance criteria:**
 - Unit: a verdict file with no blocking findings → a passing `reviewer` 🆕 commit status on that SHA; any blocking finding → failing; 🆕 no verdict line → error; a later push → the old status no longer counts for the new SHA.
-- 🆕 A commit status, not a check run: the agents' GitHub access is refused every write under check-runs, and commit statuses work with the same access. Agents post as the owner's account, so the status is a convention, not a gate (docs/known-limits.md). Built in `ops/review_status.py`.
+- 🆕 A commit status, not a check run: the agents' GitHub access is refused every write under check-runs, and commit statuses work with the same access. Agents post as the owner's account, so the status is a convention, not a gate (docs/known-limits.md). Built in `ops/review_status.py`. 🆕 9 Dec: statuses are refused too, so the verdict is a PR comment with a hidden marker pinned to the SHA (docs/known-limits.md).
 **Depends on:** H1. **Eval type:** code only.
 
 **Switching auto-merge on** (not an issue): 🆕 9 Dec policy (his "yes. proceed", docs/decisions.md): once 3 PRs have passed the guard cleanly and M4's live rehearsal has run, an agent opens the one-line `config/automerge.yaml` PR and lists it in the digest's "Waiting on you"; his label and merge switch it on. Low-risk PRs then merge by the merger; high-risk PRs stay his, batched in the digest. Supersedes the 8 Dec terms (7 days of digests, his card).

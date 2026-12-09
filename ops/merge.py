@@ -24,7 +24,7 @@ class PRState:
     expected: workflow names listed in main's ops/expected-checks.txt.
     behind_by: commits on main that the head lacks.
     mergeable: GitHub's mergeable flag; None while GitHub is still computing it.
-    reviewer: state of the `reviewer` commit status on checked_sha, or None.
+    reviewer: the newest unedited reviewer-verdict comment for checked_sha (success/failure/error), or None.
     draft: the PR is a draft.
     base: the PR's base branch.
     enabled: main's config/automerge.yaml says auto-merge is on.
