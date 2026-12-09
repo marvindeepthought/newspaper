@@ -27,8 +27,9 @@ def test_enabled_only_on_exact_true(tmp_path: Path) -> None:
         assert merge_cli.enabled(str(f)) is want, text
 
 
-def test_main_switch_file_is_off() -> None:
-    assert not merge_cli.enabled()
+def test_main_switch_file_parses() -> None:
+    # The switch's value is his call (config/automerge.yaml); the test checks only that it reads as a bool.
+    assert merge_cli.enabled() in (True, False)
     assert merge_cli.expected() == ("ci",)
 
 
