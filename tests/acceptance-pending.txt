@@ -13,6 +13,14 @@ criterion_8
 criterion_9
 criterion_10
 criterion_35
+# T2a (app, tests/acceptance/app/ deck, card, saved): seeded 2026-12-09
+criterion_11
+criterion_12
+criterion_13
+criterion_17
+criterion_18
+criterion_30
+criterion_33
 # T2b (app states and time, tests/acceptance/app/states.spec.ts, time.spec.ts): seeded 2026-12-09
 criterion_14
 criterion_15
