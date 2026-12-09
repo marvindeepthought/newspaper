@@ -136,7 +136,7 @@ class FakeApi:
         self.calls.append((method, path, body))
         if method == "GET":
             return {"head": {"sha": self.head}}
-        return {"state": body["state"]}
+        return {"id": 1}
 
 
 @pytest.fixture
@@ -157,28 +157,27 @@ def test_cli_posts_success_to_the_reviewed_head(fake, tmp_path, capsys):
     assert review_status.main(["12", HEAD, write(tmp_path, REPORT + "Verdict: approve")]) == 0
     assert fake.calls[0] == ("GET", "pulls/12", None)
     method, path, body = fake.calls[1]
-    assert (method, path) == ("POST", f"statuses/{HEAD}")
-    assert body["context"] == "reviewer"
-    assert body["state"] == "success"
-    assert body["target_url"] == "https://github.com/owner/repo/pull/12"
-    assert len(body["description"]) <= 140
+    assert (method, path) == ("POST", "issues/12/comments")
+    assert body["body"].startswith(f"<!-- reviewer-verdict sha={HEAD} state=success -->\n")
+    assert "Verdict: approve" in body["body"]
     assert HEAD in capsys.readouterr().out
 
 
 def test_cli_accepts_an_uppercase_sha(fake, tmp_path):
     assert review_status.main(["12", HEAD.upper(), write(tmp_path, REPORT + "Verdict: approve")]) == 0
-    assert fake.calls[1][1] == f"statuses/{HEAD}"
+    assert fake.calls[1][1] == "issues/12/comments"
+    assert f"sha={HEAD} " in fake.calls[1][2]["body"]
 
 
 def test_cli_posts_failure(fake, tmp_path):
     review_status.main(["3", HEAD, write(tmp_path, "## Blocking\n\n- a\n- b\n\nVerdict: changes needed (2 blocking)")])
-    assert fake.calls[1][2]["state"] == "failure"
+    assert "state=failure -->" in fake.calls[1][2]["body"]
 
 
 def test_cli_posts_error_when_no_verdict(fake, tmp_path):
     review_status.main(["3", HEAD, write(tmp_path, REPORT)])
-    assert fake.calls[1][2]["state"] == "error"
-    assert fake.calls[1][2]["description"] == "no verdict found"
+    assert "state=error -->" in fake.calls[1][2]["body"]
+    assert "(no verdict found)" in fake.calls[1][2]["body"]
 
 
 def test_cli_posts_nothing_when_head_moved(fake, tmp_path, capsys):

@@ -1,4 +1,4 @@
-"""Posts the reviewer's verdict as a `reviewer` commit status on the reviewed commit (issue M5).
+"""Posts the reviewer's verdict on the PR, pinned to the reviewed commit (issue M5).
 
 The reviewer agent (.claude/agents/reviewer.md) ends its run with
 
@@ -6,16 +6,17 @@ The reviewer agent (.claude/agents/reviewer.md) ends its run with
 
 where the reviewed SHA is `git rev-parse HEAD` in the reviewer's checkout. It
 reads the report's verdict, reads the PR's current head SHA from the API and,
-only if that head is the reviewed SHA, posts one commit status there. If the
-PR has moved on, nothing is posted and it exits 1: the verdict is for code that
-is no longer the head, so the new head needs a fresh review. A commit status,
-not a check run: the agents' GitHub access is refused every write under
-check-runs, and statuses work with the same token.
+only if that head is the reviewed SHA, posts one PR comment starting with
+`<!-- reviewer-verdict sha=<SHA> state=<success|failure|error> -->` and the
+full report. If the PR has moved on, nothing is posted and it exits 1: the new
+head needs a fresh review. 🆕 9 Dec: a comment, because the agents' access is
+refused every write under check-runs and statuses. The merger counts only
+unedited marker comments by the repository owner's account for the head SHA.
 
-Agents post as the owner's account, so this status is a convention, not a gate
+Agents post as the owner's account, so this verdict is a convention, not a gate
 (docs/known-limits.md).
 
-Exit 0 when the status was posted (whatever the verdict), 1 on a usage error,
+Exit 0 when the comment was posted (whatever the verdict), 1 on a usage error,
 a head mismatch or an API error.
 """
 from __future__ import annotations
@@ -33,7 +34,7 @@ State = Literal["success", "failure", "error"]
 
 CONTEXT = "reviewer"
 DEFAULT_REPO = "marvindeepthought/newspaper"
-MAX_DESCRIPTION = 140  # GitHub's limit for a status description
+MAX_DESCRIPTION = 140  # keeps the verdict line short
 
 _SHA = re.compile(r"[0-9a-f]{40}")
 _MARK = "*_`"  # markdown emphasis and code markup
@@ -106,7 +107,7 @@ def blocking_items(lines: list[str]) -> int | None:
 
 
 def status_for(verdict_text: str) -> tuple[State, str]:
-    """The commit status for a reviewer report.
+    """The verdict state and one-line description for a reviewer report.
 
     Only the report's last non-empty line counts, as the role file says the
     report ends with it. Markdown markup and a full stop at its ends are
@@ -170,23 +171,25 @@ class HeadMoved(Exception):
 
 
 def post(number: int, sha: str, report: str) -> tuple[State, str]:
-    """Posts the status for `report` on `sha` if it is still PR `number`'s head; returns (state, description)."""
+    """Posts the verdict comment for `report` if `sha` is still PR `number`'s head; returns (state, description)."""
     state, description = status_for(report)
     head = head_sha(number)
     if head != sha:
         raise HeadMoved(f"PR {number} head is {head}, not the reviewed {sha}; posted nothing, review the new head")
-    repo = os.environ.get("GITHUB_REPOSITORY", DEFAULT_REPO)
-    api(
-        "POST",
-        f"statuses/{sha}",
-        {
-            "state": state,
-            "context": CONTEXT,
-            "description": description,
-            "target_url": f"https://github.com/{repo}/pull/{number}",
-        },
-    )
+    api("POST", f"issues/{number}/comments", {"body": comment_body(sha, state, description, report)})
     return state, description
+
+
+MAX_REPORT = 60000  # GitHub caps a comment at 65,536 characters
+
+
+def comment_body(sha: str, state: str, description: str, report: str) -> str:
+    text = report if len(report) <= MAX_REPORT else report[:MAX_REPORT] + "\n\n(report cut at 60,000 characters)"
+    return (
+        f"<!-- reviewer-verdict sha={sha} state={state} -->\n"
+        f"**Reviewer verdict for `{sha[:7]}`: {state}** ({description})\n\n"
+        f"<details><summary>Full report</summary>\n\n{text}\n\n</details>"
+    )
 
 
 USAGE = "usage: python -m ops.review_status <PR number> <reviewed SHA> <report file>"

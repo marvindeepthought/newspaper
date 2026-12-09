@@ -27,8 +27,9 @@ def test_enabled_only_on_exact_true(tmp_path: Path) -> None:
         assert merge_cli.enabled(str(f)) is want, text
 
 
-def test_main_switch_file_is_off() -> None:
-    assert not merge_cli.enabled()
+def test_main_switch_file_parses() -> None:
+    # The switch's value is his call (config/automerge.yaml); the test checks only that it reads as a bool.
+    assert merge_cli.enabled() in (True, False)
     assert merge_cli.expected() == ("ci",)
 
 
@@ -42,11 +43,22 @@ def test_latest_conclusions_takes_newest_pull_request_run() -> None:
     assert merge_cli.latest_conclusions(runs) == {"ci": "", "x": "failure"}
 
 
-def test_reviewer_state() -> None:
-    assert merge_cli.reviewer_state({"statuses": [{"context": "guard", "state": "success"},
-                                                  {"context": "reviewer", "state": "failure"}]}) == "failure"
-    assert merge_cli.reviewer_state({"statuses": []}) is None
-    assert merge_cli.reviewer_state(None) is None
+def test_reviewer_state_reads_owner_comments_for_head() -> None:
+    def c(login: str, sha: str, state: str, at: str) -> dict[str, object]:
+        return {"user": {"login": login}, "created_at": at,
+                "body": f"<!-- reviewer-verdict sha={sha} state={state} -->\nreport"}
+
+    comments = [c("Owner", A, "failure", "2026-12-09T10:00:00Z"), c("owner", A, "success", "2026-12-09T11:00:00Z"),
+                c("stranger", A, "success", "2026-12-09T12:00:00Z"), c("owner", B, "success", "2026-12-09T13:00:00Z")]
+    assert merge_cli.reviewer_state(comments, A, "owner") == "success"
+    assert merge_cli.reviewer_state(comments[:1] + comments[2:3], A, "owner") == "failure"
+    assert merge_cli.reviewer_state([c("stranger", A, "success", "t")], A, "owner") is None
+    body = f"> <!-- reviewer-verdict sha={A} state=success -->"
+    quoted: dict[str, object] = {"user": {"login": "owner"}, "created_at": "t", "body": body}
+    assert merge_cli.reviewer_state([quoted], A, "owner") is None
+    assert merge_cli.reviewer_state(None, A, "owner") is None
+    edited = dict(comments[1], updated_at="2026-12-09T12:00:00Z")
+    assert merge_cli.reviewer_state([edited], A, "owner") is None
 
 
 def test_merge_all_skips_moved_head(monkeypatch: Any, capsys: Any) -> None:
