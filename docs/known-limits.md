@@ -95,3 +95,10 @@
 - 🆕 **IST is a fixed +05:30 offset** (Asia/Kolkata has no daylight saving), so no time-zone database is needed.
 - 🆕 **Ties on `ts` sort by `event_id` as plain strings**; the app uses `localeCompare`. They agree for the app's lowercase UUIDs only.
 - 🆕 **Duplicates are by `event_id`.** Two exports from different installs that reuse an id would raise `AnalysisError` rather than be merged.
+
+## Edition loading (`app/src/load.ts`, `app/src/validate.ts`, `app/src/App.tsx`), added by A1a 🆕
+
+- 🆕 **Until A1b merges, a missing, invalid or unreachable edition leaves the Loading placeholder** with no Delayed or Offline text and no retry; reopening the app (or a return from the background) tries again.
+- 🆕 **The schema is checked in hand-written code** (`validate.ts`), not from `pipeline/schemas/edition.schema.json` at run time, to ship no JSON Schema library. A schema change needs `validate.ts` changed too; only the generated types fail `npm run typecheck` on drift.
+- 🆕 **"Last card seen" is the newest `card_shown` by `ts`**; two in the same millisecond tie on `event_id`, so the reopen position could pick either.
+- 🆕 **The A1a deck is minimal**: swipe left to advance and progress only. Stepping back, taps, flip, the Update label, Save, Read original and the end card are A2's.

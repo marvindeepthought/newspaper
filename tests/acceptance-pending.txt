@@ -25,8 +25,5 @@ criterion_33
 criterion_14
 criterion_15
 criterion_16
-criterion_26
-criterion_27
-criterion_28
 criterion_29
 criterion_34
