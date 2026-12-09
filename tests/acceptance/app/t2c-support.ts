@@ -55,6 +55,8 @@ export const EVENT_FIELDS: Record<string, string[]> = {
   export: ["event_count"],
   install_hint_shown: [],
   install_hint_dismissed: [],
+  // Added to PRD 8.1 on 2026-12-09 (owner's card; issue A4 builds it). Accepted, never required here.
+  storage_persist: ["granted"],
   client_error: ["where", "message"],
 };
 

@@ -200,6 +200,8 @@ test("criterion_19 Offline with no edition stores edition_state_shown offline wi
   });
   const before = await snapshot(page);
   await context.setOffline(true);
+  // Fail the edition fetch too, so the test does not rest on how the browser emulates offline.
+  await page.route("**/editions/**", (route) => route.abort("internetdisconnected"));
   await page.clock.setFixedTime(AT_0730);
   await page.reload();
   await expect(page.getByTestId("edition-state")).toHaveAttribute("data-state", "offline");

@@ -1,7 +1,6 @@
 // PRD criterion 31 (issue T2c): opened in a Safari tab, the install hint shows;
-// dismissed, it never shows again. Read per the H6 contract (app/tests/README.md):
-// "shows on an open in a Safari tab until dismissed; once an install_hint_dismissed
-// event exists it never shows again". The PRD's "shows once" is an open owner question.
+// dismissed, it never shows again. Locked reading (docs/decisions.md, 2026-12-09, owner's
+// card): the hint shows on every open in a Safari tab until dismissed, then never again.
 import { expect, test } from "@playwright/test";
 import { markPending } from "../../../app/tests/pending";
 import { setStandalone } from "../../../app/tests/helpers";
@@ -20,12 +19,15 @@ test("criterion_31 opened in a Safari tab, the install hint shows with its text 
   await expect.poll(async () => (await rows(page)).filter((r) => r.name === "install_hint_shown").length).toBe(1);
 });
 
-test("criterion_31 not dismissed, the install hint shows again on the next Safari open (contract reading)", async ({ page }) => {
+test("criterion_31 not dismissed, the install hint shows on every Safari open", async ({ page }) => {
   await openDeck(page, { standalone: false });
   await expect(page.getByTestId("install-hint")).toBeVisible();
-  await page.reload();
-  await expect(page.getByTestId("card")).toBeVisible();
-  await expect(page.getByTestId("install-hint")).toBeVisible();
+  for (let open = 2; open <= 3; open++) {
+    await page.reload();
+    await expect(page.getByTestId("card")).toBeVisible();
+    await expect(page.getByTestId("install-hint")).toBeVisible();
+    await expect.poll(async () => (await rows(page)).filter((r) => r.name === "install_hint_shown").length).toBe(open);
+  }
 });
 
 test("criterion_31 dismissed, the install hint never shows again", async ({ page }) => {
