@@ -16,7 +16,7 @@
 | --- | --- | --- | --- | --- |
 | G1 | The brief, PRD, tech design, this gate list, and any change to a **Locked:** line | He owns what gets built | Card; the doc's PR | `docs/` changes merge only with his review |
 | G2 | Which issues exist and what they say (🆕 8 Dec: agents apply `ready` themselves to issues from the approved list once their dependencies have merged) | The issue is the agent's contract | He approves the issue list and any new or changed issue | New or changed issues come to him first |
-| G3 | Every merge to `main` (see merge policy) | His bypass click is the only thing that merges, so it is the enforcer | PR link in the thread; merges batched | Ruleset on `main`; `CLAUDE.md`: agents never merge |
+| G3 | 🆕 Every high-risk merge to `main` (see merge policy). Low-risk PRs are merged by the merger app once auto-merge is on | His label and click are the gate for high-risk changes; the merger's rule, run from `main`, is the gate for the rest | High-risk PRs are listed in the 7 AM digest, once a day | Ruleset on `main`; `CLAUDE.md`: agents never merge by hand; `merger.yml` |
 | G4 | Changes to `.github/`, `tests/acceptance/`, `pipeline/eval/heldout/`, `pipeline/eval/bars.yaml`, 🆕 `config/testset/`, `ops/` | An agent could weaken its own tests or reach the live key | He adds `approved-by-owner`. Agents never add or remove `approved-by-owner` (agents post as his account, so a label they add would look like his); 🆕 `ready` follows G2. After he labels a PR, any further push to it needs a new card | `guard` check + CODEOWNERS |
 | G5 | Anything that spends money or raises a cap: the $1 run cap, $15 month cap, Console limits ($10 prod, $5 dev), any paid plan, a domain | Irreversible spend | Card | Meter refuses past the caps |
 | G6 | A prompt or model change | It changes what he reads every morning | PR must link a passing eval result in `eval/results/` | TDD §12 |
@@ -30,15 +30,18 @@
 
 ## Merge policy
 
-🆕 **Recommended: all merges stay with Kirushanth until he says otherwise.** The `main` ruleset needs an approval nobody can give (agents' PRs show him as author), so every merge is his admin bypass. That keeps agents from merging, but a bypass also skips the required `guard` check and code-owner review, so his click is the only enforcer of them. Agent auto-merge would need a token that can bypass the ruleset, a new high-privilege secret (G7); for about 40 PRs over a few weeks \[guess\] that costs more than the clicks it saves.
+🆕 **Since 9 Dec (his "yes. proceed"): low-risk PRs auto-merge; high-risk PRs stay his, batched once a day.** This supersedes "all merges stay with Kirushanth".
 
-How merges reach him: agents post one batch list. Each line links the PR, the green CI run and the green `guard` run **for the exact head SHA**, and the reviewer's report. He bypasses only for PRs on that list. Before the first batch, he confirms once that the agents' GitHub app is not on the ruleset's bypass list.
+| PR | Who merges | What must hold |
+| --- | --- | --- |
+| Low risk (main's `ops/risk.py`: only `pipeline/` or `app/src/` code, linked `ready` issue, no new URL, secret or skip marker, no deleted test or assertion) | The merger app (`merger.yml`, from `main`) | Green `ci` on the head SHA, a fresh-context reviewer's `reviewer` status, main's guard and risk rule recomputed by the merger, 0 commits behind `main`, mergeable, no push after the checks |
+| High risk (everything else: workflows, `ops/`, config, secrets, caps, prompts or models, evals, tests outside new ones, docs, dependencies, CLAUDE.md, launch) | Kirushanth, by bypass, after his `approved-by-owner` label where G4 applies | The same checks, plus his label and click |
 
-Every PR, before it goes on the list: every expected workflow ran on the latest commit and is green, a fresh-context reviewer approved, and the PR description lists anything left out.
+**When it switches on:** after 3 PRs have passed the guard cleanly and the M4 rollback has been rehearsed live, by a one-line PR setting `enabled: true` in `config/automerge.yaml` (his label, in the digest batch). Off at launch unless he says otherwise. Kill switch: docs/rollback.md.
 
-Real review, not just the click, for PRs touching: `.github/`, `tests/acceptance/`, `pipeline/eval/`, `pipeline/prompts/`, the cost meter and price file (`pipeline/meter*`, `pipeline/models*`), `config/sources.yaml`, the `data` branch writer, `docs/decisions.md`, `docs/gates.md`, `CLAUDE.md`, any dependency or lockfile change, a change to the meaning of a spec, and launch. Other docs and code are a read-through.
+**How merges reach him:** the 7 AM digest on the "Merge digest" issue lists what merged in the last day and, under "Waiting on you", every open high-risk PR (and, until auto-merge is on, every open PR) with its guard, CI and label state and what to do. Agents don't ping him during the day for merges; a blocker that can't wait still comes as a card.
 
-🆕 Aim (8 Dec): low-risk auto-merge, built as issues M1 to M5 (risk label by rule, an enforcer run from `main`, a daily digest, a rehearsed rollback, a reviewer check). It switches on only by his card choice once they exist and have run; see docs/issues.md.
+Real review, not just the click, for PRs touching: `.github/`, `tests/acceptance/`, `pipeline/eval/`, `pipeline/prompts/`, the cost meter and price file (`pipeline/meter*`, `pipeline/models*`), `config/sources.yaml`, the `data` branch writer, `docs/decisions.md`, `docs/gates.md`, `CLAUDE.md`, any dependency or lockfile change, a change to the meaning of a spec, and launch. Other high-risk docs and code are a read-through.
 
 ## Runs without asking
 
