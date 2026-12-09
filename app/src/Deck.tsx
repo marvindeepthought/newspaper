@@ -13,6 +13,32 @@ export function sourcesLabel(story: Story): string {
   return more > 0 ? `${story.sources[0].name} + ${more} more` : story.sources[0].name;
 }
 
+const POSITION_KEY = "newspaper.position.";
+
+/** Records the card on screen synchronously, so reopening finds it even when the
+ * app closes before IndexedDB commits. Keeps only today's key. */
+export function rememberPosition(editionDate: string, position: number): void {
+  try {
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const key = localStorage.key(i);
+      if (key?.startsWith(POSITION_KEY) && key !== POSITION_KEY + editionDate) localStorage.removeItem(key);
+    }
+    localStorage.setItem(POSITION_KEY + editionDate, String(position));
+  } catch {
+    // Storage can be unavailable; the card_shown event is the fallback.
+  }
+}
+
+export function recalledPosition(editionDate: string): number | null {
+  try {
+    const raw = localStorage.getItem(POSITION_KEY + editionDate);
+    const n = raw === null ? NaN : Number(raw);
+    return Number.isInteger(n) ? n : null;
+  } catch {
+    return null;
+  }
+}
+
 export function Deck({ edition, startAt }: { edition: Edition; startAt: number }) {
   const total = edition.stories.length;
   const [position, setPosition] = useState(Math.min(Math.max(startAt, 1), Math.max(total, 1)));
@@ -42,6 +68,9 @@ export function Deck({ edition, startAt }: { edition: Edition; startAt: number }
       dwell_ms: Date.now() - shownAt.current,
       flipped: false,
     });
+    // Recorded here, not in the effect: Preact runs effects after paint, so an
+    // app closed straight after a swipe would otherwise reopen one card early.
+    rememberPosition(edition.edition_date, position + 1);
     setPosition(position + 1);
   }
 

@@ -18,7 +18,6 @@ criterion_11
 criterion_12
 criterion_13
 criterion_17
-criterion_18
 criterion_30
 criterion_33
 # T2b (app states and time, tests/acceptance/app/states.spec.ts, time.spec.ts): seeded 2026-12-09

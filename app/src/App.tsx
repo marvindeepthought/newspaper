@@ -1,7 +1,7 @@
 // The app shell: works out today's IST edition, loads it once per date, and
 // re-checks the edition window on every return to the app (PRD section 5.3).
 import { useEffect, useRef, useState } from "preact/hooks";
-import { Deck } from "./Deck";
+import { Deck, recalledPosition } from "./Deck";
 import { openDb, STORES } from "./db";
 import type { Edition } from "./edition";
 import { logEvent, setEventEditionDate } from "./events";
@@ -21,8 +21,12 @@ type View =
   | { kind: "waiting" }
   | { kind: "deck"; edition: Edition; startAt: number };
 
-/** The position of the last card_shown for this edition date, or 1. */
+/** The position of the last card seen for this edition date, or 1. The
+ * synchronous record from rememberPosition() wins, because a card_shown write
+ * still in flight when the app closes can be lost; the event log is the fallback. */
 export async function lastPosition(editionDate: string, total: number): Promise<number> {
+  const remembered = recalledPosition(editionDate);
+  if (remembered !== null) return remembered >= 1 && remembered <= total ? remembered : 1;
   const events = await getEvents();
   for (let i = events.length - 1; i >= 0; i--) {
     const e = events[i];
