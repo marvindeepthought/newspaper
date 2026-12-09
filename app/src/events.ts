@@ -57,6 +57,8 @@ export interface EventFields {
   export: { event_count: number };
   install_hint_shown: Record<string, never>;
   install_hint_dismissed: Record<string, never>;
+  /** The navigator.storage.persist() answer, logged once on first run (TDD 5; Locked 9 Dec). */
+  storage_persist: { granted: boolean };
   client_error: { where: string; message: string };
 }
 
