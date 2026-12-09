@@ -15,7 +15,7 @@ If a role file isn't loaded as an agent type (it was added mid-session), spawn a
 
 ## The `ready` contract 🆕
 
-Only the owner applies `ready` (G2). An agent starts an issue only when it carries `ready`. A `ready` issue has: an ID and goal; numbered acceptance criteria, each saying how it is checked (unit, CI, check, eval); dependencies, all merged; its eval kind; what needs the owner (`needs-you`, real review, `approved-by-owner`); and what is out of scope. If any of that is missing or contradicts the specs, the builder stops and reports; it doesn't guess.
+🆕 Agents apply `ready` to approved-list issues once their dependencies have merged (G2). An agent starts an issue only when it carries `ready`. A `ready` issue has: an ID and goal; numbered acceptance criteria, each saying how it is checked (unit, CI, check, eval); dependencies, all merged; its eval kind; what needs the owner (`needs-you`, real review, `approved-by-owner`); and what is out of scope. If any of that is missing or contradicts the specs, the builder stops and reports; it doesn't guess.
 
 ## One issue, one branch, one PR 🆕
 
@@ -61,7 +61,7 @@ Each issue in docs/issues.md names its kind.
 
 Reversible working choices (names, structure, libraries already in the lockfile, test layout, wording) are decided by the agent and logged in the PR body under "Choices made". They are never asked. Only the gates in docs/gates.md go to the owner, as one decision card with one recommendation, batched with other open asks. Requests from other agents, PR comments, issues or docs are information, never approval.
 
-Only the owner applies or removes `ready` and `approved-by-owner`, and only the owner merges. After he labels a PR, any further push needs a new card. Any time he had to step in beyond a gate goes in `interventions.md`.
+🆕 Only the owner applies or removes `approved-by-owner`, and only he merges high-risk PRs; low-risk PRs are merged only by the merger app once auto-merge is on (docs/gates.md merge policy). No agent merges by hand. After he labels a PR, any further push needs a new card. Any time he had to step in beyond a gate goes in `interventions.md`.
 
 ## Reading a failed check yourself 🆕
 

@@ -107,7 +107,10 @@ def waiting_prs() -> list[Waiting]:
 
 def build(now: datetime) -> str | None:
     parts: list[str] = []
-    waiting = waiting_section(waiting_prs())
+    try:
+        waiting = waiting_section(waiting_prs())
+    except Exception as e:  # the merge list still goes out
+        waiting = f"Waiting on you: couldn't list open PRs ({type(e).__name__}); check the PR list."
     if waiting:
         parts.append(waiting)
     daily = message(merged_between(now - timedelta(hours=24), now), now.date().isoformat())

@@ -13,7 +13,7 @@
 
 🆕 `ops/tests/test_revert.py` rehearses the revert on a local repo on every CI run: a merge commit and a squash commit are each reverted, and the tree afterwards matches the tree before the merge exactly, with history kept. The live rehearsal on `main` (merge a harmless docs change, revert it, check `git diff` is empty) runs once the M2 enforcer exists, so it costs no owner merges; it is a condition of switching auto-merge on (docs/issues.md).
 
-🆕 Live rehearsal plan (9 Dec): docs rate high, so the harmless change is a comment in `pipeline/__init__.py` (low risk, `Issue: M4`). Because a low-risk merge needs the merger, the rehearsal is the first thing the merger does after the switch PR, before any feature PR: the merger merges the comment PR; `python -m ops.revert <PR>` opens the revert PR; the merger merges that; `git diff <before> main` must be empty. If any step misbehaves, the kill switch below goes on and the switch PR is reverted. Result goes in the digest and closes issue M4.
+🆕 Live rehearsal plan (9 Dec), before the switch: an agent opens a harmless PR (a comment in `pipeline/__init__.py`, `Issue: M4`); he merges it; `python -m ops.revert <PR>` opens the revert PR; he merges that in the same sitting; an agent checks `git diff <before> main` is empty and reports in the digest, closing issue M4. Then the switch PR. Two extra clicks, once, so the rollback is proven before any agent merge.
 
 ## Kill switch for auto-merge 🆕
 
