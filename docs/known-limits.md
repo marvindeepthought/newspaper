@@ -86,3 +86,12 @@
 - End-to-end tests ran on Chromium only in the agents' cloud session; CI runs the configured browsers.
 - `npm audit` reports moderate advisories in build-time glob/minimatch pulled in by workbox-build; nothing ships to the phone. Revisit when vite-plugin-pwa updates.
 - TDD §5 logs the `persist()` answer, but PRD §8.1 has no event for it yet; A4 needs his call.
+
+## Usage analysis (`pipeline/analysis/`), added by P10 🆕
+
+- 🆕 **A test pins `interventions.md`'s 8 Dec rows** (3 counted). The log is append-only, so a new counted row dated 8 Dec, or an edit to one, needs that test updated by the test author.
+- 🆕 **Counts are not limited to the 21-day window**, as in the app's `computeStats`: an opened or finished morning after the 21st dot still counts toward `opened_mornings`, `finished_editions` and the median, so it feeds the verdict.
+- 🆕 **`interventions` counts rows, not the `N` in `counted: N`.** A row counts when its Stage cell holds `counted: <number>`; one with a Date cell that isn't YYYY-MM-DD is ignored.
+- 🆕 **IST is a fixed +05:30 offset** (Asia/Kolkata has no daylight saving), so no time-zone database is needed.
+- 🆕 **Ties on `ts` sort by `event_id` as plain strings**; the app uses `localeCompare`. They agree for the app's lowercase UUIDs only.
+- 🆕 **Duplicates are by `event_id`.** Two exports from different installs that reuse an id would raise `AnalysisError` rather than be merged.
