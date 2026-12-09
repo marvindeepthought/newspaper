@@ -19,3 +19,7 @@
 - 🆕 **Turn auto-merge off in code:** a PR setting `enabled: false` in `config/automerge.yaml` (high risk, so his merge). The merger keeps running as a dry run and logs why each PR is held.
 - 🆕 **Revoke the app:** Settings → GitHub Apps → the merger app → Uninstall, or remove it from the `main` ruleset's bypass list. The `merger` job then fails at the token step and merges nothing.
 
+## When a spot-checked PR should have been high risk 🆕
+
+- 🆕 If a PR in the Monday spot check (the "Merge digest" issue, M3) should have rated high: an agent fixes the rule in `ops/risk.py` in a PR (with a test that rates that PR high), and logs a row in `interventions.md`. If the merge itself was harmful, revert it first (section above).
+
