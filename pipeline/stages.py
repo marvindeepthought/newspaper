@@ -1,0 +1,63 @@
+"""Pipeline stages (TDD section 6), as typed stubs. Issue H4; each is built by its own issue.
+
+Order: fetch → cluster → score → select → full_text → thin_check → summarise → validate → publish.
+"""
+from __future__ import annotations
+
+from pipeline.models import (
+    ClusterOutput,
+    FetchOutput,
+    FullTextOutput,
+    PublishOutput,
+    RunContext,
+    ScoreOutput,
+    SelectOutput,
+    SummariseOutput,
+    ThinOutput,
+    ValidateOutput,
+)
+
+
+def fetch(ctx: RunContext) -> FetchOutput:
+    """Items from config/sources.yaml feeds in the 24 hours before 05:07 IST on the edition date (P1)."""
+    raise NotImplementedError
+
+
+def cluster(ctx: RunContext, fetched: FetchOutput) -> ClusterOutput:
+    """Group items about the same event (P2)."""
+    raise NotImplementedError
+
+
+def score(ctx: RunContext, clusters: ClusterOutput) -> ScoreOutput:
+    """Topic, score 0 to 10, excluded flag and reason per cluster, in batches of about 15 (P3)."""
+    raise NotImplementedError
+
+
+def select(ctx: RunContext, clusters: ClusterOutput, scores: ScoreOutput) -> SelectOutput:
+    """In code: threshold, sports cap, floor, cap 20, continuing-story rule (P4)."""
+    raise NotImplementedError
+
+
+def full_text(ctx: RunContext, selected: SelectOutput) -> FullTextOutput:
+    """Full text per selected story, robots.txt checked, RSS text on any failure (P5)."""
+    raise NotImplementedError
+
+
+def thin_check(ctx: RunContext, bodies: FullTextOutput) -> ThinOutput:
+    """Skip stories under 40 words of source text (P5)."""
+    raise NotImplementedError
+
+
+def summarise(ctx: RunContext, selected: SelectOutput, bodies: FullTextOutput, thin: ThinOutput) -> SummariseOutput:
+    """Headline, summary and why per kept story, with yesterday's headlines as context (P6)."""
+    raise NotImplementedError
+
+
+def validate(ctx: RunContext, selected: SelectOutput, summaries: SummariseOutput) -> ValidateOutput:
+    """Assemble the edition file in code and check it against the schema (P7)."""
+    raise NotImplementedError
+
+
+def publish(ctx: RunContext, validated: ValidateOutput) -> PublishOutput:
+    """Write data/editions/<date>.v<version>.json; refuses when errors or zero stories (P7)."""
+    raise NotImplementedError

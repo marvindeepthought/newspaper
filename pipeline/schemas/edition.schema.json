@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "edition.schema.json",
+  "title": "Edition",
+  "description": "The only contract between the pipeline and the app (TDD section 4). Word counts are whitespace-separated words.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "edition_date", "edition_version", "published_at", "stories"],
+  "properties": {
+    "schema_version": {"type": "integer", "const": 1, "description": "starts at 1; the app refuses a version it doesn't know"},
+    "edition_date": {"type": "string", "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$", "description": "the IST date"},
+    "edition_version": {"type": "integer", "minimum": 1, "description": "1, then 2 for a re-run"},
+    "published_at": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$",
+      "description": "ISO time with offset"
+    },
+    "stories": {
+      "type": "array",
+      "minItems": 0,
+      "maxItems": 20,
+      "description": "ordered by score, highest first",
+      "items": {"$ref": "#/$defs/story"}
+    }
+  },
+  "$defs": {
+    "story": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "headline", "summary", "why", "topic", "score", "is_update", "sources"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^[0-9a-f]{16,64}$", "description": "hash of the canonical URL of the cluster's earliest item"},
+        "headline": {"type": "string", "pattern": "^\\s*\\S+(\\s+\\S+){0,11}\\s*$", "description": "12 words or fewer"},
+        "summary": {"type": "string", "pattern": "^\\s*\\S+(\\s+\\S+){49,69}\\s*$", "description": "50 to 70 words"},
+        "why": {
+          "oneOf": [
+            {"type": "null"},
+            {"type": "string", "pattern": "^\\s*\\S+(\\s+\\S+){0,44}\\s*$"}
+          ],
+          "description": "45 words or fewer; null on thin stories"
+        },
+        "topic": {"enum": ["India", "World", "Business", "Economy", "Sports", "Tech", "Science"]},
+        "score": {"type": "integer", "minimum": 0, "maximum": 10},
+        "is_update": {"type": "boolean", "description": "true for a continuing story with a new fact"},
+        "sources": {
+          "type": "array",
+          "minItems": 1,
+          "description": "the first is the Read original link",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "url"],
+            "properties": {
+              "name": {"type": "string", "minLength": 1},
+              "url": {"type": "string", "pattern": "^https?://[^\\s/]+(/\\S*)?$"}
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,125 @@
+"""Typed inputs and outputs of every pipeline stage (TDD section 6). Issue H4.
+
+Each stage in `pipeline/stages.py` takes and returns these pydantic models, so
+stages can be built and tested in isolation and their state files
+(`state/<stage>.json`) are just these models serialised.
+"""
+from __future__ import annotations
+
+from datetime import date, datetime
+from pathlib import Path
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+Topic = Literal["India", "World", "Business", "Economy", "Sports", "Tech", "Science"]
+
+
+class Model(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class RunContext(Model):
+    """One run: the CLI arguments resolved."""
+
+    now: datetime  # the run's clock (--now); the fetch window ends at 05:07 IST on the edition date
+    edition_date: date
+    edition_version: int = Field(ge=1)
+    feeds_dir: Path  # recorded feed files (tests) or a cache of fetched ones
+    # Published editions (--editions). The previous IST date's newest version feeds select's
+    # continuing-story rule and summarise's hidden context. None means no continuing stories.
+    editions_dir: Path | None = None
+    replies_dir: Path | None = None  # recorded model replies; a missing reply in tests is an error, never a live call
+    sources_file: Path = Path("config/sources.yaml")  # --sources
+    pages_dir: Path | None = None  # offline full text (--pages); only read with replies_dir
+    health_file: Path | None = None  # per-feed consecutive failure counts (--health)
+    out_dir: Path  # run folder: state/, score.jsonl, summary.jsonl, log.jsonl, cost.jsonl
+
+
+class FeedItem(Model):
+    source: str  # name from config/sources.yaml
+    url: str
+    title: str
+    description: str  # RSS text, used as the fallback body
+    published_at: datetime
+
+
+class FetchOutput(Model):
+    items: list[FeedItem]
+
+
+class Cluster(Model):
+    id: str
+    items: list[FeedItem] = Field(min_length=1)
+
+
+class ClusterOutput(Model):
+    clusters: list[Cluster]
+
+
+class Score(Model):
+    cluster_id: str
+    topic: Topic
+    score: int = Field(ge=0, le=10)
+    excluded: bool
+    reason: str
+    continues: str | None = None  # id of the story in yesterday's edition this continues, or None
+    new_fact: str | None = None  # for a continuing story: the new fact, or None if there is none
+
+
+class ScoreOutput(Model):
+    scores: list[Score]
+
+
+class Source(Model):
+    name: str
+    url: str
+
+
+class Selected(Model):
+    cluster_id: str
+    story_id: str  # hash of the canonical URL of the cluster's earliest item
+    topic: Topic
+    score: int = Field(ge=0, le=10)
+    is_update: bool
+    new_fact: str | None = None  # set when is_update; summarise leads with it
+    sources: list[Source] = Field(min_length=1)
+
+
+class SelectOutput(Model):
+    stories: list[Selected] = Field(max_length=20)  # ordered by score, highest first
+
+
+class Body(Model):
+    story_id: str
+    text: str
+    from_rss: bool  # True when the full text couldn't be fetched
+
+
+class FullTextOutput(Model):
+    bodies: list[Body]
+
+
+class ThinOutput(Model):
+    kept: list[str]  # story ids with at least 40 words of source text
+    thin: list[str]
+
+
+class Summary(Model):
+    story_id: str
+    headline: str
+    summary: str
+    why: str | None
+
+
+class SummariseOutput(Model):
+    summaries: list[Summary]
+
+
+class ValidateOutput(Model):
+    edition: dict[str, object]  # the assembled edition file
+    errors: list[str]  # empty when it is valid; publishing stops otherwise
+
+
+class PublishOutput(Model):
+    path: Path | None  # <editions>/<date>.v<version>.json, or None when no --editions dir was given

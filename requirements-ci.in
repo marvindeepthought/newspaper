@@ -2,3 +2,6 @@ pytest==8.*
 pytest-socket==0.8.*
 ruff
 mypy
+pydantic==2.*
+jsonschema==4.*
+types-jsonschema
