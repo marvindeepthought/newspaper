@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://newspaper.local/schemas/edition.schema.json",
+  "$id": "edition.schema.json",
   "title": "Edition",
   "description": "The only contract between the pipeline and the app (TDD section 4). Word counts are whitespace-separated words.",
   "type": "object",

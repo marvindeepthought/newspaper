@@ -29,7 +29,8 @@ class RunContext(Model):
     # Published editions (--editions). The previous IST date's newest version feeds select's
     # continuing-story rule and summarise's hidden context. None means no continuing stories.
     editions_dir: Path | None = None
-    replies_dir: Path  # recorded model replies; a missing reply in tests is an error, never a live call
+    replies_dir: Path | None = None  # recorded model replies; a missing reply in tests is an error, never a live call
+    health_file: Path | None = None  # per-feed consecutive failure counts (--health)
     out_dir: Path  # run folder: state/, score.jsonl, summary.jsonl, log.jsonl, cost.jsonl
 
 
@@ -60,6 +61,7 @@ class Score(Model):
     score: int = Field(ge=0, le=10)
     excluded: bool
     reason: str
+    continues: str | None = None  # id of the story in yesterday's edition this continues, or None
     new_fact: str | None = None  # for a continuing story: the new fact, or None if there is none
 
 
@@ -78,6 +80,7 @@ class Selected(Model):
     topic: Topic
     score: int = Field(ge=0, le=10)
     is_update: bool
+    new_fact: str | None = None  # set when is_update; summarise leads with it
     sources: list[Source] = Field(min_length=1)
 
 
