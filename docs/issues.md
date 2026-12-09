@@ -137,7 +137,7 @@ Criterion 35's run-missing part is built in P9 as a script; O3 only wires it to 
 **Goal:** a tested way to undo a bad merge: a revert PR, rehearsed once on a harmless change before auto-merge goes live. (Playbook stage 8; TDD §11 recovery)
 **Acceptance criteria:**
 - Unit (local repo): `ops/revert.py` reverts a merge commit and a squash commit, and the tree afterwards matches the tree before the merge (`git diff` empty), with history kept.
-- 🆕 Live rehearsal on `main` (a harmless docs change merged, then reverted, `git diff` empty) runs once M2 exists, so it costs no owner merges; it is part of switching auto-merge on. (Changed 8 Dec by the builder to cut owner merges; the script is Python, not shell, so it is unit-tested.)
+- 🆕 Live rehearsal on `main` (a harmless change merged, then reverted with `ops/revert.py`, `git diff` empty) runs before auto-merge is switched on (9 Dec policy); he merges the two rehearsal PRs in one sitting from the digest, and the switch PR comes after. (Changed 8 Dec by the builder to cut owner merges; the script is Python, not shell, so it is unit-tested.)
 - Check: `docs/rollback.md` lists the steps for code, an app deploy (revert redeploys via O4) and a bad edition (`--rerun`, the owner's click).
 **Depends on:** none. **Eval type:** code only. **Note:** the app-deploy step is re-tested in O4.
 
@@ -148,7 +148,7 @@ Criterion 35's run-missing part is built in P9 as a script; O3 only wires it to 
 - 🆕 A commit status, not a check run: the agents' GitHub access is refused every write under check-runs, and commit statuses work with the same access. Agents post as the owner's account, so the status is a convention, not a gate (docs/known-limits.md). Built in `ops/review_status.py`.
 **Depends on:** H1. **Eval type:** code only.
 
-**Switching auto-merge on** (not an issue): once M1 to M5 have merged, M4's live rehearsal has run under the enforcer, 7 days of digests have reached the owner, and at least 3 PRs have passed the full loop under his merges, an agent brings one card. Only his choice switches it on, and he can switch it off by disabling the enforcer. Until then every merge stays his. It goes off again at launch.
+**Switching auto-merge on** (not an issue): 🆕 9 Dec policy (his "yes. proceed", docs/decisions.md): once 3 PRs have passed the guard cleanly and M4's live rehearsal has run, an agent opens the one-line `config/automerge.yaml` PR and lists it in the digest's "Waiting on you"; his label and merge switch it on. Low-risk PRs then merge by the merger; high-risk PRs stay his, batched in the digest. Supersedes the 8 Dec terms (7 days of digests, his card).
 
 ### T1 Pipeline acceptance tests
 **Goal:** the PRD's pipeline criteria as black-box tests in `tests/acceptance/pipeline/`, through H4's CLI and file formats only. (PRD §12 criteria 1 to 10 and 35; TDD §12 file names)

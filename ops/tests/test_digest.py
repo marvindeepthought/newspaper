@@ -5,7 +5,7 @@ import random
 
 import pytest
 
-from ops.digest import Merge, line, message, weekly_pick
+from ops.digest import Merge, Waiting, line, message, waiting_section, weekly_pick
 
 DAY = "2026-12-09"
 
@@ -95,3 +95,52 @@ def test_weekly_pick_fewer_than_k_low_returns_all() -> None:
 @pytest.mark.parametrize("merges", [[], [mk(1, "high"), mk(2, "unknown")]])
 def test_weekly_pick_none_low_returns_empty(merges: list[Merge]) -> None:
     assert weekly_pick(merges, 2026, 10) == []
+
+
+def wt(number: int, labelled: bool = False, guard: str = "success", ci: str = "success",
+       title: str = "") -> Waiting:
+    return Waiting(number=number, title=title or f"Change {number}",
+                   url=f"https://github.com/o/r/pull/{number}", guard=guard, ci=ci, labelled=labelled)
+
+
+def waiting_lines(items: list[Waiting]) -> list[str]:
+    out = waiting_section(items)
+    assert out is not None
+    return [ln for ln in out.splitlines() if ln.startswith("- ")]
+
+
+def test_waiting_empty_gives_none() -> None:
+    assert waiting_section([]) is None
+
+
+def test_waiting_heading_present_and_first() -> None:
+    out = waiting_section([wt(4)])
+    assert out is not None
+    assert "Waiting on you" in out.splitlines()[0]
+
+
+def test_waiting_one_line_per_item_in_order_with_link() -> None:
+    items = [wt(9), wt(3, labelled=True), wt(17)]
+    got = waiting_lines(items)
+    assert len(got) == 3
+    for ln, w in zip(got, items, strict=True):
+        assert ln.startswith(f"- [#{w.number} {w.title}]({w.url}): ")
+
+
+@pytest.mark.parametrize(("item", "action"), [
+    (wt(5), "label, then merge once guard is green"),
+    (wt(5, guard="failure", ci="missing"), "label, then merge once guard is green"),
+    (wt(5, labelled=True), "merge"),
+    (wt(5, labelled=True, guard="pending", ci="missing"), "labelled; waiting on guard pending, ci missing"),
+    (wt(5, labelled=True, guard="failure", ci="success"), "labelled; waiting on guard failure, ci success"),
+])
+def test_waiting_action_wording(item: Waiting, action: str) -> None:
+    assert waiting_lines([item]) == [f"- [#5 Change 5]({item.url}): {action}"]
+
+
+def test_waiting_title_cannot_ping_hide_or_cross_reference() -> None:
+    item = wt(8, title="Hi @user <!-- other/repo#3 [x]\ny")
+    (got,) = waiting_lines([item])
+    title = "Hi @\u200buser &lt;!-- other/repo#\u200b3 (x) y"
+    assert got == f"- [#8 {title}]({item.url}): label, then merge once guard is green"
+    assert "@user" not in got and "<!--" not in got and "repo#3" not in got

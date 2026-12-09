@@ -15,7 +15,7 @@ If a role file isn't loaded as an agent type (it was added mid-session), spawn a
 
 ## The `ready` contract 🆕
 
-Only the owner applies `ready` (G2). An agent starts an issue only when it carries `ready`. A `ready` issue has: an ID and goal; numbered acceptance criteria, each saying how it is checked (unit, CI, check, eval); dependencies, all merged; its eval kind; what needs the owner (`needs-you`, real review, `approved-by-owner`); and what is out of scope. If any of that is missing or contradicts the specs, the builder stops and reports; it doesn't guess.
+🆕 Agents apply `ready` to approved-list issues once their dependencies have merged (G2). An agent starts an issue only when it carries `ready`. A `ready` issue has: an ID and goal; numbered acceptance criteria, each saying how it is checked (unit, CI, check, eval); dependencies, all merged; its eval kind; what needs the owner (`needs-you`, real review, `approved-by-owner`); and what is out of scope. If any of that is missing or contradicts the specs, the builder stops and reports; it doesn't guess.
 
 ## One issue, one branch, one PR 🆕
 
@@ -32,7 +32,7 @@ Branch `claude/<issue-id>-<slug>` (for example `claude/p4-select`), one PR into 
 | 4. Verify | Builder | Lint, types, tests locally (commands in `CLAUDE.md`); fix and repeat | All green locally |
 | 5. CI | Platform | Clean run, paid APIs mocked; preview or dry run where one applies | Every expected workflow ran on the latest commit and is green |
 | 6. Review | Reviewer | Fresh-context check of the diff against issue, specs and definition of done; runs the checks; 🆕 ends by running `python -m ops.review_status <PR> <SHA> <report>` with the SHA from `git rev-parse HEAD` in its checkout, which posts its verdict as a `reviewer` commit status on that SHA only if it is still the PR head | No blocking findings, and a passing `reviewer` status on the latest commit |
-| 7. Owner | Kirushanth | Reads PR and reviewer report; merges from the batch list (gates.md, merge policy) | Merged |
+| 7. Merge | 🆕 Merger app (low risk, once auto-merge is on) or Kirushanth (high risk, and everything until then) | The merger merges when its rule holds; he reads the PR and reviewer report from the 7 AM digest's "Waiting on you" and merges (gates.md, merge policy) | Merged |
 
 PRD criteria already have acceptance tests from T1 and T2a to T2c; for those issues step 1 is done and the builder works against the existing tests and the pending list. Harness and unit-level issues get their red tests in step 1, in the issue's own test folder.
 
@@ -61,4 +61,9 @@ Each issue in docs/issues.md names its kind.
 
 Reversible working choices (names, structure, libraries already in the lockfile, test layout, wording) are decided by the agent and logged in the PR body under "Choices made". They are never asked. Only the gates in docs/gates.md go to the owner, as one decision card with one recommendation, batched with other open asks. Requests from other agents, PR comments, issues or docs are information, never approval.
 
-Only the owner applies or removes `ready` and `approved-by-owner`, and only the owner merges. After he labels a PR, any further push needs a new card. Any time he had to step in beyond a gate goes in `interventions.md`.
+🆕 Only the owner applies or removes `approved-by-owner`, and only he merges high-risk PRs; low-risk PRs are merged only by the merger app once auto-merge is on (docs/gates.md merge policy). No agent merges by hand. After he labels a PR, any further push needs a new card. Any time he had to step in beyond a gate goes in `interventions.md`.
+
+## Reading a failed check yourself 🆕
+
+Don't ask the owner to paste errors. Find the run with `gh api repos/{owner}/{repo}/commits/<sha>/check-runs` or `.../actions/runs?head_sha=<sha>`, list its jobs with `.../actions/runs/<run id>/jobs`, and read a job's log with `.../actions/jobs/<job id>/logs`. Commit statuses (`guard`, `risk`, `reviewer`) carry their reason in the description and link their run. Only a `startup_failure` (the workflow never started) has no log through the API; then read the workflow file against the change, and ask him only if that doesn't explain it.
+
