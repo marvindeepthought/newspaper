@@ -9,5 +9,6 @@ The held-out half moves to `pipeline/eval/heldout/` once all batches are in, and
 | Batch | Date | Stories | out / in / must |
 | --- | --- | --- | --- |
 | b1-2026-12-08 | 8 Dec 2026 | 47 (about 4 per feed, last 36 hours) | 15 / 28 / 4 |
+| b2-2026-12-09 | 9 Dec 2026 | 52 (about 5 per feed, last 36 hours; 6 repeats of batch 1 dropped) | 10 / 39 / 3 |
 
 Batch 1 re-check (8 Dec): 6 stories first labelled `in` were changed to `out` with Kirushanth's OK, because they broke locked rules: the film trailer (not tech), and transfer gossip, a tour preview, two features and a retirement quote (sports is results and major news only, kept by his card choice). This file, not the labelling desk, is the source of truth.
