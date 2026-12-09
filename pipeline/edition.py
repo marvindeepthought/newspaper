@@ -9,6 +9,8 @@ import json
 from pathlib import Path
 from typing import Any
 
+from jsonschema import Draft202012Validator
+
 SCHEMA_PATH = Path(__file__).parent / "schemas" / "edition.schema.json"
 
 
@@ -21,4 +23,9 @@ def load_schema() -> dict[str, Any]:
 def validate_edition(edition: object) -> list[str]:
     """Every way `edition` breaks the schema, as one readable line each (path: message), sorted.
     An empty list means it is valid."""
-    raise NotImplementedError
+    validator = Draft202012Validator(load_schema())
+    out = []
+    for err in validator.iter_errors(edition):
+        path = "/".join(str(p) for p in err.absolute_path) or "(root)"
+        out.append(f"{path}: {err.message}")
+    return sorted(out)
