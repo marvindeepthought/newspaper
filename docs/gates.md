@@ -14,7 +14,7 @@
 
 | # | Gate | Why | How it reaches him | In this repo |
 | --- | --- | --- | --- | --- |
-| G1 | The brief, PRD, tech design, this gate list, and any change to a **Locked:** line | He owns what gets built | Card; the doc's PR | `docs/` changes merge only with his review |
+| G1 | The brief, PRD, tech design, this gate list, and any change to a **Locked:** line | He owns what gets built | Card; the doc's PR | `docs/` changes merge only with his review (🆕 except `docs/known-limits.md`, 9 Dec card) |
 | G2 | Which issues exist and what they say (🆕 8 Dec: agents apply `ready` themselves to issues from the approved list once their dependencies have merged) | The issue is the agent's contract | He approves the issue list and any new or changed issue | New or changed issues come to him first |
 | G3 | 🆕 Every high-risk merge to `main` (see merge policy). Low-risk PRs are merged by the merger app once auto-merge is on | His label and click are the gate for high-risk changes; the merger's rule, run from `main`, is the gate for the rest | High-risk PRs are listed in the 7 AM digest, once a day | Ruleset on `main`; `CLAUDE.md`: agents never merge by hand; `merger.yml` |
 | G4 | Changes to `.github/`, `tests/acceptance/`, `pipeline/eval/heldout/`, `pipeline/eval/bars.yaml`, 🆕 `config/testset/`, `ops/` | An agent could weaken its own tests or reach the live key | He adds `approved-by-owner`. Agents never add or remove `approved-by-owner` (agents post as his account, so a label they add would look like his); 🆕 `ready` follows G2. After he labels a PR, any further push to it needs a new card | `guard` check + CODEOWNERS |
@@ -34,8 +34,8 @@
 
 | PR | Who merges | What must hold |
 | --- | --- | --- |
-| Low risk (main's `ops/risk.py`: only `pipeline/` or `app/src/` code, linked `ready` issue, no new URL, secret or skip marker, no deleted test or assertion) | The merger app (`merger.yml`, from `main`) | Green `ci` on the head SHA, a fresh-context reviewer's `reviewer` status, main's guard and risk rule recomputed by the merger, 0 commits behind `main`, mergeable, no push after the checks |
-| High risk (everything else: workflows, `ops/`, config, secrets, caps, prompts or models, evals, tests outside new ones, docs, dependencies, CLAUDE.md, launch) | Kirushanth, by bypass, after his `approved-by-owner` label where G4 applies | The same checks, plus his label and click |
+| Low risk (main's `ops/risk.py`: only `pipeline/` or `app/src/` code 🆕 plus notes in `docs/known-limits.md`, linked `ready` issue, no new URL, secret or skip marker, no deleted test or assertion) | The merger app (`merger.yml`, from `main`) | Green `ci` on the head SHA, a fresh-context reviewer's `reviewer` status, main's guard and risk rule recomputed by the merger, 0 commits behind `main`, mergeable, no push after the checks |
+| High risk (everything else: workflows, `ops/`, config, secrets, caps, prompts or models, evals, tests outside new ones, docs (🆕 except `docs/known-limits.md`), dependencies, CLAUDE.md, launch) | Kirushanth, by bypass, after his `approved-by-owner` label where G4 applies | The same checks, plus his label and click |
 
 **When it switches on:** after 3 PRs have passed the guard cleanly and the M4 rollback has been rehearsed live, by a one-line PR setting `enabled: true` in `config/automerge.yaml` (his label, in the digest batch). Off at launch unless he says otherwise. Kill switch: docs/rollback.md.
 

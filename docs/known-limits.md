@@ -39,6 +39,7 @@
 - 🆕 **Content checks read the API's patches.** A file with no patch (binary or too big) rates high.
 - 🆕 **Launch flag** is `config/launch.yaml` on main (`launched: false`). Missing or unreadable means launched, so everything rates high. Flip it at launch (a `config/` change, so high risk and his merge).
 - 🆕 **Rating only, no effect yet.** Nothing reads `risk` until M2's enforcer.
+- 🆕 `docs/known-limits.md` is exempt from the high-risk `docs/` folder (exact path, his 9 Dec card), so a builder PR's known-limits note doesn't force his merge. A PR could put something spec-like there and still auto-merge; the reviewer checks that notes there only describe limits.
 
 ## Reviewer status (`ops/review_status.py`), added by M5 🆕
 
