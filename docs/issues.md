@@ -36,8 +36,8 @@ No cycles: every dependency points to a lower wave or an earlier ID in the same 
 | Criterion | Issue | Criterion | Issue | Criterion | Issue |
 | --- | --- | --- | --- | --- | --- |
 | 1, 2, 4 | P4 | 11, 12, 13, 18, 33 | A2 | 22, 23 | E4 |
-| 3 | P1 | 14, 15, 16, 29, 34 | A1b | 24, 25 | L1 |
-| 5 | P5 | 26, 27, 28 | A1a | 35 | P9 |
+| 3 | P1 | 🆕 15, 29, 34 | A1b | 24, 25 | L1 |
+| 5 | P5 | 🆕 14, 16, 26, 27, 28 | A1a | 35 | P9 |
 | 6 | P6 | 17, 30 | A3 | 36 | A6 |
 | 7, 8 | P8 | 19 | A7 | 9 | H5 |
 | 10 | P7 | 20, 21, 32 | A5 | 31 | A6 |
@@ -272,13 +272,13 @@ Criterion 35's run-missing part is built in P9 as a script; O3 only wires it to 
 
 ### A1a Edition loading, version pinning and time rules
 **Goal:** load today's IST edition, pin the version loaded that day, and handle midnight and other time zones. (PRD §5.3; TDD §8)
-**Acceptance criteria:** Acceptance tests for criteria 26, 27, 28 pass unchanged.
+**Acceptance criteria:** Acceptance tests for criteria 🆕 14, 16, 26, 27, 28 pass unchanged.
 - Unit: a schema-invalid file is treated as missing and logs `client_error`; an unknown `schema_version` → treated as missing.
 **Depends on:** H6, T2b. **Eval type:** code only.
 
 ### A1b Edition states and retries
 **Goal:** Before 7 AM, Delayed with retries, offline, and error states. (PRD §4.1 states)
-**Acceptance criteria:** Acceptance tests for criteria 14, 15, 16, 29, 34 pass unchanged.
+**Acceptance criteria:** Acceptance tests for criteria 🆕 15, 29, 34 pass unchanged.
 **Depends on:** A1a. **Eval type:** code only.
 
 ### A2 Deck, card and end card
