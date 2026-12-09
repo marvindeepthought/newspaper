@@ -1,28 +1,22 @@
 """Posts the reviewer's verdict on the PR, pinned to the reviewed commit (issue M5).
 
-🆕 9 Dec: the agents' proxy now refuses every write under statuses/, so the
-verdict is a PR comment that starts with a hidden marker,
-`<!-- reviewer-verdict sha=<SHA> state=<success|failure|error> -->`. The merger
-reads only markers on comments by the repository owner's account (which the
-agents post as), for the PR's current head SHA. The older text below says
-"status"; read it as this comment.
-
 The reviewer agent (.claude/agents/reviewer.md) ends its run with
 
     python -m ops.review_status <PR number> <reviewed SHA> <report file>
 
 where the reviewed SHA is `git rev-parse HEAD` in the reviewer's checkout. It
 reads the report's verdict, reads the PR's current head SHA from the API and,
-only if that head is the reviewed SHA, posts one commit status there. If the
-PR has moved on, nothing is posted and it exits 1: the verdict is for code that
-is no longer the head, so the new head needs a fresh review. A commit status,
-not a check run: the agents' GitHub access is refused every write under
-check-runs, and statuses work with the same token.
+only if that head is the reviewed SHA, posts one PR comment starting with
+`<!-- reviewer-verdict sha=<SHA> state=<success|failure|error> -->` and the
+full report. If the PR has moved on, nothing is posted and it exits 1: the new
+head needs a fresh review. 🆕 9 Dec: a comment, because the agents' access is
+refused every write under check-runs and statuses. The merger counts only
+unedited marker comments by the repository owner's account for the head SHA.
 
-Agents post as the owner's account, so this status is a convention, not a gate
+Agents post as the owner's account, so this verdict is a convention, not a gate
 (docs/known-limits.md).
 
-Exit 0 when the status was posted (whatever the verdict), 1 on a usage error,
+Exit 0 when the comment was posted (whatever the verdict), 1 on a usage error,
 a head mismatch or an API error.
 """
 from __future__ import annotations
@@ -40,7 +34,7 @@ State = Literal["success", "failure", "error"]
 
 CONTEXT = "reviewer"
 DEFAULT_REPO = "marvindeepthought/newspaper"
-MAX_DESCRIPTION = 140  # GitHub's limit for a status description
+MAX_DESCRIPTION = 140  # keeps the verdict line short
 
 _SHA = re.compile(r"[0-9a-f]{40}")
 _MARK = "*_`"  # markdown emphasis and code markup
@@ -113,7 +107,7 @@ def blocking_items(lines: list[str]) -> int | None:
 
 
 def status_for(verdict_text: str) -> tuple[State, str]:
-    """The commit status for a reviewer report.
+    """The verdict state and one-line description for a reviewer report.
 
     Only the report's last non-empty line counts, as the role file says the
     report ends with it. Markdown markup and a full stop at its ends are
@@ -177,7 +171,7 @@ class HeadMoved(Exception):
 
 
 def post(number: int, sha: str, report: str) -> tuple[State, str]:
-    """Posts the status for `report` on `sha` if it is still PR `number`'s head; returns (state, description)."""
+    """Posts the verdict comment for `report` if `sha` is still PR `number`'s head; returns (state, description)."""
     state, description = status_for(report)
     head = head_sha(number)
     if head != sha:

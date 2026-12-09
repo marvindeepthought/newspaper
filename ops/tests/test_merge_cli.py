@@ -56,6 +56,8 @@ def test_reviewer_state_reads_owner_comments_for_head() -> None:
     quoted: dict[str, object] = {"user": {"login": "owner"}, "created_at": "t", "body": body}
     assert merge_cli.reviewer_state([quoted], A, "owner") is None
     assert merge_cli.reviewer_state(None, A, "owner") is None
+    edited = dict(comments[1], updated_at="2026-12-09T12:00:00Z")
+    assert merge_cli.reviewer_state([edited], A, "owner") is None
 
 
 def test_merge_all_skips_moved_head(monkeypatch: Any, capsys: Any) -> None:

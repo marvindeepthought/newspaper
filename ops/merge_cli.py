@@ -69,6 +69,8 @@ def reviewer_state(comments: object, head: str, owner: str) -> str | None:
         user = c.get("user")
         if not isinstance(user, dict) or str(user.get("login", "")).lower() != owner.lower():
             continue
+        if c.get("updated_at") not in (None, c.get("created_at")):
+            continue  # an edited verdict never counts; post a new one
         m = VERDICT.match(str(c.get("body") or ""))
         if m and m.group(1) == head:
             created = str(c.get("created_at", ""))
