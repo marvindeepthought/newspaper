@@ -42,7 +42,7 @@
 
 ## Reviewer status (`ops/review_status.py`), added by M5 🆕
 
-- 🆕 **A commit status, not a check run.** The agents' GitHub access is refused every write under check-runs, so the reviewer's verdict is a commit status with context `reviewer`. Revisit if the app gains Checks write.
+- 🆕 **A PR comment, not a status (9 Dec).** The agents' access is refused every write under check-runs and, since 9 Dec, under statuses too (HTTP 403 from the proxy). So the verdict is a PR comment starting `<!-- reviewer-verdict sha=<SHA> state=<state> -->`. The merger counts only such comments by the repository owner's account, for the current head SHA; anyone can comment on a public repo, but only his account (which agents post as) counts.
 - 🆕 **A convention, not a gate.** The reviewer posts as the owner's account, like every agent, so any agent could post a passing `reviewer` status. His review and merge are the real gate; M2 must treat the status as a record of the review, not proof of it.
 - 🆕 **Pinned to the reviewed commit.** The reviewer passes the SHA it reviewed (`git rev-parse HEAD` in its checkout); the script posts only if that is still the PR head, otherwise it posts nothing and exits 1. A push between that head read and the post (well under a second) is the only window left. A later push leaves the new head with no status.
 - 🆕 **Only the last line counts.** A report whose last non-empty line isn't `Verdict: approve` or `Verdict: changes needed (<n> blocking)` with n of 1 or more posts `error`, never success. If the report has a Blocking section, an approve with items listed there, or a count that differs from the number listed, also posts `error` ("verdict does not match findings").

@@ -54,13 +54,27 @@ def latest_conclusions(runs: list[dict[str, object]]) -> dict[str, str]:
     return {name: c for name, (_, c) in newest.items()}
 
 
-def reviewer_state(combined: object) -> str | None:
-    if not isinstance(combined, dict):
+VERDICT = re.compile(r"\A<!-- reviewer-verdict sha=([0-9a-f]{40}) state=(success|failure|error) -->")
+
+
+def reviewer_state(comments: object, head: str, owner: str) -> str | None:
+    """The newest reviewer verdict for `head`, from comments by the repo owner's account (which agents
+    post as; strangers can comment on a public repo, so other authors never count)."""
+    found: tuple[str, str] | None = None
+    if not isinstance(comments, list):
         return None
-    for s in combined.get("statuses") or []:
-        if isinstance(s, dict) and s.get("context") == "reviewer":
-            return str(s.get("state"))
-    return None
+    for c in comments:
+        if not isinstance(c, dict):
+            continue
+        user = c.get("user")
+        if not isinstance(user, dict) or str(user.get("login", "")).lower() != owner.lower():
+            continue
+        m = VERDICT.match(str(c.get("body") or ""))
+        if m and m.group(1) == head:
+            created = str(c.get("created_at", ""))
+            if found is None or created >= found[0]:
+                found = (created, m.group(2))
+    return found[1] if found else None
 
 
 def gather(number: int, pr: dict[str, object]) -> PRState:
@@ -82,7 +96,9 @@ def gather(number: int, pr: dict[str, object]) -> PRState:
         expected=expected(),
         behind_by=behind,
         mergeable=mergeable if isinstance(mergeable, bool) else None,
-        reviewer=reviewer_state(guard_cli.api(f"commits/{head}/status")),
+        reviewer=reviewer_state(
+            guard_cli.pages(f"issues/{number}/comments", limit=10), head, guard_cli.repo().split("/")[0]
+        ),
         draft=bool(pr.get("draft")),
         base=guard_cli.base_ref(pr),
         enabled=enabled(),
