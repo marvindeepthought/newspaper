@@ -12,7 +12,8 @@ export default defineConfig({
   testIgnore: ["**/node_modules/**"],
   retries: 0,
   forbidOnly: !!process.env.CI,
-  use: { baseURL: "http://localhost:4173" },
+  // Contract (tests/README.md): IST and en-IN unless a test overrides them with test.use.
+  use: { baseURL: "http://localhost:4173", timezoneId: "Asia/Kolkata", locale: "en-IN" },
   projects: [
     {
       name: browser,
