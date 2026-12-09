@@ -168,7 +168,7 @@ Criterion 35's run-missing part is built in P9 as a script; O3 only wires it to 
 **Depends on:** H6. **Eval type:** code only. **Needs you:** `approved-by-owner`, real review.
 
 ### T2c App acceptance tests: events, stats, export, budget
-**Goal:** criteria 19, 20, 21, 31, 32, 36 (`events.spec.ts`, `stats.test.ts`, `export.spec.ts`, `install.spec.ts`, `budget.spec.ts` with axe-core), red and pending.
+**Goal:** criteria 19, 20, 21, 31, 32, 36 (`events.spec.ts`, 🆕 `stats.spec.ts` (end to end), `export.spec.ts`, `install.spec.ts`, `budget.spec.ts` with axe-core), red and pending.
 **Acceptance criteria:** as T2a.
 **Depends on:** H6. **Eval type:** code only. **Needs you:** `approved-by-owner`, real review.
 

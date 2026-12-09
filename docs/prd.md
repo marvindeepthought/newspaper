@@ -190,6 +190,7 @@ The app logs raw events to the phone and derives every number from them, so a de
 | `export_prompt_tap` | days\_since\_export | Settings |
 | `export` | event\_count | Settings |
 | `install_hint_shown` / `install_hint_dismissed` | none | Lifecycle |
+| 🆕 `storage_persist` | granted | Lifecycle |
 | `client_error` | where, message | Quality |
 
 There are no settings in v1, so there is no `setting_change` event. The AI group lives in the run log: score, kept or dropped, reason, tokens and cost per call.
@@ -319,7 +320,7 @@ Each check names what is run and the result that proves it. End-to-end (E2E) che
 28. **E2E:** phone set to UTC−5 at 21:00 local (07:30 IST the next day) → today's IST edition shows.
 29. **E2E:** Delayed state, then the file appears and the timer retries → the deck loads, and `edition_retry` logs loaded. An unreadable file → the Delayed text, not a crash.
 30. **E2E:** remove a saved item and tap Undo within 5 seconds → it is back. Read original from a card and from Saved → the link opens, and the event logs where it came from.
-31. **E2E:** opened in a Safari tab → the install hint shows once; dismissed → it never shows again.
+31. **E2E:** opened in a Safari tab → the install hint shows 🆕 (on every open until dismissed); dismissed → it never shows again.
 32. **E2E:** last export 8 days ago → the end card shows the export line; tapping it opens Stats; after an export, the line is gone.
 33. **E2E:** a story with the update flag → the card shows the Update label.
 34. **E2E:** a forced render error → the Error text; pulling down retries.
