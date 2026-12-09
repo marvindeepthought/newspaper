@@ -1,0 +1,99 @@
+{
+  "//": "computeStats(events.jsonl, today) must equal `stats`. 3 finished, 2 opened, 2 missed (PRD criterion 21; P10 reuses it).",
+  "today": "2026-12-17",
+  "now": "2026-12-17T22:00:00+05:30",
+  "stats": {
+    "first_edition_date": "2026-12-11",
+    "opened_mornings": 5,
+    "finished_editions": 3,
+    "median_minutes": 8,
+    "dots": [
+      {
+        "date": "2026-12-11",
+        "state": "finished"
+      },
+      {
+        "date": "2026-12-12",
+        "state": "opened"
+      },
+      {
+        "date": "2026-12-13",
+        "state": "missed"
+      },
+      {
+        "date": "2026-12-14",
+        "state": "finished"
+      },
+      {
+        "date": "2026-12-15",
+        "state": "opened"
+      },
+      {
+        "date": "2026-12-16",
+        "state": "missed"
+      },
+      {
+        "date": "2026-12-17",
+        "state": "finished"
+      },
+      {
+        "date": "2026-12-18",
+        "state": "upcoming"
+      },
+      {
+        "date": "2026-12-19",
+        "state": "upcoming"
+      },
+      {
+        "date": "2026-12-20",
+        "state": "upcoming"
+      },
+      {
+        "date": "2026-12-21",
+        "state": "upcoming"
+      },
+      {
+        "date": "2026-12-22",
+        "state": "upcoming"
+      },
+      {
+        "date": "2026-12-23",
+        "state": "upcoming"
+      },
+      {
+        "date": "2026-12-24",
+        "state": "upcoming"
+      },
+      {
+        "date": "2026-12-25",
+        "state": "upcoming"
+      },
+      {
+        "date": "2026-12-26",
+        "state": "upcoming"
+      },
+      {
+        "date": "2026-12-27",
+        "state": "upcoming"
+      },
+      {
+        "date": "2026-12-28",
+        "state": "upcoming"
+      },
+      {
+        "date": "2026-12-29",
+        "state": "upcoming"
+      },
+      {
+        "date": "2026-12-30",
+        "state": "upcoming"
+      },
+      {
+        "date": "2026-12-31",
+        "state": "upcoming"
+      }
+    ],
+    "earliest_event_date": "2026-12-11",
+    "last_export_date": "2026-12-14"
+  }
+}
