@@ -1,7 +1,5 @@
 // IndexedDB layout (TDD section 4 "On the phone"; contract in app/tests/README.md).
-// Contract only (H6 step 0): the names and record shapes are fixed here; the
-// functions are stubs until the build step.
-import type { DBSchema, IDBPDatabase } from "idb";
+import { openDB, type DBSchema, type IDBPDatabase } from "idb";
 import type { Edition, Story } from "./edition";
 import type { EventRecord } from "./events";
 
@@ -37,12 +35,33 @@ export interface NewspaperDB extends DBSchema {
   events: { key: string; value: EventRecord; indexes: { ts: number; name: string } };
 }
 
+let cached: Promise<IDBPDatabase<NewspaperDB>> | null = null;
+
 /** Opens (and on first run creates) the database. Cached per page; see closeDb. */
 export function openDb(): Promise<IDBPDatabase<NewspaperDB>> {
-  throw new Error("not implemented");
+  if (!cached) {
+    const opening = openDB<NewspaperDB>(DB_NAME, DB_VERSION, {
+      upgrade(db) {
+        db.createObjectStore(STORES.edition, { keyPath: "edition_date" });
+        const saved = db.createObjectStore(STORES.saved, { keyPath: "story_id" });
+        saved.createIndex("saved_at", "saved_at");
+        const events = db.createObjectStore(STORES.events, { keyPath: "event_id" });
+        events.createIndex("ts", "ts");
+        events.createIndex("name", "name");
+      },
+    });
+    // A failed open is not cached, so the next call tries again.
+    opening.catch(() => {
+      if (cached === opening) cached = null;
+    });
+    cached = opening;
+  }
+  return cached;
 }
 
 /** Closes and forgets the cached connection, so tests can swap `indexedDB`. */
 export function closeDb(): void {
-  throw new Error("not implemented");
+  const current = cached;
+  cached = null;
+  if (current) current.then((db) => db.close()).catch(() => {});
 }

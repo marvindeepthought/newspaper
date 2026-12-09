@@ -1,6 +1,7 @@
 // The stats screen's numbers (PRD sections 4.4, 8.3, 8.4), computed from raw
-// events at view time and nowhere else. Contract only (H6 step 0): a stub.
+// events at view time and nowhere else.
 import type { EventRecord } from "./events";
+import { istDate } from "./time";
 
 export type DotState = "finished" | "opened" | "missed" | "upcoming";
 
@@ -29,7 +30,65 @@ export interface Stats {
  * order, each gap capped at 2 minutes.
  */
 export function computeStats(events: readonly EventRecord[], today: string): Stats {
-  void events;
-  void today;
-  throw new Error("not implemented");
+  const sorted = [...events].sort((a, b) => a.ts - b.ts || a.event_id.localeCompare(b.event_id));
+  const byDate = new Map<string, EventRecord[]>();
+  for (const e of sorted) {
+    if (!e.edition_date) continue;
+    const list = byDate.get(e.edition_date) ?? [];
+    list.push(e);
+    byDate.set(e.edition_date, list);
+  }
+
+  const opened = new Set<string>();
+  const finished = new Set<string>();
+  const minutes: number[] = [];
+  for (const [date, list] of byDate) {
+    const start = list.findIndex((e) => e.name === "card_shown");
+    if (start < 0) continue;
+    opened.add(date);
+    const end = list.findIndex((e, i) => i > start && e.name === "end_card_shown");
+    if (end < 0) continue;
+    finished.add(date);
+    let ms = 0;
+    for (let i = start + 1; i <= end; i++) ms += Math.min(list[i].ts - list[i - 1].ts, GAP_CAP_MS);
+    minutes.push(ms / 60_000);
+  }
+
+  const firstEdition = [...opened].sort()[0] ?? null;
+  const dots: Stats["dots"] = [];
+  if (firstEdition) {
+    for (let i = 0; i < DAYS; i++) {
+      const date = addDays(firstEdition, i);
+      const state: DotState =
+        date > today ? "upcoming" : finished.has(date) ? "finished" : opened.has(date) ? "opened" : "missed";
+      dots.push({ date, state });
+    }
+  }
+
+  const exports = sorted.filter((e) => e.name === "export");
+  return {
+    first_edition_date: firstEdition,
+    opened_mornings: opened.size,
+    finished_editions: finished.size,
+    median_minutes: minutes.length ? Math.round(median(minutes) * 10) / 10 : null,
+    dots,
+    earliest_event_date: sorted.length ? istDate(new Date(sorted[0].ts)) : null,
+    last_export_date: exports.length ? istDate(new Date(exports[exports.length - 1].ts)) : null,
+  };
+}
+
+const DAYS = 21;
+const GAP_CAP_MS = 2 * 60_000;
+
+function median(values: number[]): number {
+  const v = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(v.length / 2);
+  return v.length % 2 ? v[mid] : (v[mid - 1] + v[mid]) / 2;
+}
+
+/** YYYY-MM-DD plus n calendar days (zone-free: done in UTC on the date itself). */
+function addDays(date: string, n: number): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
 }

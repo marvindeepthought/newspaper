@@ -1,5 +1,6 @@
-// The event logger (TDD section 5; PRD sections 8.1 and 8.2). Contract only
-// (H6 step 0): the types are fixed; the functions are stubs.
+// The event logger (TDD section 5; PRD sections 8.1 and 8.2). The events store
+// is append-only: this file only ever calls `add` on it (an ESLint rule enforces it).
+import { openDb, STORES } from "./db";
 
 export type Side = "front" | "back";
 export type Method = "swipe" | "tap";
@@ -92,20 +93,76 @@ export type EventRecord<N extends EventName = EventName> = EventContext & {
   fields: EventFields[N];
 };
 
-/** Adds the PRD 8.2 context and appends one row to the events store. Resolves with the stored row. */
-export function logEvent<N extends EventName>(name: N, fields: EventFields[N]): Promise<EventRecord<N>> {
-  void name;
-  void fields;
-  throw new Error("not implemented");
+let editionDate: string | null = null;
+/** An install id handed out before any event was stored; the first event carries it. */
+let pendingInstallId: string | null = null;
+
+function pad(n: number, width = 2): string {
+  return String(n).padStart(width, "0");
 }
 
-/** The install id: a random UUID made on first call and kept in IndexedDB; the same value ever after. */
-export function getInstallId(): Promise<string> {
-  throw new Error("not implemented");
+/** Device local time with milliseconds and offset, e.g. 2026-12-11T07:30:00.000+05:30. */
+function deviceTime(d: Date): string {
+  const off = -d.getTimezoneOffset();
+  const sign = off >= 0 ? "+" : "-";
+  const abs = Math.abs(off);
+  return (
+    `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` +
+    `T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}.${pad(d.getMilliseconds(), 3)}` +
+    `${sign}${pad(Math.floor(abs / 60))}:${pad(abs % 60)}`
+  );
+}
+
+function media(query: string): boolean {
+  return typeof matchMedia === "function" ? matchMedia(query).matches : false;
+}
+
+function readContext(): Pick<EventContext, "online" | "standalone" | "theme"> {
+  const nav = typeof navigator === "undefined" ? undefined : (navigator as Navigator & { standalone?: boolean });
+  return {
+    online: typeof nav?.onLine === "boolean" ? nav.onLine : true,
+    standalone: nav?.standalone === true || media("(display-mode: standalone)"),
+    theme: media("(prefers-color-scheme: dark)") ? "dark" : "light",
+  };
+}
+
+/** Adds the PRD 8.2 context and appends one row to the events store. Resolves with the stored row. */
+export async function logEvent<N extends EventName>(name: N, fields: EventFields[N]): Promise<EventRecord<N>> {
+  const now = new Date();
+  const db = await openDb();
+  // One readwrite transaction: reading the install id and appending the row are atomic,
+  // so the first event of an install makes the id exactly once.
+  const tx = db.transaction(STORES.events, "readwrite");
+  const first = await tx.store.openCursor();
+  const installId = first?.value.install_id ?? pendingInstallId ?? crypto.randomUUID();
+  const row: EventRecord<N> = {
+    event_id: crypto.randomUUID(),
+    install_id: installId,
+    app_version: __APP_VERSION__,
+    edition_date: editionDate,
+    device_time: deviceTime(now),
+    time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    ...readContext(),
+    name,
+    ts: now.getTime(),
+    fields,
+  };
+  await tx.store.add(row as EventRecord);
+  await tx.done;
+  pendingInstallId = null;
+  return row;
+}
+
+/** The install id: the install_id of the stored events; before any event, a new random UUID the first event will carry. */
+export async function getInstallId(): Promise<string> {
+  const db = await openDb();
+  const first = await db.transaction(STORES.events).store.openCursor();
+  if (first) return first.value.install_id;
+  pendingInstallId ??= crypto.randomUUID();
+  return pendingInstallId;
 }
 
 /** Sets the edition date that later events carry (the deck's loaded edition, or null). */
 export function setEventEditionDate(date: string | null): void {
-  void date;
-  throw new Error("not implemented");
+  editionDate = date;
 }
