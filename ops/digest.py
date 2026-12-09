@@ -22,7 +22,8 @@ class Merge:
 
 def line(m: Merge) -> str:
     """One Markdown list line: `- [#N title](url): risk <risk>, merged by <merger>`."""
-    title = m.title.replace("[", "(").replace("]", ")").replace("\n", " ").replace("@", "@\u200b")  # no pings
+    title = m.title.replace("[", "(").replace("]", ")").replace("\n", " ").replace("<", "&lt;")
+    title = title.replace("@", "@\u200b").replace("#", "#\u200b")  # no pings, no cross-references
     return f"- [#{m.number} {title}]({m.url}): risk {m.risk}, merged by {m.merger}"
 
 

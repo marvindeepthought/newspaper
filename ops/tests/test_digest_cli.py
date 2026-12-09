@@ -67,3 +67,16 @@ def test_monday_adds_weekly_pick_from_last_iso_week(monkeypatch: Any) -> None:
     text = digest_cli.build(NOW)
     assert text is not None and "2026-W50" in text
     assert "#5" in text and "#6" in text and "#7" not in text
+
+
+def test_quiet_monday_still_posts_the_pick(monkeypatch: Any) -> None:
+    _fake(monkeypatch, [pr(5, "2026-12-08T10:00:00Z")])
+    text = digest_cli.build(NOW)
+    assert text is not None and "spot check" in text and "Merges to main" not in text
+
+
+def test_title_cannot_ping_or_hide_text() -> None:
+    from ops.digest import Merge, line
+
+    out = line(Merge(1, "fix @someone <!-- other/repo#3", "low", "owner", "u"))
+    assert "@someone" not in out and "<!--" not in out and "repo#3" not in out
