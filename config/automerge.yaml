@@ -1,3 +1,3 @@
 # Read by the merger from main (issue M2). Turned on by a one-line PR he labels and merges, after 3 PRs pass the guard
 # cleanly and the M4 rollback is rehearsed (9 Dec policy, docs/gates.md merge policy).
-enabled: false
+enabled: true
