@@ -2,10 +2,12 @@
 on 429/5xx"; TDD section 10; contract: the `retry_allowed` and `AnthropicTransport` docstrings in
 pipeline/meter.py, head 48a21b2; reviewer report on PR 78).
 
-Black-box. No network: pytest-socket is on, the SDK client is always a fake object, and no test
-builds a real `anthropic.Anthropic` (the only constructor test runs with the key variable unset,
-where the contract says no client is built). SDK error objects are built from in-memory
-`httpx2` requests and responses; nothing is sent. Fixed clock; no sleeps; no article text.
+Black-box. No network: pytest-socket is on. Most tests use a fake client. The "real client"
+tests at the end build the production client (`AnthropicTransport()` with a dummy key) and give
+it an `httpx2.MockTransport` through the SDK's public `with_options(http_client=...)`, so the
+SDK's own retry loop runs against in-memory replies and no socket opens; the SDK's back-off sleep
+is replaced by a recorder. SDK error objects are built from in-memory `httpx2` requests and
+responses. Fixed clock; no real sleeps; no article text.
 
 Price arithmetic uses config/prices.toml's Haiku 5.5 rates (USD per million tokens), as in
 test_meter_unit.py: standard cache write 5m 0.125, 1h 0.20; over 100,000 prompt tokens 0.625 and
@@ -441,3 +443,147 @@ def test_estimated_row_not_written_when_a_4xx_proves_nothing_was_billed(tmp_path
         )
     assert rows(run_dir(tmp_path)) == []
     meter.reserve("summarise", "claude-haiku-5-5", 1_000, 1_200_000)
+
+
+# ---------------------------------------------------------------- criterion: the real client's retry wiring
+#
+# Regression guard for the reviewer's blocking item on PR 78: the retry rule lives in the real
+# SDK client's retry hooks, so these tests build that client (client=None) and drive the SDK's
+# own retry loop offline. They fail if the hooks are lost, renamed by an SDK upgrade, or if
+# max_retries or the timeouts change.
+
+DUMMY_KEY = "sk-ant-test-not-a-real-key"
+
+
+class Wire:
+    """An in-memory HTTP side for the real client: replies in order, records every attempt."""
+
+    def __init__(self, replies: list[httpx2.Response | Exception]) -> None:
+        self.replies = list(replies)
+        self.attempts: list[httpx2.Request] = []
+
+    def handler(self, req: httpx2.Request) -> httpx2.Response:
+        self.attempts.append(req)
+        nxt = self.replies[min(len(self.attempts), len(self.replies)) - 1]
+        if isinstance(nxt, Exception):
+            raise nxt
+        return nxt
+
+
+def status_reply(status: int, should_retry: str | None = None) -> httpx2.Response:
+    headers = {"content-type": "application/json"}
+    if should_retry is not None:
+        headers["x-should-retry"] = should_retry
+    body = {"type": "error", "error": {"type": "api_error", "message": f"HTTP {status}"}}
+    return httpx2.Response(status, headers=headers, json=body)
+
+
+def ok_reply() -> httpx2.Response:
+    return httpx2.Response(
+        200, headers={"content-type": "application/json", "request-id": "req_wire_1"}, json=MESSAGE_BODY
+    )
+
+
+@pytest.fixture
+def real_client_env(monkeypatch: pytest.MonkeyPatch) -> list[float]:
+    """Dummy key, a hostile base URL in the environment, and the SDK's back-off sleep recorded
+    instead of slept. Returns the list of requested sleeps."""
+    monkeypatch.setenv("ANTHROPIC_API_KEY", DUMMY_KEY)
+    monkeypatch.setenv("ANTHROPIC_BASE_URL", "https://example.invalid")
+    monkeypatch.delenv("ANTHROPIC_AUTH_TOKEN", raising=False)
+    sleeps: list[float] = []
+    monkeypatch.setattr("anthropic._base_client.time.sleep", sleeps.append)
+    return sleeps
+
+
+def wired(wire: Wire) -> AnthropicTransport:
+    """The production client, rebuilt by the SDK with the in-memory HTTP side and every other
+    option kept."""
+    real = AnthropicTransport().client
+    client = real.with_options(http_client=httpx2.Client(transport=httpx2.MockTransport(wire.handler)))
+    assert type(client) is type(real)
+    return AnthropicTransport(client)
+
+
+def test_real_client_is_an_anthropic_client_with_max_retries_2_and_the_timeout_constants(
+    real_client_env: list[float],
+) -> None:
+    client = AnthropicTransport().client
+    assert isinstance(client, anthropic.Anthropic)
+    assert client.max_retries == API_MAX_RETRIES == 2
+    assert client.timeout == httpx2.Timeout(API_TIMEOUT_S, connect=API_CONNECT_TIMEOUT_S)
+    assert client.timeout == httpx2.Timeout(600.0, connect=5.0)
+    assert str(client.base_url).rstrip("/") == m.DEFAULT_API_BASE_URL
+
+
+@pytest.mark.parametrize("status", [429, 500, 502, 503, 529])
+def test_real_client_429_and_5xx_make_exactly_3_attempts(real_client_env: list[float], status: int) -> None:
+    wire = Wire([status_reply(status)])
+    with pytest.raises(anthropic.APIStatusError) as info:
+        wired(wire).send(request(), "score-0")
+    assert info.value.status_code == status
+    assert len(wire.attempts) == 3
+    assert len(real_client_env) == 2, "the SDK backed off before each of the 2 retries"
+    assert {a.url.host for a in wire.attempts} == {"api.anthropic.com"}
+
+
+@pytest.mark.parametrize("status", [429, 529])
+def test_real_client_retry_then_success_returns_the_message(real_client_env: list[float], status: int) -> None:
+    wire = Wire([status_reply(status), ok_reply()])
+    out = wired(wire).send(request(), "score-0")
+    assert len(wire.attempts) == 2
+    assert out["usage"] == MESSAGE_BODY["usage"]
+    assert out["request_id"] == "req_wire_1"
+
+
+@pytest.mark.parametrize("status", [408, 409, 400, 404])
+def test_real_client_408_409_and_other_4xx_make_exactly_1_attempt(real_client_env: list[float], status: int) -> None:
+    wire = Wire([status_reply(status), ok_reply()])
+    with pytest.raises(anthropic.APIStatusError) as info:
+        wired(wire).send(request(), "score-0")
+    assert info.value.status_code == status
+    assert len(wire.attempts) == 1
+    assert real_client_env == []
+
+
+@pytest.mark.parametrize("status", [429, 500, 529])
+def test_real_client_x_should_retry_false_makes_exactly_1_attempt(real_client_env: list[float], status: int) -> None:
+    wire = Wire([status_reply(status, should_retry="false"), ok_reply()])
+    with pytest.raises(anthropic.APIStatusError):
+        wired(wire).send(request(), "score-0")
+    assert len(wire.attempts) == 1
+    assert real_client_env == []
+
+
+def test_real_client_x_should_retry_true_does_not_retry_a_408(real_client_env: list[float]) -> None:
+    wire = Wire([status_reply(408, should_retry="true"), ok_reply()])
+    with pytest.raises(anthropic.APIStatusError):
+        wired(wire).send(request(), "score-0")
+    assert len(wire.attempts) == 1
+
+
+def test_real_client_timeout_makes_exactly_1_attempt(real_client_env: list[float]) -> None:
+    wire = Wire([httpx2.ReadTimeout("read timed out"), ok_reply()])
+    with pytest.raises(anthropic.APITimeoutError):
+        wired(wire).send(request(), "score-0")
+    assert len(wire.attempts) == 1
+    assert real_client_env == []
+
+
+def test_real_client_connection_error_makes_exactly_1_attempt(real_client_env: list[float]) -> None:
+    wire = Wire([httpx2.ConnectError("connection refused"), ok_reply()])
+    with pytest.raises(anthropic.APIConnectionError):
+        wired(wire).send(request(), "score-0")
+    assert len(wire.attempts) == 1
+
+
+def test_real_client_count_tokens_follows_the_same_rule(real_client_env: list[float]) -> None:
+    wire = Wire([status_reply(529)])
+    with pytest.raises(anthropic.APIStatusError):
+        wired(wire).count_tokens(request())
+    assert len(wire.attempts) == 3
+    assert wire.attempts[0].url.path == "/v1/messages/count_tokens"
+    wire = Wire([status_reply(408), httpx2.Response(200, json={"input_tokens": 7})])
+    with pytest.raises(anthropic.APIStatusError):
+        wired(wire).count_tokens(request())
+    assert len(wire.attempts) == 1
