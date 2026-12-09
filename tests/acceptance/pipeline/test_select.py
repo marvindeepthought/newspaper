@@ -17,7 +17,7 @@ def test_criterion_1_select_keeps_threshold_cap_20_two_sports_no_excluded_highes
     sports = [Story(f"sport{i}", topic="Sports", score=s) for i, s in enumerate([10, 9, 8, 7])]
     excluded = [Story(f"excluded{i}", topic="India", score=s, excluded=True) for i, s in enumerate([10, 9, 8])]
     below = [Story(f"below{i}", topic="World", score=s) for i, s in enumerate([5, 4])]
-    # 18 eligible non-sports at 7 to 10, three per topic, so the topic cap never binds.
+    # 18 eligible non-sports at 8 to 10, three per topic, so the topic cap never binds.
     strong = [Story(f"strong{i}", topic=NON_SPORTS[i % 6], score=10 - (i // 6) % 4) for i in range(18)]
     # 3 eligible at exactly the threshold: below every kept score, so the cap of 20 drops them.
     edge = [Story(f"edge{i}", topic=NON_SPORTS[i], score=6) for i in range(3)]
@@ -107,14 +107,16 @@ def test_criterion_5_thin_source_under_40_words_after_full_text_is_skipped(tmp_p
     thin_rss = Story("thin-rss-only", topic="India", score=9, rss_words=30)
     # A page that does load, but holds only 30 words too.
     thin_page = Story("thin-page", topic="World", score=9, rss_words=30, page_text=words(30, 11))
+    # 30 RSS words but a 60-word page: the full text saves it, so it is not thin.
+    saved = Story("page-saves", topic="India", score=9, rss_words=30, page_text=words(60, 17))
     ok = [Story(f"enough{i}", topic=NON_SPORTS[i], score=8, rss_words=60) for i in range(6)]
-    sc = Scenario(tmp_path, [thin_rss, thin_page, *ok]).write()
+    sc = Scenario(tmp_path, [thin_rss, thin_page, saved, *ok]).write()
 
     r = sc.run("--kill-after", "thin_check")
 
     assert r.returncode == 9, r.describe()
     selected = {s["story_id"] for s in sc.state("select")["stories"]}
-    assert {thin_rss.id, thin_page.id} <= selected, "both reach the full-text attempt"
+    assert {thin_rss.id, thin_page.id, saved.id} <= selected, "all three reach the full-text attempt"
     thin_rows = [row for row in sc.log("thin_check") if row["decision"] == "thin_source"]
     assert {row["id"] for row in thin_rows} == {thin_rss.id, thin_page.id}
     assert all(row["kept"] is False for row in thin_rows)
