@@ -2,8 +2,7 @@
 
 Reads one or more app export files (JSON Lines, one event per line), counts each
 event once by `event_id`, and computes the stats screen's numbers with the same
-definitions as `app/src/stats.ts`, plus the 21-day verdict. Contract only: see
-README.md. Behaviour arrives in P10's build step.
+definitions as `app/src/stats.ts`, plus the 21-day verdict. See README.md.
 """
 from __future__ import annotations
 

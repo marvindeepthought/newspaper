@@ -1,6 +1,6 @@
 # Usage analysis contract (issue P10)
 
-Reads the app's export files and computes the PRD section 8.3 and 8.4 measures. The verdict on 1 Jan comes from this script (TDD section 5). Contract only for now: every function raises `NotImplementedError` until P10's build step.
+Reads the app's export files and computes the PRD section 8.3 and 8.4 measures. The verdict on 1 Jan comes from this script (TDD section 5).
 
 **Never commit a real export.** The repo is public. Tests use `app/tests/fixtures/stats/events.jsonl` (synthetic) or files they write to a temp folder.
 
