@@ -13,3 +13,11 @@ criterion_8
 criterion_9
 criterion_10
 criterion_35
+# T2a (app, tests/acceptance/app/ deck, card, saved): seeded 2026-12-09
+criterion_11
+criterion_12
+criterion_13
+criterion_17
+criterion_18
+criterion_30
+criterion_33
