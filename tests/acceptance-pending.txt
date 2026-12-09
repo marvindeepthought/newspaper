@@ -1,3 +1,11 @@
 # Acceptance criteria not built yet (docs/issues.md). One per line, e.g.
 # criterion_07. Tests naming a listed criterion must fail; a pass fails CI.
 # Builders remove only their own lines; the list only shrinks.
+# T2a (app, tests/acceptance/app/ deck, card, saved): seeded 2026-12-09
+criterion_11
+criterion_12
+criterion_13
+criterion_17
+criterion_18
+criterion_30
+criterion_33
