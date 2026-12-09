@@ -1,3 +1,9 @@
 # Acceptance criteria not built yet (docs/issues.md). One per line, e.g.
 # criterion_07. Tests naming a listed criterion must fail; a pass fails CI.
 # Builders remove only their own lines; the list only shrinks.
+# T2c (app, tests/acceptance/app/): seeded 2026-12-09
+criterion_19
+criterion_20
+criterion_31
+criterion_32
+criterion_36
