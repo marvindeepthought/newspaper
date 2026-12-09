@@ -58,3 +58,11 @@
 - 🆕 **Speed.** It runs when `ci` or `guard` finishes and hourly; one run at a time, with at most one waiting. A merge may wait up to an hour.
 - 🆕 **Unverified until the first run:** the `merger` environment's main-only branch rule (the API is closed to agents) and the `create-github-app-token` v3.4.0 inputs.
 
+## Merge digest (`.github/workflows/digest.yml`, `ops/digest.py`, `ops/digest_cli.py`), added by M3 🆕
+
+- 🆕 **Posted to issue #61 "Merge digest"** at 07:00 IST, only when something merged. He gets it by being subscribed to that issue (the agents opened it as his account, so he is). Pinning it is his one click; nothing depends on it.
+- 🆕 **Risk is read from the `risk` status** on the merged head, which a PR's own workflow could forge (see Guard). It's informational; the merger itself recomputes risk.
+- 🆕 **"Merged by enforcer"** means the merging account's login ends in `[bot]`; any other login shows as "owner".
+- 🆕 **Window edges.** A scheduled run can start late; merges are counted by `merged_at` in the 24 hours before the run starts, so a late run can miss or repeat a merge at the edge. The weekly pick covers last Monday to Sunday (UTC) and is posted on Mondays.
+- 🆕 **Reads up to 500 recently updated closed PRs.** More merges than that in a week would be missed (far beyond this project's pace).
+
