@@ -74,3 +74,5 @@
 - The watchdog counts a run as started when its `runs/<date>/v*/` folder is on the `data` branch, and the run commits that folder at its end. A run that starts after about 06:03 IST and is still going at 06:11 raises a false `missing-run`. Revisit in P9: check the Actions API for an in-progress `daily.yml` run instead.
 - Recorded replies are keyed by stage and call position (chunk, batch or story id), not by prompt text, so a stale recording still replays after a prompt change. Evals (TDD §12) catch reply quality; acceptance tests check only the code around the model.
 - A "word" in the schema's word limits is a whitespace-separated token, and the schema doesn't check that stories are in score order; select is responsible for that order.
+- The canonical URL behind story ids drops the query string. A feed that tells articles apart only by query (`?id=...`) would make two stories collide. Revisit in P7 if a locked feed does that.
+- P9's `ops/watchdog.py` sits under a protected path, so P9 needs the `approved-by-owner` label.

@@ -13,6 +13,8 @@ def parser() -> argparse.ArgumentParser:
     run.add_argument("--feeds", required=True, help="directory of feed files")
     run.add_argument("--editions", help="published edition files (<date>.v<n>.json); omitted = no continuing stories")
     run.add_argument("--replies", help="directory of recorded model replies")
+    run.add_argument("--sources", default="config/sources.yaml", help="feed list")
+    run.add_argument("--pages", help="offline full text: <story id>.html per page")
     run.add_argument("--health", help="per-feed consecutive failure counts (JSON)")
     run.add_argument("--dump-requests", dest="dump_requests", help="tests: write each model request here")
     run.add_argument("--out", required=True, help="run folder to write")

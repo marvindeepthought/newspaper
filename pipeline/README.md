@@ -5,23 +5,27 @@
 ## CLI
 
 ```
-python -m pipeline run --now <ts> --feeds <dir> [--editions <dir>] [--replies <dir>] [--health <file>] --out <dir> [--rerun] [--from <stage>] [--dump-requests <dir>] [--kill-after <stage>]
+python -m pipeline run --now <ts> --feeds <dir> --out <dir> [--sources <file>] [--editions <dir>] [--replies <dir>] [--pages <dir>] [--health <file>] [--rerun] [--from <stage>] [--dump-requests <dir>] [--kill-after <stage>]
 ```
 
 | Flag | Meaning |
 | --- | --- |
 | `--now <ts>` | The run's clock, ISO time with offset (e.g. `2026-12-11T05:07:00+05:30`). The edition date is the IST date of `<ts>`; the fetch window is the 24 hours before 05:07 IST on that date, so a late run or retry gets the same window. |
-| `--feeds <dir>` | Feed files, one per source in `config/sources.yaml`, named `<source-id>.xml`. In production the fetch stage fills it; tests pass recorded feeds. |
-| `--editions <dir>` | Published edition files, named `<date>.v<n>.json` (the `data` branch's `editions/` in production; a fixture folder in tests). The run reads the highest version of the previous IST date's file there: its stories (id and headline) are given to score, which names any cluster that continues one (`continues`, `new_fact`), and to summarise as hidden context. Select then drops a continuing story with no new fact and keeps one with a new fact as an update. No file for that date, or no `--editions` flag, means no continuing stories; production always passes it. The run never writes here; publish does, after validate. |
-| `--replies <dir>` | Recorded model replies (format below). With it, a call with no matching reply is an error, never a live call. Without it (production only), calls go to the API through the meter. |
-| `--health <file>` | Per-feed consecutive failure counts (see Alert output). |
-| `--out <dir>` | The run folder (layout below). Existing state there is reused (resume rules, TDD §6). |
+| `--sources <file>` | The feed list; default `config/sources.yaml`. Each feed's source id is its `name` lower-cased with every run of non-alphanumeric characters replaced by `-` and trimmed (`The Hindu (national)` is `the-hindu-national`). Tests may pass their own list. |
+| `--feeds <dir>` | Feed files, one per source, named `<source-id>.xml`. In production the fetch stage fills it; tests pass fixture feeds. A feed has failed in this run when its file is missing or doesn't parse. |
+| `--out <dir>` | The run folder (layout below). Existing state there is reused (resume rules, TDD §6). Tests lay it out as `<tmp>/runs/<date>/v1/`, as production does, because the meter and `--rerun` read its parent folders. |
+| `--editions <dir>` | Published editions, named `<date>.v<n>.json` (the `data` branch's `editions/` in production; a fixture folder in tests). Two uses. Input: the run reads the highest version of the previous IST date's file; its stories (id and headline) go to score, which names any cluster that continues one (`continues`, `new_fact`), and to summarise as hidden context. Select drops a continuing story with no new fact and keeps one with a new fact as an update. No such file means no continuing stories. Output: publish writes `<date>.v<version>.json` here. Without the flag there are no continuing stories and publish writes nothing; production always passes it. |
+| `--replies <dir>` | Recorded model replies (format below). With it, the run is offline: a call with no matching reply is an error, never a live call, and full text is never fetched (`--pages` or RSS text instead). Without it (production only), calls go to the API through the meter and full text is fetched. |
+| `--pages <dir>` | Offline full text: `<story id>.html` per page. A story with no file counts as a failed fetch and uses its RSS text. Only read with `--replies`. |
+| `--health <file>` | Per-feed consecutive failure counts, `{"<source id>": <count>}`, read and rewritten by the run (`data/runs/feed-health.json` in production). Missing file means all zero. Without the flag nothing is persisted, so source-down never fires. |
 | `--rerun` | Without it the run is version 1 and `--out` is its folder. With it, `--out` names the latest version's folder (`.../v<n>/`); the run writes `.../v<n+1>/`, copying the reused state (fetch, cluster and score by default) into its own folder and redoing select onward. The edition date always comes from `--now`. |
 | `--from <stage>` | With `--rerun`: redo from this stage instead. |
-
-The meter (TDD §5) charges the run cap from this run's `cost.jsonl`, and the month cap from every `cost.jsonl` under `<out>/../../` (the runs folder) for dates in the same month. It reserves before each call from a local token estimate and records the reply's real usage.
 | `--dump-requests <dir>` | Tests only: write each model request there (see Recorded replies). |
-| `--kill-after <stage>` | Tests only: stop right after this stage as a crash would (no final summary), to test resume. |
+| `--kill-after <stage>` | Tests only: stop right after this stage as a crash would, with exit code 9 and no `summary.txt`, to test resume. |
+
+**Published** means `<editions>/<date>.v<version>.json` exists. Committing it and deploying the site are the workflow's steps after the run, not the CLI's. `edition.json` in the run folder is written only when validate passes with at least one story.
+
+**Meter** (TDD §7). It charges the run cap from this run's `cost.jsonl`, and the month cap from every `cost.jsonl` under `<out>/../../` (the runs folder) whose calls fall in the current UTC calendar month (by each line's `at` time), to match the Console. It reserves before each call from a local token estimate and records the reply's real usage.
 
 Stage names, in order: `fetch`, `cluster`, `score`, `select`, `full_text`, `thin_check`, `summarise`, `validate`, `publish`. Each is a typed function in `pipeline/stages.py` taking and returning the pydantic models in `pipeline/models.py`.
 
@@ -31,7 +35,7 @@ One JSON file per model call in `<replies>/`. Files are named from things a test
 
 | Stage | File | One call covers | Reply JSON (the model's structured output) |
 | --- | --- | --- | --- |
-| cluster | `cluster-<n>.json` | fetch items in order, in chunks of 200, `<n>` from 0 | `{"clusters": [{"urls": ["<item url>", ...]}]}`; every item URL appears once |
+| cluster | `cluster-<n>.json` | normally one call, `cluster-0.json`. Only when the request would pass 80K tokens are fetch items split, in order, into the fewest calls under the cap, `<n>` from 0; a code pass then merges clusters across the splits (TDD §7) | `{"clusters": [{"urls": ["<item url>", ...]}]}`; every item URL appears once |
 | score | `score-<n>.json` | clusters sorted by cluster id, in batches of 15, `<n>` from 0 | `{"scores": [{"cluster_id", "topic", "score", "excluded", "reason", "continues", "new_fact"}]}` |
 | summarise | `summarise-<story id>.json` | one story | `{"headline", "summary", "why"}` |
 
@@ -50,7 +54,7 @@ The file holds the reply JSON as text, in the API's message shape:
 
 Recordings for evals are made only by `dev-run.yml` with the test key (TDD §12); acceptance fixtures may be written by hand. With `--replies`, a call with no file is an error, never a live call. The meter charges the recorded `usage`, so cost tests need no network.
 
-`--dump-requests <dir>` (tests only) writes each request the run would send, under the same file name, holding `{"model", "system", "messages"}`, so a test can check what the model was shown (criterion 6: fetched text sits only inside the source block). Production never uses it: requests contain article text, and the run folder is public.
+`--dump-requests <dir>` (tests only) writes each request the run would send, under the same file name, holding `{"model", "system", "messages"}`, so a test can check what the model was shown. Criterion 6: fetched text sits only inside `<source name="<source name>">...</source>` blocks, after a system line saying the blocks are data, never instructions (TDD §7). Production never uses it: requests contain article text, and the run folder is public.
 
 ## Run folder
 
@@ -63,12 +67,12 @@ Recordings for evals are made only by `dev-run.yml` with the test key (TDD §12)
                             (see Log lines below)
   cost.jsonl                one line per model call: {"stage", "prompt_version", "model", "input_tokens",
                             "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens",
-                            "usd", "request_id"}
+                            "usd", "request_id", "at"}
   edition.json              the assembled edition (after validate)
   summary.txt               one line: "ok <n> stories" or the failure reason (below)
 ```
 
-Log lines: select writes one line for every cluster, with `kept` true or false and `decision` one of `kept`, `update` (kept as a continuing story with a new fact), `excluded`, `threshold`, `no_new_fact`, `sports_cap`, `topic_cap`, `cap`. Thin_check writes `thin_source` for each story it drops. `topic` and `score` are null on lines from stages before score. `reason` is the model's one-line reason for scored clusters, else a short reason made in code.
+Log lines: select writes one line for every cluster, with `kept` true or false and `decision` one of `kept`, `update` (kept as a continuing story with a new fact), `excluded`, `threshold`, `no_new_fact`, `sports_cap`, `topic_cap`, `cap`. Score writes `refused` for a cluster whose reply is refused or invalid (it is dropped), thin_check writes `thin_source` for each story it drops, and summarise writes `summary_failed` for a story it drops. Fetch writes one line per item (`decision` `in_window` or `out_of_window`). `topic` and `score` are null on lines from stages before score. `reason` is the model's one-line reason for scored clusters, else a short reason made in code.
 
 Full article text never goes in the run folder (the repo is public, TDD §6); it lives in a 3-day Actions artifact.
 
@@ -83,10 +87,10 @@ The run's exit code and `summary.txt` carry every alert (TDD §11):
 | 2 | `cost-cap <run or month>: $<spent> + $<reserved> > $<cap>` | the meter refused a call |
 | 3 | `invalid: <first schema error>` | validate failed; nothing published |
 | 4 | `empty: 0 stories` | nothing to publish |
-| 5 | `source-down: <source ids>` | a feed failed 3 runs in a row (after publishing) |
+| 5 | `source-down: <source ids>` | a feed's count reaches exactly 3 in this run (after publishing); a 4th failure doesn't alert again, and a success resets the count to 0 |
 | 1 | `error: <exception type>: <message>` | anything else |
 
-The health checks (thin, source-down) run inside the run after publishing; there is no separate health CLI. When several apply, the first row in this order wins: 2, 3, 4, 1, 5, 6, 0. An edition that is both thin and has a source down exits 5 and names both: `source-down: <ids>; thin <n> stories`. A feed has failed in a run when its `<source-id>.xml` is missing or doesn't parse. Consecutive failures per feed are kept in the `--health` file (`{"<source id>": <count>}`; `data/runs/feed-health.json` in production, absent means all zero), which the run updates.
+The health checks (thin, source-down) run inside the run after publishing; there is no separate health CLI. When several apply, the first row in this order wins: 2, 3, 4, 1, 5, 6, 0. An edition that is both thin and has a source down exits 5 and names both: `source-down: <ids>; thin <n> stories`.
 
 The workflow copies `summary.txt` to the run's summary page, which GitHub's failure email links to.
 

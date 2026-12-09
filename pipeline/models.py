@@ -30,6 +30,8 @@ class RunContext(Model):
     # continuing-story rule and summarise's hidden context. None means no continuing stories.
     editions_dir: Path | None = None
     replies_dir: Path | None = None  # recorded model replies; a missing reply in tests is an error, never a live call
+    sources_file: Path = Path("config/sources.yaml")  # --sources
+    pages_dir: Path | None = None  # offline full text (--pages); only read with replies_dir
     health_file: Path | None = None  # per-feed consecutive failure counts (--health)
     out_dir: Path  # run folder: state/, score.jsonl, summary.jsonl, log.jsonl, cost.jsonl
 
@@ -120,4 +122,4 @@ class ValidateOutput(Model):
 
 
 class PublishOutput(Model):
-    path: Path  # data/editions/<date>.v<version>.json
+    path: Path | None  # <editions>/<date>.v<version>.json, or None when no --editions dir was given
