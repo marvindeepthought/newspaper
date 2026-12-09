@@ -44,3 +44,23 @@ def weekly_pick(merges: list[Merge], year: int, week: int, k: int = 2) -> list[M
         return low
     picked = random.Random(f"{year}-W{week:02d}").sample(low, k)  # noqa: S311 - a spot check, not security
     return sorted(picked, key=lambda m: m.number)
+
+
+@dataclass(frozen=True)
+class Waiting:
+    """An open high-risk PR into main that needs the owner."""
+
+    number: int
+    title: str
+    url: str
+    guard: str  # state of the `guard` status on the head: success, failure, pending, or "missing"
+    ci: str  # conclusion of the newest `ci` run on the head, "" while running, or "missing"
+    labelled: bool  # carries approved-by-owner
+
+
+def waiting_section(items: list[Waiting]) -> str | None:
+    """A "Waiting on you" block: a heading line, then one list line per PR in the order given,
+    `- [#N title](url): <what he should do>`, where the action is "label, then merge once guard is green"
+    when not labelled, "merge" when labelled and guard and ci are both success, and otherwise
+    "labelled; waiting on guard <guard>, ci <ci>". Titles are escaped as in line(). None when empty."""
+    raise NotImplementedError
