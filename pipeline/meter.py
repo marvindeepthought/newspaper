@@ -1,7 +1,6 @@
 """Cost meter: the only path to the model (issue H5; TDD section 7; PRD criterion 9).
 
-Contract only (agent loop step 0): every function raises NotImplementedError until H5 is built.
-The test author writes H5's red unit tests from this file, docs/issues.md H5 and TDD section 7.
+Unit tests: pipeline/tests/test_meter_unit.py. Known gaps: docs/known-limits.md (Cost meter).
 
 How a pipeline stage makes a model call
 ---------------------------------------
@@ -54,14 +53,17 @@ CI never calls a paid API: tests use `RecordedTransport` (`--replies`), which re
 """
 from __future__ import annotations
 
+import json
+import math
 import threading
+import tomllib
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Literal, Protocol
 
-from pydantic import Field
+from pydantic import Field, ValidationError
 
 from pipeline.models import Model
 
@@ -99,7 +101,11 @@ class CostCapError(MeterError):
     """
 
     def __init__(self, scope: CapScope, spent: float, reserved: float, cap: float) -> None:
-        raise NotImplementedError
+        super().__init__(f"cost-cap {scope}: ${spent:.4f} + ${reserved:.4f} > ${cap:.4f}")
+        self.scope = scope
+        self.spent = spent
+        self.reserved = reserved
+        self.cap = cap
 
 
 # ---------------------------------------------------------------- prices
@@ -129,7 +135,12 @@ class PriceTable(Model):
 
 def load_prices(path: Path = PRICES_FILE) -> PriceTable:
     """Parse the TOML price file. Missing file, bad TOML or a field out of range → MeterError."""
-    raise NotImplementedError
+    try:
+        with path.open("rb") as f:
+            data = tomllib.load(f)
+        return PriceTable.model_validate(data)
+    except (OSError, tomllib.TOMLDecodeError, ValidationError) as e:
+        raise MeterError(f"price file {path}: {e}") from e
 
 
 # ---------------------------------------------------------------- usage and cost
@@ -147,21 +158,57 @@ class Usage(Model):
 def usage_from_reply(reply: Mapping[str, object]) -> Usage | None:
     """`reply["usage"]` as Usage, or None when it is missing or unreadable (not a mapping, a
     count that is missing, not an int, a bool, negative, nan or inf). Never raises."""
-    raise NotImplementedError
+    raw = reply.get("usage") if isinstance(reply, Mapping) else None
+    if not isinstance(raw, Mapping):
+        return None
+    counts: dict[str, int] = {}
+    for name in ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"):
+        value = raw.get(name, 0 if name.startswith("cache_") else None)
+        if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+            return None
+        counts[name] = value
+    return Usage(**counts)
+
+
+def _price(prices: PriceTable, model: str) -> ModelPrice:
+    price = prices.models.get(model)
+    if price is None:
+        raise RequestRefused(f"no price for model {model!r} in the price file")
+    return price
+
+
+def _tier(price: ModelPrice, prompt_tokens: int) -> Rates:
+    above = price.long_context_above
+    if above is not None and price.long_context is not None and prompt_tokens > above:
+        return price.long_context
+    return price.standard
 
 
 def cost_usd(prices: PriceTable, model: str, usage: Usage) -> float:
     """Dollars for one call: input, output, cache read and cache write tokens at their rates,
     using the long_context rates when input + cache read + cache write tokens pass
     `long_context_above`. Unknown model → RequestRefused."""
-    raise NotImplementedError
+    price = _price(prices, model)
+    prompt = usage.input_tokens + usage.cache_read_input_tokens + usage.cache_creation_input_tokens
+    r = _tier(price, prompt)
+    return (
+        usage.input_tokens * r.input
+        + usage.output_tokens * r.output
+        + usage.cache_read_input_tokens * r.cache_read
+        + usage.cache_creation_input_tokens * r.cache_write_5m
+    ) / 1_000_000
 
 
 def worst_case_usd(prices: PriceTable, model: str, input_tokens: int, max_tokens: int) -> float:
     """The reservation: every counted input token at the tier's highest input-side rate
     (input, cache writes, cache read) plus `max_tokens` output tokens, in the tier the counted
     input falls in. Unknown model → RequestRefused; negative counts → RequestRefused."""
-    raise NotImplementedError
+    price = _price(prices, model)
+    if input_tokens < 0 or max_tokens < 0:
+        raise RequestRefused(f"negative token count: input {input_tokens}, max_tokens {max_tokens}")
+    r = _tier(price, input_tokens)
+    input_rate = max(r.input, r.cache_write_5m, r.cache_write_1h, r.cache_read)
+    return (input_tokens * input_rate + max_tokens * r.output) / 1_000_000
 
 
 class CostRow(Model):
@@ -204,13 +251,26 @@ class RecordedTransport:
     """
 
     def __init__(self, replies_dir: Path, dump_dir: Path | None = None) -> None:
-        raise NotImplementedError
+        self.replies_dir = replies_dir
+        self.dump_dir = dump_dir
 
     def count_tokens(self, request: Mapping[str, object]) -> int:
-        raise NotImplementedError
+        # ensure_ascii (the default) writes non-ASCII as \uXXXX escapes: more bytes, a higher estimate.
+        body = json.dumps(request.get("system"), separators=(",", ":")) + json.dumps(
+            request.get("messages"), separators=(",", ":")
+        )
+        return math.ceil(len(body.encode("utf-8")) / 3)
 
     def send(self, request: Mapping[str, object], reply_name: str) -> Mapping[str, object]:
-        raise NotImplementedError
+        if self.dump_dir is not None:
+            self.dump_dir.mkdir(parents=True, exist_ok=True)
+            dumped = {key: request.get(key) for key in ("model", "system", "messages")}
+            (self.dump_dir / f"{reply_name}.json").write_text(json.dumps(dumped, ensure_ascii=False, indent=2))
+        recorded = json.loads((self.replies_dir / f"{reply_name}.json").read_text())
+        out = dict(recorded["response"])
+        if "request_id" in recorded:
+            out["request_id"] = recorded["request_id"]
+        return out
 
 
 # ---------------------------------------------------------------- the meter
@@ -244,41 +304,134 @@ class Meter:
     ) -> None:
         """`out_dir` is the run folder (`.../runs/<date>/v<n>/`); `clock` returns an aware datetime
         and sets each row's `at` and the month the month cap counts."""
-        raise NotImplementedError
+        self.out_dir = out_dir
+        self.prices = prices
+        self.transport = transport
+        self.clock = clock
+        self.run_cap = run_cap
+        self.month_cap = month_cap
+        self.request_token_cap = request_token_cap
+        self._lock = threading.Lock()
+        self._open: dict[int, Reservation] = {}
+        self._next_id = 1
+
+    @property
+    def _cost_file(self) -> Path:
+        return self.out_dir / "cost.jsonl"
 
     def check_request(self, request: Mapping[str, object]) -> None:
         """Keys within ALLOWED_REQUEST_KEYS; `model` a str with a price entry; `max_tokens` an
         int >= 1. Otherwise RequestRefused."""
-        raise NotImplementedError
+        extra = sorted(set(request) - ALLOWED_REQUEST_KEYS)
+        if extra:
+            raise RequestRefused(f"request options not allowed: {', '.join(extra)}")
+        model = request.get("model")
+        if not isinstance(model, str):
+            raise RequestRefused(f"model must be a string, got {model!r}")
+        _price(self.prices, model)
+        max_tokens = request.get("max_tokens")
+        if not isinstance(max_tokens, int) or isinstance(max_tokens, bool) or max_tokens < 1:
+            raise RequestRefused(f"max_tokens must be an int >= 1, got {max_tokens!r}")
 
     def run_spent(self) -> float:
         """Sum of `usd` in `<out_dir>/cost.jsonl`; 0 if absent. Bad row → MeterError."""
-        raise NotImplementedError
+        return sum(row.usd for row in _read_rows(self._cost_file))
 
     def month_spent(self) -> float:
         """Sum of `usd` over `<out_dir>/../../**/cost.jsonl` rows whose `at` is in clock()'s UTC
         month. Bad row → MeterError."""
-        raise NotImplementedError
+        now = self.clock().astimezone(UTC)
+        total = 0.0
+        for path in sorted(self.out_dir.parent.parent.rglob("cost.jsonl")):
+            for row in _read_rows(path):
+                at = row.at.astimezone(UTC)
+                if (at.year, at.month) == (now.year, now.month):
+                    total += row.usd
+        return total
 
     def reserve(self, stage: Stage, model: str, input_tokens: int, max_tokens: int) -> Reservation:
         """Under the lock: refuse input over the token cap (RequestRefused), then the run cap,
         then the month cap (CostCapError); else record and return the reservation."""
-        raise NotImplementedError
+        if input_tokens > self.request_token_cap:
+            raise RequestRefused(f"{input_tokens} input tokens is over the {self.request_token_cap} request cap")
+        usd = worst_case_usd(self.prices, model, input_tokens, max_tokens)
+        with self._lock:
+            reserved = sum(r.usd for r in self._open.values()) + usd
+            run_spent = self.run_spent()
+            if run_spent + reserved > self.run_cap:
+                raise CostCapError("run", run_spent, reserved, self.run_cap)
+            month_spent = self.month_spent()
+            if month_spent + reserved > self.month_cap:
+                raise CostCapError("month", month_spent, reserved, self.month_cap)
+            reservation = Reservation(self._next_id, stage, model, input_tokens, max_tokens, usd)
+            self._next_id += 1
+            self._open[reservation.id] = reservation
+            return reservation
 
     def settle(
         self, reservation: Reservation, prompt_version: str, usage: Usage | None, request_id: str
     ) -> CostRow:
         """Under the lock: drop the reservation, charge `cost_usd` of `usage` (or the reservation's
         worst case when usage is None), append the row to `<out_dir>/cost.jsonl`, return it."""
-        raise NotImplementedError
+        with self._lock:
+            self._open.pop(reservation.id, None)
+            counted = usage or Usage(input_tokens=reservation.input_tokens, output_tokens=reservation.max_tokens)
+            usd = reservation.usd if usage is None else cost_usd(self.prices, reservation.model, usage)
+            row = CostRow(
+                stage=reservation.stage,
+                prompt_version=prompt_version,
+                model=reservation.model,
+                input_tokens=counted.input_tokens,
+                output_tokens=counted.output_tokens,
+                cache_read_input_tokens=counted.cache_read_input_tokens,
+                cache_creation_input_tokens=counted.cache_creation_input_tokens,
+                usd=usd,
+                request_id=request_id,
+                at=self.clock().astimezone(UTC),
+            )
+            self.out_dir.mkdir(parents=True, exist_ok=True)
+            with self._cost_file.open("a", encoding="utf-8") as f:
+                f.write(row.model_dump_json() + "\n")
+            return row
 
     def release(self, reservation: Reservation) -> None:
         """Drop a reservation whose call returned no usage. Writes nothing."""
-        raise NotImplementedError
+        with self._lock:
+            self._open.pop(reservation.id, None)
 
     def call(
         self, stage: Stage, prompt_version: str, reply_name: str, request: Mapping[str, object]
     ) -> Mapping[str, object]:
         """Steps 1 to 5 of the module docstring; returns the raw reply. The reply's content and
         stop_reason are the stage's business, not the meter's."""
-        raise NotImplementedError
+        self.check_request(request)
+        model = request["model"]
+        max_tokens = request["max_tokens"]
+        assert isinstance(model, str) and isinstance(max_tokens, int)  # check_request guarantees both
+        input_tokens = self.transport.count_tokens(request)
+        reservation = self.reserve(stage, model, input_tokens, max_tokens)
+        try:
+            reply = self.transport.send(request, reply_name)
+        except BaseException:
+            self.release(reservation)
+            raise
+        request_id = reply.get("request_id")
+        rid = request_id if isinstance(request_id, str) else ""
+        self.settle(reservation, prompt_version, usage_from_reply(reply), rid)
+        return reply
+
+
+def _read_rows(path: Path) -> list[CostRow]:
+    """Every row of one cost.jsonl (none if absent). A row that doesn't parse, or a bad `usd`,
+    raises MeterError: the meter fails closed rather than under-count."""
+    if not path.exists():
+        return []
+    out: list[CostRow] = []
+    for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+        if not line.strip():
+            continue
+        try:
+            out.append(CostRow.model_validate_json(line, strict=True))
+        except ValidationError as e:
+            raise MeterError(f"{path}:{n}: unreadable cost row: {e}") from e
+    return out

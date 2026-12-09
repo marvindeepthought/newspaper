@@ -85,3 +85,10 @@
 - End-to-end tests ran on Chromium only in the agents' cloud session; CI runs the configured browsers.
 - `npm audit` reports moderate advisories in build-time glob/minimatch pulled in by workbox-build; nothing ships to the phone. Revisit when vite-plugin-pwa updates.
 - TDD §5 logs the `persist()` answer, but PRD §8.1 has no event for it yet; A4 needs his call.
+
+## Cost meter (`pipeline/meter.py`), added by H5 🆕
+
+- 🆕 **Offline token count is an estimate.** TDD §7 counts each request with the free token-counting endpoint. `RecordedTransport` (tests, `--replies`) can't call it, so it estimates locally: ceil(UTF-8 bytes of the JSON-serialised system and messages / 3). That is deliberately high, so the 80K request cap trips early, never late, but an offline run can refuse a request the real endpoint would allow.
+- 🆕 **No production transport yet.** The meter defines a `Transport` protocol and ships only `RecordedTransport`; there is no live transport and no `anthropic` SDK dependency. The issue that adds them (new dependency, network calls, real counting endpoint) gets its own review. Until then nothing in the pipeline can spend money.
+- 🆕 **Prices are a hand-kept table.** `config/prices.toml` records its source URL and fetch date (9 Dec 2026). A price change upstream isn't noticed until someone edits the file (a `config/` change, so high risk and his merge). A model with no entry is refused, so a new model can't run unpriced.
+- 🆕 **The free counting endpoint staying free is a guess** (TDD §7). If it starts charging, the meter doesn't log those calls.
