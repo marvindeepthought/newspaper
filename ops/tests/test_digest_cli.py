@@ -111,3 +111,5 @@ def test_waiting_lists_only_high_risk_open_prs(monkeypatch: Any) -> None:
     monkeypatch.setattr(merge_cli, "enabled", lambda: False)  # until the switch, low risk is his too
     text = digest_cli.build(datetime(2026, 12, 15, 1, 30, tzinfo=UTC))
     assert text is not None and "#8" in text and "#9" in text and "#10" not in text
+    nine = next(ln for ln in text.splitlines() if "#9 " in ln)
+    assert "low risk" in nine and "label" not in nine

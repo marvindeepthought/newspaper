@@ -39,7 +39,7 @@
 
 **When it switches on:** after 3 PRs have passed the guard cleanly and the M4 rollback has been rehearsed live, by a one-line PR setting `enabled: true` in `config/automerge.yaml` (his label, in the digest batch). Off at launch unless he says otherwise. Kill switch: docs/rollback.md.
 
-**How merges reach him:** the 7 AM digest on the "Merge digest" issue lists what merged in the last day and, under "Waiting on you", every open high-risk PR with its guard and CI state. Agents don't ping him during the day for merges; a blocker that can't wait still comes as a card.
+**How merges reach him:** the 7 AM digest on the "Merge digest" issue lists what merged in the last day and, under "Waiting on you", every open high-risk PR (and, until auto-merge is on, every open PR) with its guard, CI and label state and what to do. Agents don't ping him during the day for merges; a blocker that can't wait still comes as a card.
 
 Real review, not just the click, for PRs touching: `.github/`, `tests/acceptance/`, `pipeline/eval/`, `pipeline/prompts/`, the cost meter and price file (`pipeline/meter*`, `pipeline/models*`), `config/sources.yaml`, the `data` branch writer, `docs/decisions.md`, `docs/gates.md`, `CLAUDE.md`, any dependency or lockfile change, a change to the meaning of a spec, and launch. Other high-risk docs and code are a read-through.
 

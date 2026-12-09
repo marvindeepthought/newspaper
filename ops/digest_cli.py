@@ -102,6 +102,7 @@ def waiting_prs() -> list[Waiting]:
                 guard=state_of(status, "guard"),
                 ci=merge_cli.latest_conclusions(runs).get("ci", "missing"),
                 labelled=any(isinstance(x, dict) and x.get("name") == "approved-by-owner" for x in labels),
+                risk=level,
             )
         )
     return out

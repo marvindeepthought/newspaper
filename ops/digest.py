@@ -52,7 +52,7 @@ def weekly_pick(merges: list[Merge], year: int, week: int, k: int = 2) -> list[M
 
 @dataclass(frozen=True)
 class Waiting:
-    """An open high-risk PR into main that needs the owner."""
+    """An open PR into main that needs the owner: high risk, or any PR while auto-merge is off."""
 
     number: int
     title: str
@@ -60,6 +60,7 @@ class Waiting:
     guard: str  # state of the `guard` status on the head: success, failure, pending, or "missing"
     ci: str  # conclusion of the newest `ci` run on the head, "" while running, or "missing"
     labelled: bool  # carries approved-by-owner
+    risk: str = "high"  # main's risk rule; "low" ones are listed only while auto-merge is off
 
 
 def waiting_section(items: list[Waiting]) -> str | None:
@@ -69,9 +70,14 @@ def waiting_section(items: list[Waiting]) -> str | None:
     "labelled; waiting on guard <guard>, ci <ci>". Titles are escaped as in line(). None when empty."""
     if not items:
         return None
-    out = [f"Waiting on you ({len(items)} high-risk PR" + ("" if len(items) == 1 else "s") + ")", ""]
+    out = [f"Waiting on you ({len(items)} PR" + ("" if len(items) == 1 else "s") + ")", ""]
     for w in items:
-        if not w.labelled:
+        if w.risk == "low":  # no label needed: low-risk paths are outside G4
+            action = "merge" if w.guard == "success" and w.ci == "success" else (
+                f"merge once guard and ci are green (now guard {w.guard}, ci {w.ci or 'running'})"
+            )
+            action += " (low risk)"
+        elif not w.labelled:
             action = "label, then merge once guard is green"
         elif w.guard == "success" and w.ci == "success":
             action = "merge"
