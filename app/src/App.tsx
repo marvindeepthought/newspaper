@@ -10,10 +10,13 @@ import { getEvents } from "./storage";
 import { inEditionWindow, istDate } from "./time";
 
 export const BEFORE_7_TEXT = "Next edition at 7 AM.";
+export const OFFLINE_TEXT = "You're offline. Today's edition will load when you're back online.";
 
 type View =
   | { kind: "loading" }
   | { kind: "before_7" }
+  /** No network and today's edition is not on the phone (PRD section 4.1, criterion 16). */
+  | { kind: "offline" }
   /** Today's file is missing, invalid or unreachable. A1b turns this into Delayed and Offline with retries. */
   | { kind: "waiting" }
   | { kind: "deck"; edition: Edition; startAt: number };
@@ -65,6 +68,11 @@ export function App() {
       setEventEditionDate(null);
       show({ kind: "loading" });
       const result = await loadEdition(date);
+      if (result.status === "unreachable" && navigator.onLine === false) {
+        show({ kind: "offline" });
+        await logEvent("edition_state_shown", { state: "offline", retry_count: 0 });
+        return;
+      }
       if (result.status !== "loaded") {
         show({ kind: "waiting" });
         return;
@@ -109,6 +117,10 @@ export function App() {
           {view.kind === "before_7" ? (
             <p class="edition-state" data-testid="edition-state" data-state="before_7">
               {BEFORE_7_TEXT}
+            </p>
+          ) : view.kind === "offline" ? (
+            <p class="edition-state" data-testid="edition-state" data-state="offline">
+              {OFFLINE_TEXT}
             </p>
           ) : (
             <div class="edition-state placeholder" data-testid="edition-state" data-state="loading" aria-hidden="true" />

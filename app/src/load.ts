@@ -61,8 +61,8 @@ export async function fetchEdition(date: string, timeoutMs = FETCH_TIMEOUT_MS): 
 
 /**
  * Today's edition for an IST date: the stored copy if there is one (no request),
- * else one fetch, stored on success. Logs edition_load_started before a fetch and
- * edition_loaded on success.
+ * else one fetch (none while the browser reports offline), stored on success.
+ * Logs edition_load_started before a fetch and edition_loaded on success.
  */
 export async function loadEdition(date: string): Promise<LoadResult> {
   const started = Date.now();
@@ -73,6 +73,8 @@ export async function loadEdition(date: string): Promise<LoadResult> {
     edition = stored;
     fromCache = true;
   } else {
+    // No network and nothing stored: don't wait on a request that cannot answer (the Offline state).
+    if (navigator.onLine === false) return { status: "unreachable" };
     await logEvent("edition_load_started", { edition_date: date });
     const got = await fetchEdition(date);
     if (got.status !== "ok") return got;
