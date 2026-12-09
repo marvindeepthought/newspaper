@@ -21,8 +21,11 @@ How a pipeline stage makes a model call
 5. `settle(...)`: `usage_from_reply` reads `usage`; the real cost from `cost_usd` replaces the
    reservation and one `CostRow` is appended to `<out_dir>/cost.jsonl`. If usage is unreadable
    (missing, not an int, negative, nan, inf), the reservation's worst case is charged instead.
-   If `send` raises, the reservation is released (`release`) and the error propagates; nothing
-   is written (no usage came back).
+   If `send` raises an error after which the API may have billed (`may_have_billed`: a timeout,
+   a connection error, or a 408, 409, 429 or 5xx status), a row charged at the reservation's
+   worst case with `estimated: true` is appended and the error is re-raised. Any other error
+   (another 4xx, or anything that isn't an SDK error) releases the reservation (`release`),
+   writes nothing, and propagates.
 
 Caps
 ----
@@ -39,13 +42,17 @@ Prices
 ------
 `config/prices.toml` (source URL and fetch date inside). USD per million tokens. A request whose
 prompt (input + cache read + cache write tokens) is over a model's `long_context_above` is priced
-entirely at its `long_context` rates. `cache_creation_input_tokens` are priced at the 5-minute
-write rate (the pipeline uses the default 5-minute cache). Unknown model → `RequestRefused`.
+entirely at its `long_context` rates. Cache writes: when the usage carries the
+`cache_creation` breakdown, its `ephemeral_1h_input_tokens` are priced at `cache_write_1h` and
+the rest at `cache_write_5m`; without the breakdown, every `cache_creation_input_tokens` is
+priced at the 5-minute rate (the pipeline only uses the default 5-minute cache, TDD section 7;
+docs/known-limits.md). Unknown model → `RequestRefused`.
 
 Retries
 -------
 The production transport is `AnthropicTransport` (its docstring is the contract): the SDK client
-retries only 429 and 5xx, at most 2 times (TDD section 10), and there is no other retry layer.
+retries only where `retry_allowed` says so (429 and 5xx), at most 2 times (TDD section 10), and
+there is no other retry layer.
 One `call` is one row in cost.jsonl, whatever the SDK retried underneath.
 
 CI never calls a paid API: tests use `RecordedTransport` (`--replies`), which reads
@@ -55,6 +62,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import threading
 import tomllib
 from collections.abc import Callable, Mapping
@@ -147,27 +155,48 @@ def load_prices(path: Path = PRICES_FILE) -> PriceTable:
 
 
 class Usage(Model):
-    """The reply's `usage`, as the API reports it. Non-negative ints."""
+    """The reply's `usage`, as the API reports it. Non-negative ints.
+
+    `cache_creation_1h_input_tokens` is `usage.cache_creation.ephemeral_1h_input_tokens`, or None
+    when the reply has no `cache_creation` breakdown (then every cache write is a 5-minute one)."""
 
     input_tokens: int = Field(ge=0)
     output_tokens: int = Field(ge=0)
     cache_read_input_tokens: int = Field(ge=0, default=0)
     cache_creation_input_tokens: int = Field(ge=0, default=0)
+    cache_creation_1h_input_tokens: int | None = Field(ge=0, default=None)
 
 
 def usage_from_reply(reply: Mapping[str, object]) -> Usage | None:
     """`reply["usage"]` as Usage, or None when it is missing or unreadable (not a mapping, a
-    count that is missing, not an int, a bool, negative, nan or inf). Never raises."""
+    count that is missing, not an int, a bool, negative, nan or inf). A `cache_creation`
+    breakdown that is present (not None) must be a mapping of such counts, or the usage is
+    unreadable too. Never raises."""
     raw = reply.get("usage") if isinstance(reply, Mapping) else None
     if not isinstance(raw, Mapping):
         return None
     counts: dict[str, int] = {}
     for name in ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"):
         value = raw.get(name, 0 if name.startswith("cache_") else None)
-        if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+        if not _is_count(value):
             return None
         counts[name] = value
-    return Usage(**counts)
+    breakdown = raw.get("cache_creation")
+    one_hour: int | None = None
+    if breakdown is not None:
+        if not isinstance(breakdown, Mapping):
+            return None
+        five = breakdown.get("ephemeral_5m_input_tokens", 0)
+        hour = breakdown.get("ephemeral_1h_input_tokens", 0)
+        if not (_is_count(five) and _is_count(hour)):
+            return None
+        assert isinstance(hour, int)
+        one_hour = hour
+    return Usage(**counts, cache_creation_1h_input_tokens=one_hour)
+
+
+def _is_count(value: object) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and value >= 0
 
 
 def _price(prices: PriceTable, model: str) -> ModelPrice:
@@ -187,15 +216,23 @@ def _tier(price: ModelPrice, prompt_tokens: int) -> Rates:
 def cost_usd(prices: PriceTable, model: str, usage: Usage) -> float:
     """Dollars for one call: input, output, cache read and cache write tokens at their rates,
     using the long_context rates when input + cache read + cache write tokens pass
-    `long_context_above`. Unknown model → RequestRefused."""
+    `long_context_above`. Unknown model → RequestRefused.
+
+    Cache writes: with the `cache_creation` breakdown, the 1-hour tokens at `cache_write_1h` and
+    the rest of `cache_creation_input_tokens` at `cache_write_5m`. With no breakdown, all of them
+    at `cache_write_5m`: the pipeline only uses the default 5-minute cache (TDD section 7), so a
+    reply without a breakdown is taken as 5-minute writes (docs/known-limits.md, Cost meter)."""
     price = _price(prices, model)
     prompt = usage.input_tokens + usage.cache_read_input_tokens + usage.cache_creation_input_tokens
     r = _tier(price, prompt)
+    one_hour = usage.cache_creation_1h_input_tokens or 0
+    five_min = max(usage.cache_creation_input_tokens - one_hour, 0)
     return (
         usage.input_tokens * r.input
         + usage.output_tokens * r.output
         + usage.cache_read_input_tokens * r.cache_read
-        + usage.cache_creation_input_tokens * r.cache_write_5m
+        + five_min * r.cache_write_5m
+        + one_hour * r.cache_write_1h
     ) / 1_000_000
 
 
@@ -224,6 +261,9 @@ class CostRow(Model):
     usd: float = Field(ge=0, allow_inf_nan=False)
     request_id: str  # the reply's request id ("" if the reply carries none)
     at: datetime  # when the call settled, UTC, ISO 8601; the month cap reads it
+    # True: no usage came back from a send that may have billed (`may_have_billed`), so `usd` is
+    # the reservation's worst case. Written only when true; a row without it is a real charge.
+    estimated: bool = False
 
 
 # ---------------------------------------------------------------- transports
@@ -295,7 +335,80 @@ def retry_allowed(error: BaseException) -> bool:
     The count, at most 2 retries (3 attempts), is the client's `max_retries=API_MAX_RETRIES`;
     the back-off and `retry-after` handling are the SDK's own.
     """
-    raise NotImplementedError("H5 build step")
+    status_error = _first_in_chain(error, _anthropic().APIStatusError)
+    if status_error is None:
+        return False
+    return _status_retry_allowed(status_error.response.status_code, status_error.response.headers)
+
+
+def may_have_billed(error: BaseException) -> bool:
+    """Whether a failed `send` may still have been billed, so the meter must charge an estimated
+    row rather than release the reservation: `error` is, or has in its `__cause__` chain, an
+    `anthropic.APITimeoutError` or `anthropic.APIConnectionError` (the request may have reached
+    the API), or an `anthropic.APIStatusError` with status 408, 409, 429 or 500-599 (the SDK may
+    have retried an attempt that had already run). Any other 4xx was refused before any output
+    and anything that isn't an SDK error came from our side: False."""
+    sdk = _anthropic()
+    found = _first_in_chain(error, (sdk.APIStatusError, sdk.APIConnectionError))
+    if found is None:
+        return False
+    if isinstance(found, sdk.APIStatusError):
+        status = found.response.status_code
+        return status in (408, 409, 429) or 500 <= status <= 599
+    return True
+
+
+def _status_retry_allowed(status: int, headers: Mapping[str, str]) -> bool:
+    if headers.get("x-should-retry") == "false":
+        return False
+    return status == 429 or 500 <= status <= 599
+
+
+def _first_in_chain(error: BaseException, kinds: type | tuple[type, ...]) -> Any:
+    """`error` or the first error in its `__cause__` chain that is one of `kinds`; else None."""
+    seen: set[int] = set()
+    current: BaseException | None = error
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        if isinstance(current, kinds):
+            return current
+        current = current.__cause__
+    return None
+
+
+def _anthropic() -> Any:
+    """The SDK module, imported on first use so that importing the meter needs no SDK."""
+    import anthropic
+
+    return anthropic
+
+
+def _build_client() -> Any:
+    """The real client (AnthropicTransport's docstring). Builds nothing and raises MeterError
+    when ANTHROPIC_API_KEY is missing or empty. Opens no socket until a request is made."""
+    key = os.environ.get("ANTHROPIC_API_KEY", "")
+    if not key:
+        raise MeterError("ANTHROPIC_API_KEY is missing or empty; no client built")
+    import anthropic
+    import httpx2
+
+    class _Client(anthropic.Anthropic):
+        """The SDK client with its retry predicates replaced by `retry_allowed`."""
+
+        def _should_retry(self, response: httpx2.Response) -> bool:
+            return _status_retry_allowed(response.status_code, response.headers)
+
+        def _should_retry_exception(self, err: BaseException) -> tuple[bool, httpx2.Response | None]:
+            status_error = _first_in_chain(err, anthropic.APIStatusError)
+            response = status_error.response if status_error is not None else None
+            return retry_allowed(err), response
+
+    return _Client(
+        api_key=key,
+        base_url=DEFAULT_API_BASE_URL,
+        max_retries=API_MAX_RETRIES,
+        timeout=httpx2.Timeout(API_TIMEOUT_S, connect=API_CONNECT_TIMEOUT_S),
+    )
 
 
 class AnthropicTransport:
@@ -335,33 +448,43 @@ class AnthropicTransport:
     allowlisted keys only (no `stream`, no extra headers or body) and returns the message as a
     plain mapping (`message.to_dict()`, the API's shape: `content`, `stop_reason`, `usage`, ...)
     with `request_id` set from `message._request_id` (None if absent). `reply_name` is not sent;
-    it only names the call. SDK errors propagate unchanged.
+    it only names the call. A key outside ALLOWED_REQUEST_KEYS raises `RequestRefused` and
+    nothing is sent. SDK errors propagate unchanged.
 
-    Planned in the build step (reviewer non-blocking items, PR 78)
-    ---------------------------------------------------------------
+    Cost accounting for this transport (reviewer non-blocking items, PR 78)
+    ------------------------------------------------------------------------
     * 1-hour cache writes: `usage.cache_creation` (SDK 2.19 `CacheCreation`) splits writes into
       `ephemeral_5m_input_tokens` and `ephemeral_1h_input_tokens`. When it is present, the 1h
-      part is priced at `cache_write_1h` and the 5m part at `cache_write_5m`; when it is absent,
-      `cache_creation_input_tokens` is priced at the higher `cache_write_1h` rate, never under.
-    * A `send` that raises after the request may have reached the API (a timeout, a connection
-      error, or a 5xx after the retries) is not released silently: the meter appends a row
-      charged at the reservation's worst case and marked `estimated`, then re-raises. An error
-      that proves nothing was billed (a 4xx other than 408/409/429 raised before any output)
-      still releases the reservation. This changes
-      `test_failed_send_releases_the_reservation_and_writes_nothing`, so it waits for the test
-      author and the owner's call.
+      part is priced at `cache_write_1h` and the rest at `cache_write_5m`; when it is absent,
+      `cache_creation_input_tokens` is priced at `cache_write_5m` (the pipeline only uses the
+      default 5-minute cache, TDD section 7; docs/known-limits.md, Cost meter).
+    * A `send` that raises after the request may have reached the API (`may_have_billed`: a
+      timeout, a connection error, or a 408, 409, 429 or 5xx status) is not released silently:
+      the meter appends a row charged at the reservation's worst case with `estimated: true`,
+      then re-raises. Any other error (another 4xx, or a non-SDK error) still releases the
+      reservation and writes nothing.
     """
 
     def __init__(self, client: Any = None) -> None:
-        if client is None:
-            raise NotImplementedError("H5 build step: build the real client")
-        self.client = client
+        self.client = _build_client() if client is None else client
 
     def count_tokens(self, request: Mapping[str, object]) -> int:
-        raise NotImplementedError("H5 build step")
+        kwargs = {key: request[key] for key in ("model", "system", "messages", "output_config") if key in request}
+        counted = self.client.messages.count_tokens(**kwargs)
+        tokens = getattr(counted, "input_tokens", None)
+        if not _is_count(tokens):
+            raise MeterError(f"count_tokens returned an unreadable input_tokens: {tokens!r}")
+        assert isinstance(tokens, int)
+        return tokens
 
     def send(self, request: Mapping[str, object], reply_name: str) -> Mapping[str, object]:
-        raise NotImplementedError("H5 build step")
+        extra = sorted(set(request) - ALLOWED_REQUEST_KEYS)
+        if extra:
+            raise RequestRefused(f"request options not allowed: {', '.join(extra)}")
+        message = self.client.messages.create(**dict(request))
+        out: dict[str, object] = dict(message.to_dict())
+        out["request_id"] = getattr(message, "_request_id", None)
+        return out
 
 
 # ---------------------------------------------------------------- the meter
@@ -460,10 +583,16 @@ class Meter:
             return reservation
 
     def settle(
-        self, reservation: Reservation, prompt_version: str, usage: Usage | None, request_id: str
+        self,
+        reservation: Reservation,
+        prompt_version: str,
+        usage: Usage | None,
+        request_id: str,
+        estimated: bool = False,
     ) -> CostRow:
         """Under the lock: drop the reservation, charge `cost_usd` of `usage` (or the reservation's
-        worst case when usage is None), append the row to `<out_dir>/cost.jsonl`, return it."""
+        worst case when usage is None), append the row to `<out_dir>/cost.jsonl`, return it.
+        `estimated` marks a row for a failed send that may have billed (usage is then None)."""
         with self._lock:
             self._open.pop(reservation.id, None)
             counted = usage or Usage(input_tokens=reservation.input_tokens, output_tokens=reservation.max_tokens)
@@ -479,10 +608,12 @@ class Meter:
                 usd=usd,
                 request_id=request_id,
                 at=self.clock().astimezone(UTC),
+                estimated=estimated,
             )
             self.out_dir.mkdir(parents=True, exist_ok=True)
+            line = row.model_dump_json(exclude=None if estimated else {"estimated"})
             with self._cost_file.open("a", encoding="utf-8") as f:
-                f.write(row.model_dump_json() + "\n")
+                f.write(line + "\n")
             return row
 
     def release(self, reservation: Reservation) -> None:
@@ -503,8 +634,11 @@ class Meter:
         reservation = self.reserve(stage, model, input_tokens, max_tokens)
         try:
             reply = self.transport.send(request, reply_name)
-        except BaseException:
-            self.release(reservation)
+        except BaseException as error:
+            if may_have_billed(error):
+                self.settle(reservation, prompt_version, None, "", estimated=True)
+            else:
+                self.release(reservation)
             raise
         request_id = reply.get("request_id")
         rid = request_id if isinstance(request_id, str) else ""
