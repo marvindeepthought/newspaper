@@ -81,7 +81,8 @@ describe("A4 persistence request", () => {
     await current.events.logEvent("app_open", { first_run: true, standalone: false });
     await current.storage.requestPersistenceOnFirstRun();
     expect(persist).toHaveBeenCalledTimes(1);
-    expect(await storedNames(current)).toEqual(["app_open", "storage_persist"]);
+    // Both events can share a millisecond, so compare as a set, not by ts order.
+    expect((await storedNames(current)).sort()).toEqual(["app_open", "storage_persist"]);
   });
 
   it("two calls at once still ask once", async () => {
