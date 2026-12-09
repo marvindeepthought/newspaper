@@ -44,9 +44,9 @@ write rate (the pipeline uses the default 5-minute cache). Unknown model → `Re
 
 Retries
 -------
-The production transport builds the SDK client with `max_retries=2` (the SDK's own retries on
-429 and 5xx, TDD section 10) and no other retry layer. Each HTTP attempt the SDK retries is one
-`send`; only the final reply's usage is billed by the API, so one row per `call`.
+The production transport is `AnthropicTransport` (its docstring is the contract): the SDK client
+retries only 429 and 5xx, at most 2 times (TDD section 10), and there is no other retry layer.
+One `call` is one row in cost.jsonl, whatever the SDK retried underneath.
 
 CI never calls a paid API: tests use `RecordedTransport` (`--replies`), which reads
 `<replies>/<reply_name>.json` (pipeline/README.md, Recorded replies) and charges its `usage`.
@@ -61,7 +61,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from pathlib import Path
-from typing import Literal, Protocol
+from typing import Any, Literal, Protocol
 
 from pydantic import Field, ValidationError
 
@@ -271,6 +271,97 @@ class RecordedTransport:
         if "request_id" in recorded:
             out["request_id"] = recorded["request_id"]
         return out
+
+
+DEFAULT_API_BASE_URL = "https://api.anthropic.com"
+API_TIMEOUT_S = 600.0  # read/write/pool per HTTP attempt: the SDK 2.19 default (10 minutes)
+API_CONNECT_TIMEOUT_S = 5.0  # the SDK 2.19 default connect timeout
+API_MAX_RETRIES = 2  # TDD section 10: 2 retries, on 429 and 5xx only
+
+
+def retry_allowed(error: BaseException) -> bool:
+    """The live client's whole retry rule (H5: "SDK silent retries are off except the TDD's 2
+    on 429/5xx"). True only when `error` is, or has in its `__cause__` chain, an
+    `anthropic.APIStatusError` whose status is 429 or 500-599 and whose response doesn't carry
+    `x-should-retry: false`. Everything else is False and is raised at once:
+
+    * 408 and 409, which the SDK 2.19 retries by default (`_base_client._should_retry`);
+    * any other 4xx, even with `x-should-retry: true` (the SDK default obeys that header);
+    * `anthropic.APITimeoutError` and `anthropic.APIConnectionError`, which the SDK retries by
+      default: the request may already have reached the API and been billed, so a silent second
+      attempt could bill twice;
+    * anything else (including the SDK's `RetryableError`).
+
+    The count, at most 2 retries (3 attempts), is the client's `max_retries=API_MAX_RETRIES`;
+    the back-off and `retry-after` handling are the SDK's own.
+    """
+    raise NotImplementedError("H5 build step")
+
+
+class AnthropicTransport:
+    """The production transport: the official `anthropic` SDK (pinned in requirements-ci.in).
+
+    Construction
+    ------------
+    `AnthropicTransport(client=None)`. Tests pass a fake `client`: any object with
+    `client.messages.count_tokens(**kwargs)` and `client.messages.create(**kwargs)` shaped like
+    the SDK's. Nothing here opens a socket, and nothing builds a real client at import time.
+    With `client=None` the constructor builds the real client, an `anthropic.Anthropic` subclass
+    whose retry hooks (`_should_retry`, `_should_retry_exception`) defer to `retry_allowed`,
+    with exactly:
+
+    * `api_key=os.environ["ANTHROPIC_API_KEY"]`. The key comes from that environment variable
+      only: a missing or empty variable raises `MeterError` and no client is built. Passing the
+      key explicitly stops the SDK from reading `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_PROFILE`,
+      federation variables or a profile on disk (SDK 2.19 `Anthropic.__init__`: an explicit
+      credential argument is total).
+    * `base_url=DEFAULT_API_BASE_URL`, so `ANTHROPIC_BASE_URL` can't send requests elsewhere.
+    * `max_retries=API_MAX_RETRIES` (2), applied only where `retry_allowed` says so: 429 and
+      5xx are retried up to 2 times; 408, 409, other 4xx, timeouts and connection errors are
+      not retried at all.
+    * `timeout=httpx2.Timeout(API_TIMEOUT_S, connect=API_CONNECT_TIMEOUT_S)`: 600 s per HTTP
+      attempt (read, write, pool) and 5 s to connect, the SDK default (TDD section 10, "the SDK
+      default"). A timeout raises `anthropic.APITimeoutError` and is not retried.
+
+    Methods
+    -------
+    `count_tokens(request)` calls `client.messages.count_tokens(model=, system=, messages=,
+    output_config=)` (the free counting endpoint, POST /v1/messages/count_tokens), passing only
+    the keys the request has, and returns the response's `input_tokens` (an int >= 0; anything
+    else raises `MeterError`). It is never retried beyond the rule above, and its errors
+    propagate: the meter then makes no call.
+
+    `send(request, reply_name)` calls `client.messages.create(**request)` with the request's
+    allowlisted keys only (no `stream`, no extra headers or body) and returns the message as a
+    plain mapping (`message.to_dict()`, the API's shape: `content`, `stop_reason`, `usage`, ...)
+    with `request_id` set from `message._request_id` (None if absent). `reply_name` is not sent;
+    it only names the call. SDK errors propagate unchanged.
+
+    Planned in the build step (reviewer non-blocking items, PR 78)
+    ---------------------------------------------------------------
+    * 1-hour cache writes: `usage.cache_creation` (SDK 2.19 `CacheCreation`) splits writes into
+      `ephemeral_5m_input_tokens` and `ephemeral_1h_input_tokens`. When it is present, the 1h
+      part is priced at `cache_write_1h` and the 5m part at `cache_write_5m`; when it is absent,
+      `cache_creation_input_tokens` is priced at the higher `cache_write_1h` rate, never under.
+    * A `send` that raises after the request may have reached the API (a timeout, a connection
+      error, or a 5xx after the retries) is not released silently: the meter appends a row
+      charged at the reservation's worst case and marked `estimated`, then re-raises. An error
+      that proves nothing was billed (a 4xx other than 408/409/429 raised before any output)
+      still releases the reservation. This changes
+      `test_failed_send_releases_the_reservation_and_writes_nothing`, so it waits for the test
+      author and the owner's call.
+    """
+
+    def __init__(self, client: Any = None) -> None:
+        if client is None:
+            raise NotImplementedError("H5 build step: build the real client")
+        self.client = client
+
+    def count_tokens(self, request: Mapping[str, object]) -> int:
+        raise NotImplementedError("H5 build step")
+
+    def send(self, request: Mapping[str, object], reply_name: str) -> Mapping[str, object]:
+        raise NotImplementedError("H5 build step")
 
 
 # ---------------------------------------------------------------- the meter
