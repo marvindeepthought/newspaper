@@ -76,3 +76,12 @@
 - A "word" in the schema's word limits is a whitespace-separated token, and the schema doesn't check that stories are in score order; select is responsible for that order.
 - The canonical URL behind story ids drops the query string. A feed that tells articles apart only by query (`?id=...`) would make two stories collide. Revisit in P7 if a locked feed does that.
 - P9's `ops/watchdog.py` sits under a protected path, so P9 needs the `approved-by-owner` label.
+
+## App shell (`app/`), added by H6 🆕
+
+- The `events-append-only` ESLint rule matches the store name in the code, not types, so it misses a store handle passed through a function parameter. Reviews still check event writes.
+- The install id lives only in stored events (there is no settings store). An id read before the first event is kept for that session, but a restart with no events yet may make a new one.
+- `storage.ts` stays a stub until the A issues build persistence and the storage report (A4).
+- End-to-end tests ran on Chromium only in the agents' cloud session; CI runs the configured browsers.
+- `npm audit` reports moderate advisories in build-time glob/minimatch pulled in by workbox-build; nothing ships to the phone. Revisit when vite-plugin-pwa updates.
+- TDD §5 logs the `persist()` answer, but PRD §8.1 has no event for it yet; A4 needs his call.
