@@ -49,7 +49,7 @@
 
 ## Merge enforcer (`.github/workflows/merger.yml`, `ops/merge.py`, `ops/merge_cli.py`), added by M2 🆕
 
-- 🆕 **Off until his card.** `config/automerge.yaml` on main says `enabled: false`; until he flips it (after M1 to M5 have run, 7 days of digests and 3 full-loop PRs), the merger is a dry run that logs why each PR is held.
+- 🆕 **Off until the switch PR.** `config/automerge.yaml` on main says `enabled: false`; it flips (his label, in the digest batch) after 3 PRs pass the guard cleanly and the M4 rollback is rehearsed (9 Dec policy). Until then the merger is a dry run that logs why each PR is held.
 - 🆕 **It doesn't trust statuses.** The `guard` and `risk` statuses can be forged by a PR's own workflow, so the merger recomputes both with main's code. CI is read from workflow runs by name (`ops/expected-checks.txt`); a PR adding a workflow named `ci` would be high risk anyway (`.github/`), so it's never auto-merged.
 - 🆕 **The reviewer check is a convention, not a gate.** The `reviewer` status is posted by an agent with the same GitHub identity as the builders, so a builder could post it. The merger requires it, but it proves only that the loop was followed, not that a separate reviewer approved.
 - 🆕 **Agents can bypass the ruleset themselves (live test, 8 Dec).** The `main` ruleset (29022159) gives the Repository admin role bypass `always`, and the API reports `current_user_can_bypass: always` for the agents' access, because agents act as his account. So agents could merge or push to main with no app; only CLAUDE.md stops them. Raised with him on a card. Setting the admin bypass to pull requests only would at least stop direct pushes.
@@ -64,5 +64,6 @@
 - 🆕 **Risk is read from the `risk` status** on the merged head, which a PR's own workflow could forge (see Guard). It's informational; the merger itself recomputes risk.
 - 🆕 **"Merged by enforcer"** means the merging account's login ends in `[bot]`; any other login shows as "owner".
 - 🆕 **Window edges.** A scheduled run can start late; merges are counted by `merged_at` in the 24 hours before the run starts, so a late run can miss or repeat a merge at the edge. The weekly pick covers last Monday to Sunday (UTC) and is posted on Mondays.
+- 🆕 **"Waiting on you"** lists open, non-draft PRs into main that main's risk rule rates high (or can't rate), with guard, CI and label state. It is posted even on a day with no merges.
 - 🆕 **Reads up to 500 recently updated closed PRs.** More merges than that in a week would be missed (far beyond this project's pace).
 

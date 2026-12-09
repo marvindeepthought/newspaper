@@ -13,6 +13,8 @@
 
 🆕 `ops/tests/test_revert.py` rehearses the revert on a local repo on every CI run: a merge commit and a squash commit are each reverted, and the tree afterwards matches the tree before the merge exactly, with history kept. The live rehearsal on `main` (merge a harmless docs change, revert it, check `git diff` is empty) runs once the M2 enforcer exists, so it costs no owner merges; it is a condition of switching auto-merge on (docs/issues.md).
 
+🆕 Live rehearsal plan (9 Dec): docs rate high, so the harmless change is a comment in `pipeline/__init__.py` (low risk, `Issue: M4`). Because a low-risk merge needs the merger, the rehearsal is the first thing the merger does after the switch PR, before any feature PR: the merger merges the comment PR; `python -m ops.revert <PR>` opens the revert PR; the merger merges that; `git diff <before> main` must be empty. If any step misbehaves, the kill switch below goes on and the switch PR is reverted. Result goes in the digest and closes issue M4.
+
 ## Kill switch for auto-merge 🆕
 
 - 🆕 **Stop the merger at once:** Actions → `merger` → "Disable workflow" (his login). The app then merges nothing. Agents acting as his account could still merge by his admin bypass, which only CLAUDE.md forbids (docs/known-limits.md). Re-enable the same way.

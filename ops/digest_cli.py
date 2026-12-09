@@ -9,8 +9,8 @@ from __future__ import annotations
 import sys
 from datetime import UTC, datetime, timedelta
 
-from ops import guard_cli
-from ops.digest import Merge, line, message, weekly_pick
+from ops import guard_cli, merge_cli
+from ops.digest import Merge, Waiting, line, message, waiting_section, weekly_pick
 
 ISSUE_FILE = "ops/digest-issue.txt"
 
@@ -61,8 +61,55 @@ def merged_between(start: datetime, end: datetime) -> list[Merge]:
     return [to_merge(p) for p in hits]
 
 
+def state_of(combined: object, context: str) -> str:
+    if isinstance(combined, dict):
+        for s in combined.get("statuses") or []:
+            if isinstance(s, dict) and s.get("context") == context:
+                return str(s.get("state"))
+    return "missing"
+
+
+def waiting_prs() -> list[Waiting]:
+    """Open PRs into main that main's risk rule rates high (or can't rate): they need him."""
+    out: list[Waiting] = []
+    for item in guard_cli.pages("pulls?state=open&base=main&sort=created&direction=asc", limit=3):
+        number = int(str(item["number"]))
+        if item.get("draft"):
+            continue
+        try:
+            pr = guard_cli.api(f"pulls/{number}")
+            assert isinstance(pr, dict)
+            level, _ = guard_cli.rate_pr(number, pr)
+        except Exception:
+            pr, level = item, "high"
+        if level == "low":
+            continue  # the merger's job
+        head = guard_cli.head_sha(pr)
+        try:
+            status = guard_cli.api(f"commits/{head}/status")
+            runs = guard_cli.pages(f"actions/runs?head_sha={head}&event=pull_request", key="workflow_runs", limit=1)
+        except Exception:
+            status, runs = None, []
+        raw = pr.get("labels")
+        labels = raw if isinstance(raw, list) else []
+        out.append(
+            Waiting(
+                number=number,
+                title=str(pr.get("title", "")),
+                url=str(pr.get("html_url", "")),
+                guard=state_of(status, "guard"),
+                ci=merge_cli.latest_conclusions(runs).get("ci", "missing"),
+                labelled=any(isinstance(x, dict) and x.get("name") == "approved-by-owner" for x in labels),
+            )
+        )
+    return out
+
+
 def build(now: datetime) -> str | None:
     parts: list[str] = []
+    waiting = waiting_section(waiting_prs())
+    if waiting:
+        parts.append(waiting)
     daily = message(merged_between(now - timedelta(hours=24), now), now.date().isoformat())
     if daily:
         parts.append(daily)

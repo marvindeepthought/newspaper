@@ -1,11 +1,13 @@
 # Daily merge digest, issue M3. Schedule only, so it always runs main's copy.
-# Comments on the "Merge digest" issue (ops/digest-issue.txt) at 07:00 IST.
+# Comments on the "Merge digest" issue (ops/digest-issue.txt) at 07:00 IST: what merged,
+# and the open high-risk PRs waiting on the owner.
 name: digest
 on:
   schedule:
     - cron: "30 1 * * *"
 permissions:
   contents: read
+  actions: read
   pull-requests: read
   statuses: read
   issues: write
