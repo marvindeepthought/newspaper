@@ -104,7 +104,7 @@ Every row (and every export line) is:
 
 Field names and value sets are `EventFields` in `app/src/events.ts`; positions are 1-based. `edition_date` is the deck's loaded edition date (null before one loads), never recomputed from the clock. Each user action logs exactly one row (criterion 19).
 
-Open gap: TDD §5 says the `navigator.storage.persist()` answer is logged, but PRD §8.1 has no event for it. A4 needs the owner's pick (a new `storage_persist` event, or none) before it builds; it is not in `EventFields`.
+🆕 `storage_persist` {granted} logs the `navigator.storage.persist()` answer once, on first run (his 9 Dec card; A4). It is in `EventFields`.
 
 ## Unit API (Vitest may import these)
 
@@ -112,7 +112,7 @@ Open gap: TDD §5 says the `navigator.storage.persist()` answer is logged, but P
 | --- | --- |
 | `src/events.ts` | `logEvent(name, fields)`, `getInstallId()`, `setEventEditionDate(date)`, types `EventName`, `EventFields`, `EventRecord`, `EventContext` |
 | `src/db.ts` | `openDb()`, `closeDb()`, `DB_NAME`, `DB_VERSION`, `STORES`, record types |
-| `src/storage.ts` | `getStoredEdition`, `putEdition`, `saveStory`, `unsaveStory`, `restoreSaved`, `listSaved`, `clearSaved`, `getEvents`, `exportEventsJsonl` |
+| `src/storage.ts` | `requestPersistenceOnFirstRun()`, `getEarliestEventDate()` (🆕 A4), `getStoredEdition`, `putEdition`, `saveStory`, `unsaveStory`, `restoreSaved`, `listSaved`, `clearSaved`, `getEvents`, `exportEventsJsonl` |
 | `src/stats.ts` | `computeStats(events, today)` (pure) and `Stats` |
 | `src/time.ts` | `istDate(now)`, `inEditionWindow(now)` |
 | `src/edition.ts` | generated `Edition`, `Story` types (`npm run gen:types`; `npm run typecheck` fails on drift) |
