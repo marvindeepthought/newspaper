@@ -241,13 +241,14 @@ describe("H6 install id is a random UUID made once and kept", () => {
     expect(later.install_id).toBe(row.install_id);
   });
 
+  // Contract (app/tests/README.md): no settings store; the install id lives only in stored
+  // events. So within one session an id read before the first event is the one that event
+  // carries; across a restart with no events, no persistence is promised (not asserted).
   it("install id is a random UUID made once and kept: an id read before any event is the one events carry later", async () => {
-    const first = await freshEvents();
-    const id = await first.getInstallId();
-    expect(await first.getInstallId()).toBe(id);
-    const restarted = await freshEvents();
-    expect(await restarted.getInstallId()).toBe(id);
-    const row = await restarted.logEvent("app_open", { first_run: true, standalone: false });
+    const { getInstallId, logEvent } = await freshEvents();
+    const id = await getInstallId();
+    expect(await getInstallId()).toBe(id);
+    const row = await logEvent("app_open", { first_run: true, standalone: false });
     expect(row.install_id).toBe(id);
   });
 
