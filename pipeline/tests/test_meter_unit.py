@@ -410,8 +410,8 @@ def month_fixture(tmp_path: Path) -> None:
         run_dir(tmp_path, "2026-12-01"),
         [
             cost_line(4.0, at="2026-12-01T00:30:00+00:00"),
-            # 05:40 IST on 1 Dec is 30 Nov in UTC: not this month, though the folder says December.
-            cost_line(7.0, at="2026-12-01T05:40:00+05:30"),
+            # 05:20 IST on 1 Dec is 23:50 on 30 Nov in UTC: not this month, though the folder says December.
+            cost_line(7.0, at="2026-12-01T05:20:00+05:30"),
         ],
     )
     write_costs(run_dir(tmp_path, "2026-12-05", 1), [cost_line(5.0, at="2026-12-05T00:30:00+00:00")])
