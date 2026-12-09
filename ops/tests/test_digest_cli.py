@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any
 
-from ops import digest_cli, guard_cli
+from ops import digest_cli, guard_cli, merge_cli
 
 NOW = datetime(2026, 12, 14, 1, 30, tzinfo=UTC)  # a Monday
 
@@ -104,6 +104,10 @@ def test_waiting_lists_only_high_risk_open_prs(monkeypatch: Any) -> None:
     monkeypatch.setattr(guard_cli, "api", api)
     monkeypatch.setattr(guard_cli, "pages", pages)
     monkeypatch.setattr(guard_cli, "rate_pr", lambda n, pr: ("low" if n == 9 else "high", []))
+    monkeypatch.setattr(merge_cli, "enabled", lambda: True)
     text = digest_cli.build(datetime(2026, 12, 15, 1, 30, tzinfo=UTC))
     assert text is not None and "Waiting on you" in text
     assert "#8" in text and ": merge" in text and "#9" not in text and "#10" not in text
+    monkeypatch.setattr(merge_cli, "enabled", lambda: False)  # until the switch, low risk is his too
+    text = digest_cli.build(datetime(2026, 12, 15, 1, 30, tzinfo=UTC))
+    assert text is not None and "#8" in text and "#9" in text and "#10" not in text

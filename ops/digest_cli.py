@@ -70,7 +70,9 @@ def state_of(combined: object, context: str) -> str:
 
 
 def waiting_prs() -> list[Waiting]:
-    """Open PRs into main that main's risk rule rates high (or can't rate): they need him."""
+    """Open PRs that need him: those main's risk rule rates high (or can't rate), and, while auto-merge
+    is off (main's config/automerge.yaml), every open PR into main."""
+    auto = merge_cli.enabled()
     out: list[Waiting] = []
     for item in guard_cli.pages("pulls?state=open&base=main&sort=created&direction=asc", limit=3):
         number = int(str(item["number"]))
@@ -82,7 +84,7 @@ def waiting_prs() -> list[Waiting]:
             level, _ = guard_cli.rate_pr(number, pr)
         except Exception:
             pr, level = item, "high"
-        if level == "low":
+        if level == "low" and auto:
             continue  # the merger's job
         head = guard_cli.head_sha(pr)
         try:

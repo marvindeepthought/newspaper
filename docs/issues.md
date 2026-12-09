@@ -137,7 +137,7 @@ Criterion 35's run-missing part is built in P9 as a script; O3 only wires it to 
 **Goal:** a tested way to undo a bad merge: a revert PR, rehearsed once on a harmless change before auto-merge goes live. (Playbook stage 8; TDD §11 recovery)
 **Acceptance criteria:**
 - Unit (local repo): `ops/revert.py` reverts a merge commit and a squash commit, and the tree afterwards matches the tree before the merge (`git diff` empty), with history kept.
-- 🆕 Live rehearsal on `main` (a harmless change merged, then reverted with `ops/revert.py`, `git diff` empty) runs before auto-merge is switched on (9 Dec policy); he merges the two rehearsal PRs in the same digest batch as the switch PR. (Changed 8 Dec by the builder to cut owner merges; the script is Python, not shell, so it is unit-tested.)
+- 🆕 Live rehearsal on `main` (a harmless change merged, then reverted with `ops/revert.py`, `git diff` empty) runs before auto-merge is switched on (9 Dec policy); he merges the two rehearsal PRs in one sitting from the digest, and the switch PR comes after. (Changed 8 Dec by the builder to cut owner merges; the script is Python, not shell, so it is unit-tested.)
 - Check: `docs/rollback.md` lists the steps for code, an app deploy (revert redeploys via O4) and a bad edition (`--rerun`, the owner's click).
 **Depends on:** none. **Eval type:** code only. **Note:** the app-deploy step is re-tested in O4.
 
