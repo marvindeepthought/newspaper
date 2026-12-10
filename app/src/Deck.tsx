@@ -1,13 +1,13 @@
 // The deck (PRD sections 4.1 and 4.2): the pinned edition's cards, swipe and tap
 // to step through them, tap the middle to flip, progress, the end card, and
 // reopening on the last card seen today. Every action logs its PRD 8.1 event.
-// Save on the card comes with A3; the end card's export line with A5.
+// Save on the card is A3's; the end card's export line comes with A5.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { activeSeconds, cardsSeen, classifyGesture } from "./deck-logic";
 import type { Edition, Story } from "./edition";
 import { logEvent, type Method, type Side } from "./events";
 import { throwIfForcedRenderError } from "./states";
-import { getEvents } from "./storage";
+import { getEvents, getSaved, saveStory, unsaveStory } from "./storage";
 
 export const END_CARD_TEXT = "That's today's edition. Next one at 7 AM.";
 export const WHY_HEADING = "Why it matters";
@@ -43,7 +43,26 @@ export function recalledPosition(editionDate: string): number | null {
   }
 }
 
-export function Deck({ edition, startAt }: { edition: Edition; startAt: number }) {
+/** The bookmark icon on the Save button; filled when saved. Decorative: the button carries the label. */
+export function BookmarkIcon({ filled }: { filled: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false">
+      <path
+        d="M6 3h12v18l-6-4.5L6 21z"
+        fill={filled ? "currentColor" : "none"}
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linejoin="round"
+      />
+    </svg>
+  );
+}
+
+/**
+ * `savedRev` changes when the Saved screen may have changed what is saved (the
+ * deck stays mounted underneath), so the Save button re-reads its state.
+ */
+export function Deck({ edition, startAt, savedRev = 0 }: { edition: Edition; startAt: number; savedRev?: number }) {
   throwIfForcedRenderError();
   const total = edition.stories.length;
   /** 1 to total are cards; total + 1 is the end card. */
@@ -57,6 +76,24 @@ export function Deck({ edition, startAt }: { edition: Edition; startAt: number }
   const pointer = useRef<{ x: number; y: number; left: number; width: number } | null>(null);
   const story: Story | undefined = edition.stories[position - 1];
   const atEnd = position > total;
+  /** Whether the card on screen is saved; null until read from the saved store. */
+  const [saved, setSaved] = useState<boolean | null>(null);
+  const saving = useRef(false);
+
+  useEffect(() => {
+    if (!story) return;
+    let live = true;
+    void getSaved(story.id)
+      .then((row) => {
+        if (live) setSaved(row !== undefined);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [story, savedRev]);
+  // A different card starts unknown, so a tap before its read can't act on the last card's state.
+  useEffect(() => setSaved(null), [story]);
 
   useEffect(() => {
     shownAt.current = Date.now();
@@ -135,6 +172,25 @@ export function Deck({ edition, startAt }: { edition: Edition; startAt: number }
     });
   }
 
+  /** Tap Save (PRD section 4.1): toggles saved and logs save or unsave from the card. */
+  async function toggleSave() {
+    if (!story || saved === null || saving.current) return;
+    saving.current = true;
+    try {
+      if (saved) {
+        await unsaveStory(story.id);
+        setSaved(false);
+        await logEvent("unsave", { story_id: story.id, position, from: "card" });
+      } else {
+        await saveStory(story, edition.edition_date, position);
+        setSaved(true);
+        await logEvent("save", { story_id: story.id, position, from: "card" });
+      }
+    } finally {
+      saving.current = false;
+    }
+  }
+
   function onPointerDown(e: PointerEvent) {
     // Links and buttons inside the card are never a tap zone (H6 contract).
     if ((e.target as Element | null)?.closest?.("a, button")) {
@@ -186,6 +242,15 @@ export function Deck({ edition, startAt }: { edition: Edition; startAt: number }
           data-side={side}
           {...gestures}
         >
+          <button
+            type="button"
+            class="save-button"
+            aria-label="Save"
+            aria-pressed={saved === true ? "true" : "false"}
+            onClick={() => void toggleSave()}
+          >
+            <BookmarkIcon filled={saved === true} />
+          </button>
           {side === "front" ? (
             <>
               <p class="card-topic">
