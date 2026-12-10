@@ -29,7 +29,8 @@ How it works (this is the contract the tests are written from):
      URLs, required and extra keys, and so on;
   2. the link and order checks the schema can't express (`link_errors`): each source URL's
      scheme is `http` or `https` and its host (lower-cased, port dropped) is in `hosts`
-     (`allowed_hosts`); each story's `id` equals `pipeline.ids.story_id` of its first source's URL
+     (`allowed_hosts`: feed hosts plus 🆕 each feed's listed `hosts`); each story's `id` equals
+     `pipeline.ids.story_id` of its first source's URL
      (the earliest item's canonical URL, as select builds it); no two stories share an id;
      scores never rise from one story to the next (highest first). These checks skip anything
      not shaped as the schema expects (the schema reports that), so `edition_errors` never
@@ -101,11 +102,15 @@ def _host(url: str) -> str | None:
 
 def allowed_hosts(feeds: Iterable[Feed]) -> frozenset[str]:
     """The hosts a source link may point at: each feed URL's host in the feed list
-    (`config/sources.yaml`), lower-cased, port dropped (TDD section 4).
-
-    This is the one place the rule lives: the owner's decision on article hosts that differ from
-    feed hosts (docs/known-limits.md, P7) changes only this function."""
-    return frozenset(h for h in (_host(f.url) for f in feeds) if h)
+    (`config/sources.yaml`) plus 🆕 the article hosts the feed lists under `hosts` (Kirushanth's
+    card, 10 Dec; docs/decisions.md), lower-cased, port dropped (TDD section 4). A link must match
+    one exactly: a subdomain is another host."""
+    hosts: set[str] = set()
+    for feed in feeds:
+        for h in (_host(feed.url), *(_host(f"//{listed}") for listed in feed.hosts)):
+            if h:
+                hosts.add(h)
+    return frozenset(hosts)
 
 
 def published_at(now: datetime) -> str:
