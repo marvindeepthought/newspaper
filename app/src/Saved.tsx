@@ -30,7 +30,6 @@ export function Saved({ onBack }: { onBack: () => void }) {
   const [open, setOpen] = useState<string | null>(null);
   const [undo, setUndo] = useState<SavedRecord | null>(null);
   const [confirming, setConfirming] = useState(false);
-  const openedAt = useRef(Date.now());
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const busy = useRef(false);
@@ -54,9 +53,8 @@ export function Saved({ onBack }: { onBack: () => void }) {
     setUndo(null);
   }
 
-  /** Back to the deck; screen_view carries the seconds spent here. */
+  /** Back to the deck; the app logs this screen's screen_view (App.tsx). */
   function back() {
-    void logEvent("screen_view", { screen: "saved", seconds: screenSeconds(openedAt.current, Date.now()) });
     onBack();
   }
 
