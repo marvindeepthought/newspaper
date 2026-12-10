@@ -3,7 +3,7 @@
 Issue P1 builds the parts fetch needs: the edition date from `--now`, version 1 in `--out`,
 fetch's state file, `--kill-after`, and the exit-1 `error:` line in `summary.txt` for any
 failure. P2 adds cluster and its state file, and `--dump-requests`. P3 adds score, whose
-`score.jsonl` lines are its resume state. Later stages raise
+`score.jsonl` lines are its resume state. P4 adds select and its state file. Later stages raise
 NotImplementedError until their issues land, so a full run ends `error: NotImplementedError: ...`
 (exit 1). `--rerun` and `--from` arrive with P8;
 the other alerts (exits 2 to 6) with P7 and P9.
@@ -17,7 +17,7 @@ from pathlib import Path
 
 from pipeline import stages
 from pipeline.fetch import edition_date
-from pipeline.models import ClusterOutput, FetchOutput, Model, RunContext
+from pipeline.models import ClusterOutput, FetchOutput, Model, RunContext, SelectOutput
 
 log = logging.getLogger("pipeline.run")
 
@@ -76,8 +76,8 @@ def _checkpoint(stage: str, kill_after: str | None) -> None:
 
 
 def run_stages(ctx: RunContext, kill_after: str | None = None) -> int:
-    """Run the stages in order. Fetch's and cluster's state files, once written, are final for this
-    version (TDD §6), so a restart makes no new cluster call."""
+    """Run the stages in order. Fetch's, cluster's and select's state files, once written, are final
+    for this version (TDD §6), so a restart makes no new cluster call and doesn't select again."""
     state = _state_path(ctx, "fetch")
     if state.exists():
         fetched = FetchOutput.model_validate_json(state.read_text(encoding="utf-8"))
@@ -94,9 +94,18 @@ def run_stages(ctx: RunContext, kill_after: str | None = None) -> int:
         clusters = stages.cluster(ctx, fetched)
         _write_state(ctx, "cluster", clusters)
     _checkpoint("cluster", kill_after)
-    stages.score(ctx, clusters)  # score.jsonl is its resume state: a restart scores only what is left
+    scores = stages.score(ctx, clusters)  # score.jsonl is its resume state: a restart scores only what is left
     _checkpoint("score", kill_after)
-    raise NotImplementedError("stages after score arrive with P4 to P8")
+    state = _state_path(ctx, "select")
+    if state.exists():
+        selected = SelectOutput.model_validate_json(state.read_text(encoding="utf-8"))
+        log.info("select: reusing %s", state)
+    else:
+        selected = stages.select(ctx, clusters, scores)
+        _write_state(ctx, "select", selected)
+    _checkpoint("select", kill_after)
+    stages.full_text(ctx, selected)  # P5 onward: raises NotImplementedError until built
+    raise NotImplementedError("stages after full_text arrive with P5 to P8")
 
 
 def write_summary(out_dir: Path, line: str) -> None:

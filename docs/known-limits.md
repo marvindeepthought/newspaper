@@ -209,3 +209,14 @@
 - 🆕 **Caching is unverified.** The rubric is a system block marked `cache_control` ephemeral (the prompt is about 900 tokens, over Haiku 5.5's 512-token minimum, but check the docs before relying on that figure). Whether batches after the first read it from the cache shows in `cache_read_input_tokens` in the first `dev-run`.
 - 🆕 **A batch over the 80K-token request cap stops the run** (the meter refuses it). 15 clusters with 200-character descriptions are far below it; a single cluster of several hundred items could pass it. Revisit if it happens.
 - 🆕 **An unreadable edition file for yesterday stops the run** rather than run with no continuing stories, which would republish yesterday's stories as new.
+
+## Select (`pipeline/selection.py`), added by P4 🆕
+
+- 🆕 **The module is `selection.py`, not `select.py`**, so it can never shadow the standard library's `select` module; the stage function is still `stages.select`.
+- 🆕 **The run log's `reason` is the model's score reason, also on `update` rows.** The README fixes the log line's keys, so the new fact itself is in `state/select.json` (`new_fact`), not `log.jsonl`. PRD §5.2's "the run log records it" holds only through the state file; a `new_fact` key on log lines would be a contract change (his OK).
+- 🆕 **A continuing story with no new fact is never eligible**, like an excluded one, so the floor of 5 never takes it back. A thin day can publish fewer than 5 rather than repeat yesterday's story.
+- 🆕 **Caps are checked in a fixed order: sports cap, then topic cap, then cap 20.** A cluster that hits more than one is logged with the first. The floor fills under the same sports and topic caps, so a day of mostly sports can stay under 5.
+- 🆕 **Tie-break ends on cluster id.** After score, distinct source count (by source name, not item count) and newest item time, equal clusters order by cluster id, so the order is deterministic but arbitrary there.
+- 🆕 **A cluster that score dropped (`refused`) gets no select line.** It already has score's `refused` line, and the README's select decisions have no value for it, so "select writes one line for every cluster" means every scored cluster.
+- 🆕 **Select is not atomic with its state file.** Its log lines are appended just before `state/select.json` is written; a crash in that gap makes the restart select again and append a second set of select lines (same as fetch).
+- 🆕 **`is_update` follows `continues`.** Score already clears a `continues` that names none of yesterday's stories, so select trusts it; a wrong `continues` with a new fact shows an Update label on a fresh story.
