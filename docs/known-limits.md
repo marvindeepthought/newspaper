@@ -105,6 +105,15 @@
 - 🆕 **"Last card seen" is the newest `card_shown` by `ts`**; two in the same millisecond tie on `event_id`, so the reopen position could pick either.
 - 🆕 **The A1a deck is minimal**: swipe left to advance and progress only. Stepping back, taps, flip, the Update label, Save, Read original and the end card are A2's.
 
+## Deck, card and end card (`app/src/Deck.tsx`, `app/src/deck-logic.ts`), added by A2 🆕
+
+- 🆕 **Stepping back from the end card logs no `card_back`**: the end card has no story, and `card_back` needs a `story_id`. The last card's `card_shown` records the step.
+- 🆕 **The end card is not remembered as a position**: reopening after reaching it shows the last card, not the end card.
+- 🆕 **`cards_seen` is distinct positions with a `card_shown` for that edition date**, across sessions that day; `active_seconds` sums the gaps between that date's events from the first `card_shown`, each capped at 2 minutes, with time after `app_background` not counted (PRD §3).
+- 🆕 **`end_card_shown` is logged every time the end card shows** (step back, then forward again logs it again); `export_prompt_shown` is always false until A5 adds the export line.
+- 🆕 **Save on the card is A3's**: the card has no Save button until A3.
+- 🆕 **No keyboard gestures**: flip and stepping are pointer-only; A6's accessibility check may need keyboard controls.
+
 ## Pending list and test engines, added 10 Dec 🆕
 
 - 🆕 **Local e2e runs Chromium; CI runs WebKit.** Results can differ (criterion 19's early passes showed only on WebKit). CI is the authority; a builder must read the CI app log, not just the local run.
