@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Edition, Story } from "./edition";
 import { logEvent } from "./events";
+import { throwIfForcedRenderError } from "./states";
 
 const SWIPE_PX = 50;
 
@@ -40,6 +41,7 @@ export function recalledPosition(editionDate: string): number | null {
 }
 
 export function Deck({ edition, startAt }: { edition: Edition; startAt: number }) {
+  throwIfForcedRenderError();
   const total = edition.stories.length;
   const [position, setPosition] = useState(Math.min(Math.max(startAt, 1), Math.max(total, 1)));
   const shownAt = useRef(Date.now());
