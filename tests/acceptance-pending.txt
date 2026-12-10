@@ -4,7 +4,7 @@
 # T1 (pipeline, tests/acceptance/pipeline/): seeded 2026-12-09
 criterion_1
 criterion_2
-criterion_3
+criterion_3 test_criterion_3_run_at_2337_utc_on_10_dec_publishes_edition_dated_11_dec
 criterion_4
 criterion_5
 criterion_6

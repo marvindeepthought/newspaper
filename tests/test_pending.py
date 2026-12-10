@@ -72,3 +72,18 @@ def test_title_line_matches_only_that_test(tmp_path: Path) -> None:
     assert is_pending("criterion_31 dismissed, the install hint never shows again", pending)
     assert not is_pending("criterion_31 opened from the Home Screen, no install hint shows", pending)
     assert not is_pending("test_criterion_31_anything", pending)
+
+
+def test_title_line_names_one_pytest_test(tmp_path: Path) -> None:
+    body = "def test_criterion_3_fetch():\n    pass\n\ndef test_criterion_3_publish():\n    raise NotImplementedError\n"
+    r = run(tmp_path, body, "criterion_3 test_criterion_3_publish\n")
+    assert r.returncode == 0, r.stdout
+    assert "1 passed, 1 xfailed" in r.stdout
+
+
+def test_pytest_title_line_needs_its_criterion() -> None:
+    from tests.pending import is_pending
+
+    assert is_pending("test_criterion_3_publish", {"criterion_3 test_criterion_3_publish"})
+    assert not is_pending("test_criterion_3_publish", {"criterion_4 test_criterion_3_publish"})
+    assert not is_pending("test_criterion_3_fetch", {"criterion_3 test_criterion_3_publish"})
