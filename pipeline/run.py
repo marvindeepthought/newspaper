@@ -77,6 +77,9 @@ from pathlib import Path
 
 from pipeline import stages
 from pipeline.fetch import edition_date
+from pipeline.health import EXIT_SOURCE_DOWN as EXIT_SOURCE_DOWN  # P9; re-exported
+from pipeline.health import EXIT_THIN as EXIT_THIN  # P9: published with 1 to THIN_BELOW - 1 stories
+from pipeline.health import THIN_BELOW  # PRD section 5.2 floor: fewer stories than this is a thin edition
 from pipeline.meter import CostCapError
 from pipeline.models import (
     ClusterOutput,
@@ -102,9 +105,6 @@ EXIT_EMPTY = 4  # 0 stories: `empty: 0 stories`, nothing published (P7)
 # as a 3-day Actions artifact (TDD section 6). Never under --out, which is committed.
 ARTIFACTS = Path("artifacts")
 EXIT_KILLED = 9
-EXIT_SOURCE_DOWN = 5  # P9
-EXIT_THIN = 6  # P9: published with 1 to THIN_BELOW - 1 stories
-THIN_BELOW = 5  # PRD section 5.2 floor: fewer stories than this is a thin edition
 
 DEFAULT_FROM = "select"  # `--rerun` without `--from` redoes select onward, reusing fetch, cluster, score
 # What a rerun copies from v<n>/ into v<n+1>/ for each reused stage, as paths inside the run folder.
@@ -246,7 +246,10 @@ def finish(ctx: RunContext, validated: ValidateOutput, published: PublishOutput)
     """After publishing: write the one-line `summary.txt` and return the exit code (module docstring,
     "The end of a run"). `validated` has no errors and at least one story; `<n>` is its story count.
     P8: n >= THIN_BELOW → `ok <n> stories`, EXIT_OK. P9 adds `thin <n> stories` (EXIT_THIN) and
-    `source-down: <ids>` (EXIT_SOURCE_DOWN; with a thin edition `source-down: <ids>; thin <n> stories`)."""
+    `source-down: <ids>` (EXIT_SOURCE_DOWN; with a thin edition `source-down: <ids>; thin <n> stories`).
+    P9 contract (pipeline/health.py): `h = health.check(ctx, n)`, then `health.record(ctx, h)`,
+    `write_summary(ctx.out_dir, h.line())`, return `h.exit_code()`, for every n >= 1, so an edition
+    of 5 or more stories with a feed down exits 5 too."""
     stories = validated.edition.get("stories")
     n = len(stories) if isinstance(stories, list) else 0
     if n >= THIN_BELOW:
