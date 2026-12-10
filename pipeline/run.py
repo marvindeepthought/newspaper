@@ -11,23 +11,84 @@ run with exit 3 and `invalid: <first error>`, a valid edition with 0 stories wit
 `empty: 0 stories`, both before publishing; otherwise publish writes the edition. The summary
 line and exit after publishing (exits 0, 5 and 6) arrive with P8 and P9; until then a run that
 publishes ends `error: NotImplementedError: ...` (exit 1) after the edition file is written.
-`--rerun` and `--from` arrive with P8.
+
+P8 (run orchestration and resume; PRD sections 5.1 and 12 criteria 7 and 8; TDD sections 4 and 6;
+pipeline/README.md CLI, Run folder, Alert output). This is the contract P8's tests are written from:
+
+- **A run** is `python -m pipeline run ... --out <runs>/<date>/v1/`: version 1, `--out` is its folder.
+  Every stage runs in order through `run_stages`; state already in `--out` is reused (resume, below).
+- **Resume** (criterion 8; the 6:07 retry is the same command with the same `--out`). Fetch, cluster
+  and select reuse `state/<stage>.json` once it exists (final for the version); score and summarise
+  reuse their `score.jsonl` and `summary.jsonl` lines and send only clusters or stories with no line
+  yet; full text reuses `<artifacts>/full_text.json` when it covers exactly the selected stories.
+  Thin check and validate are code and always run again. So a restart after `--kill-after score`
+  makes no cluster or score call and resumes at summarise; a restart after publishing makes no model
+  call, leaves the published file as it is (P7) and writes the summary line again.
+- **The end of a run** (`finish`, after publish). `summary.txt` is one line and the exit code says
+  which (README "Alert output"): 5 or more stories in the published edition → `ok <n> stories`, exit
+  0 (P8). 1 to 4 stories (`thin <n> stories`, exit 6) and `source-down: ...` (exit 5) are P9's; until
+  P9, `finish` raises `NotImplementedError` for them, which ends the run `error: ...` (exit 1)
+  with the edition already published. `<n>` is the number of stories in the published edition.
+- **Budget** (TDD section 7). A `CostCapError` from the meter anywhere in the run stops it with exit 2
+  and `summary.txt` exactly `str(error)` (`cost-cap <run or month>: $<spent> + $<reserved> > $<cap>`),
+  before publishing, so nothing is published and `edition.json` is not written. Precedence: 2, then
+  3, then 4, then 1 (any other exception, `error: <type>: <message>`), then 5, 6, 0. `--kill-after`
+  is not an alert: exit 9, no `summary.txt`.
+- **`--rerun`** (`plan_rerun`, then `copy_reused`, then the same `run_stages`). `--out` names the
+  latest version's folder `<runs>/<date>/v<n>/` (`version_of`); the run is version `n + 1` in the
+  sibling folder `v<n+1>/`, which must not exist yet, and nothing in `v<n>/` is ever written. The
+  edition date still comes from `--now`. The stages before `--from <stage>` (default `select`, so
+  fetch, cluster and score) are the reused stages; their saved outputs are copied from `v<n>/` into
+  `v<n+1>/` before any stage runs (`REUSED_FILES`): `state/fetch.json`, `state/cluster.json`,
+  `score.jsonl`, `state/select.json`, `summary.jsonl`, and for full_text the artifact file
+  `artifacts/<date>/v<n>/full_text.json` to `artifacts/<date>/v<n+1>/full_text.json`. `log.jsonl`
+  rows whose `stage` is a reused stage with a state file (fetch, cluster, select) are copied too, in
+  order, because those stages don't run again and so don't log again; score's `refused`, thin_check's
+  `thin_source` and summarise's `summary_failed` rows are not copied, because those stages run again
+  on the copied lines and log again. Never copied: `cost.jsonl` (each rerun is a new run against the
+  $1 run cap; the month cap already counts every version's file), `summary.txt`, `edition.json`. The
+  stages from `--from` on then run as in a resume: a reused stage with a state file is read, not
+  run, and score and summarise send only what has no line (so a default rerun makes no cluster
+  call and no score call, unless version n left a cluster unscored). Publish writes
+  `<editions>/<date>.v<n+1>.json`; version n's file stays.
+- **`--from <stage>`** needs `--rerun`; alone it is an error (exit 1, nothing written). `--from
+  fetch` reuses nothing. `--from validate` and `--from publish` reuse up to summarise.
+- **Rerun errors** (`RerunError`): `--out` not named `v<n>` (n >= 1) or not a folder; a later
+  version `v<m>` (m > n) already beside it, including `v<n+1>`; a reused stage's state file
+  (`state/fetch.json`, `state/cluster.json`, `state/select.json`) missing in `v<n>/`. These are found
+  before anything is written: exit 1, an `error: RerunError: <message>` console line, and no file
+  written anywhere (no `summary.txt` in `v<n>/`, no `v<n+1>/`). A missing `score.jsonl`,
+  `summary.jsonl` or full-text artifact is not an error: that stage then sends or fetches what it
+  needs. Once `v<n+1>/` exists, any later failure writes its `summary.txt` there, never in `v<n>/`.
 """
 from __future__ import annotations
 
 import argparse
 import logging
-from datetime import datetime
+from collections.abc import Mapping
+from dataclasses import dataclass
+from datetime import date, datetime
 from pathlib import Path
 
 from pipeline import stages
 from pipeline.fetch import edition_date
-from pipeline.models import ClusterOutput, FetchOutput, FullTextOutput, Model, RunContext, SelectOutput
+from pipeline.models import (
+    ClusterOutput,
+    FetchOutput,
+    FullTextOutput,
+    Model,
+    PublishOutput,
+    RunContext,
+    SelectOutput,
+    ValidateOutput,
+)
 
 log = logging.getLogger("pipeline.run")
 
 STAGES = ("fetch", "cluster", "score", "select", "full_text", "thin_check", "summarise", "validate", "publish")
+EXIT_OK = 0  # `ok <n> stories`: published with at least THIN_BELOW stories (P8)
 EXIT_ERROR = 1
+EXIT_COST_CAP = 2  # the meter refused a call: `summary.txt` is `str(CostCapError)`, nothing published (P8)
 EXIT_INVALID = 3  # validate failed: `invalid: <first error>`, nothing published (P7)
 EXIT_EMPTY = 4  # 0 stories: `empty: 0 stories`, nothing published (P7)
 # The run's artifact folder for fetched article text, under the working directory (the repo root in
@@ -35,6 +96,39 @@ EXIT_EMPTY = 4  # 0 stories: `empty: 0 stories`, nothing published (P7)
 # as a 3-day Actions artifact (TDD section 6). Never under --out, which is committed.
 ARTIFACTS = Path("artifacts")
 EXIT_KILLED = 9
+EXIT_SOURCE_DOWN = 5  # P9
+EXIT_THIN = 6  # P9: published with 1 to THIN_BELOW - 1 stories
+THIN_BELOW = 5  # PRD section 5.2 floor: fewer stories than this is a thin edition
+
+DEFAULT_FROM = "select"  # `--rerun` without `--from` redoes select onward, reusing fetch, cluster, score
+# What a rerun copies from v<n>/ into v<n+1>/ for each reused stage, as paths inside the run folder.
+# full_text's output lives in the artifact folder (ARTIFACTS/<date>/v<n>/full_text.json), never the run
+# folder; thin_check, validate and publish save nothing and always run again.
+REUSED_FILES: Mapping[str, tuple[str, ...]] = {
+    "fetch": ("state/fetch.json",),
+    "cluster": ("state/cluster.json",),
+    "score": ("score.jsonl",),
+    "select": ("state/select.json",),
+    "summarise": ("summary.jsonl",),
+}
+STATE_STAGES = ("fetch", "cluster", "select")  # final once written; required in v<n>/ when reused
+FULL_TEXT_FILE = "full_text.json"  # in the run's artifact folder
+
+
+class RerunError(ValueError):
+    """`--rerun` can't start: a bad or not-latest `--out`, or a reused stage's state file missing.
+    Raised before anything is written (module docstring, "Rerun errors")."""
+
+
+@dataclass(frozen=True)
+class Rerun:
+    """A planned `--rerun` (module docstring): copy `reused` stages from `previous` into `out_dir`."""
+
+    previous: Path  # --out: <runs>/<date>/v<n>/, read only
+    out_dir: Path  # <runs>/<date>/v<n+1>/, the new run folder (doesn't exist when planned)
+    version: int  # n + 1
+    from_stage: str  # the first stage redone: --from, or DEFAULT_FROM
+    reused: tuple[str, ...]  # every stage before from_stage, in STAGES order
 
 
 class Killed(Exception):
@@ -48,13 +142,18 @@ def parse_now(value: str) -> datetime:
     return now
 
 
-def context(args: argparse.Namespace) -> RunContext:
+def context(args: argparse.Namespace, rerun: Rerun | None = None) -> RunContext:
+    """The RunContext for the CLI arguments. With a planned `rerun`, the version is `rerun.version`
+    and the run folder `rerun.out_dir`, and the artifact folder is `ARTIFACTS/<date>/v<version>`;
+    without, version 1 in `--out` (README: without `--rerun` the run is version 1)."""
+    if rerun is not None:
+        raise NotImplementedError("P8: a rerun's context (version n + 1 in v<n+1>/)")
     now = parse_now(args.now)
 
     def path(value: str | None) -> Path | None:
         return Path(value) if value else None
 
-    version = 1  # --rerun arrives with P8
+    version = 1
     return RunContext(
         now=now,
         edition_date=edition_date(now),
@@ -132,9 +231,42 @@ def run_stages(ctx: RunContext, kill_after: str | None = None) -> int:
     if not isinstance(stories, list) or not stories:
         write_summary(ctx.out_dir, "empty: 0 stories")
         return EXIT_EMPTY
-    stages.publish(ctx, validated)
+    published = stages.publish(ctx, validated)
     _checkpoint("publish", kill_after)
-    raise NotImplementedError("the summary line and exit after publishing arrive with P8 and P9")
+    return finish(ctx, validated, published)
+
+
+def finish(ctx: RunContext, validated: ValidateOutput, published: PublishOutput) -> int:
+    """After publishing: write the one-line `summary.txt` and return the exit code (module docstring,
+    "The end of a run"). `validated` has no errors and at least one story; `<n>` is its story count.
+    P8: n >= THIN_BELOW → `ok <n> stories`, EXIT_OK. P9 adds `thin <n> stories` (EXIT_THIN) and
+    `source-down: <ids>` (EXIT_SOURCE_DOWN; with a thin edition `source-down: <ids>; thin <n> stories`)."""
+    raise NotImplementedError("P8: the summary line and exit after publishing")
+
+
+def version_of(folder: Path) -> int:
+    """The version a run folder holds, from its name: `v1` → 1, `v12` → 12. Raises `RerunError` for
+    any other name (`v0`, `v`, `v01`, `1`, `latest`), with or without a trailing slash."""
+    raise NotImplementedError("P8: version_of")
+
+
+def plan_rerun(previous: Path, from_stage: str | None = None) -> Rerun:
+    """Plan `--rerun` from `previous` (`--out`, the latest version's folder `<runs>/<date>/v<n>/`).
+    Reads only; writes nothing. Returns `Rerun(previous, previous.parent / f"v{n + 1}", n + 1,
+    from_stage or DEFAULT_FROM, <the STAGES before it>)`. Raises `RerunError` when `previous` is not
+    an existing folder named `v<n>`, when any `v<m>` with m > n is beside it, or when a reused stage
+    in STATE_STAGES has no `state/<stage>.json` in `previous`; also for a `from_stage` not in STAGES."""
+    raise NotImplementedError("P8: plan_rerun")
+
+
+def copy_reused(rerun: Rerun, artifacts_root: Path) -> None:
+    """Create `rerun.out_dir` and copy into it what the reused stages saved in `rerun.previous`
+    (module docstring, "`--rerun`"): each REUSED_FILES path that exists, byte for byte; the
+    `log.jsonl` rows (in order, unchanged) whose `stage` is a reused STATE_STAGES stage; and, when
+    full_text is reused, `artifacts_root/v<n>/FULL_TEXT_FILE` to `artifacts_root/v<n+1>/` if it
+    exists. `artifacts_root` is `ARTIFACTS/<date>` (the edition date from `--now`). Never copies
+    `cost.jsonl`, `summary.txt`, `edition.json` or anything else. Never writes in `rerun.previous`."""
+    raise NotImplementedError("P8: copy_reused")
 
 
 def _full_text(ctx: RunContext, selected: SelectOutput, clusters: ClusterOutput) -> FullTextOutput:
@@ -164,17 +296,32 @@ def write_summary(out_dir: Path, line: str) -> None:
 
 
 def main(args: argparse.Namespace) -> int:
+    """Run the CLI (module docstring): exit 0 ok, 2 cost cap, 3 invalid, 4 empty, 9 killed, 1 any
+    other error (5 and 6 arrive with P9). `--from` without `--rerun`, and any error while planning a
+    rerun (before `v<n+1>/` exists), exit 1 with a console `error:` line and write no file."""
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
-    if args.rerun or args.from_stage:
-        log.error("--rerun and --from arrive with P8")
+    if args.from_stage and not args.rerun:
+        log.error("error: --from needs --rerun")
         return EXIT_ERROR
-    out_dir = Path(args.out)
+    rerun: Rerun | None = None
+    if args.rerun:
+        try:
+            rerun = plan_rerun(Path(args.out), args.from_stage)
+            day: date = edition_date(parse_now(args.now))
+        except Exception as e:
+            log.error("error: %s: %s", type(e).__name__, e)
+            return EXIT_ERROR
+    out_dir = rerun.out_dir if rerun is not None else Path(args.out)
     try:
-        ctx = context(args)
+        if rerun is not None:
+            copy_reused(rerun, ARTIFACTS / day.isoformat())
+        ctx = context(args, rerun)
         return run_stages(ctx, args.kill_after)
     except Killed as k:
         log.warning("killed after %s (--kill-after)", k)
         return EXIT_KILLED
+    # P8: a CostCapError is caught here first: `write_summary(out_dir, str(e))`, EXIT_COST_CAP
+    # (module docstring, "Budget"). Until then it ends the run as below, `error: CostCapError: ...`.
     except Exception as e:
         log.exception("run failed")
         write_summary(out_dir, f"error: {type(e).__name__}: {e}")
