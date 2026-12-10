@@ -35,13 +35,18 @@ CLI (stdout carries only the result, so the workflow can capture it):
         prints the preview branch name; exit 0, or 2 for a number that isn't a whole number >= 1
     python -m pipeline.preview sample-editions --now <ts> --out <dir> [--days <n>]
         writes <date>.v1.json for each of the n IST dates from --now's (default SAMPLE_DAYS);
-        --out must not exist or be empty; prints the folder; exit 0, or 2 on bad arguments
+        --out must not exist or be empty; prints the folder; exit 0, or 2 on bad arguments (a --now
+        without a UTC offset, --days below 1, or an --out that exists and isn't an empty folder);
+        nothing is written on exit 2
 """
 from __future__ import annotations
 
+import argparse
+import hashlib
+import json
 import re
 import sys
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -57,6 +62,63 @@ EXIT_OK = 0
 EXIT_USAGE = 2
 
 
+IST = timezone(timedelta(hours=5, minutes=30))  # the app's and the edition's date zone (PRD 5.3)
+
+# The sample stories, highest score first. Plainly invented: no real event, person or outlet.
+_FILLER = (
+    "This is placeholder text written for app previews only. It describes no real event, quotes no "
+    "real person and links to no real outlet, so the deck can be tried on a phone before a merge. "
+    "The real edition replaces it each morning."
+)
+_STORIES: tuple[tuple[str, str, str | None, str, int, bool, str], ...] = (
+    (
+        "Sample: City council approves a new riverside cycling path",
+        "The council of an invented city voted to build a riverside cycling path linking two parks.",
+        "A sample why line, shown under the summary on a full card.",
+        "India", 9, False, "riverside-path",
+    ),
+    (
+        "Sample: Two made-up nations agree on a shared weather network",
+        "Two fictional countries signed an agreement to share readings from their weather stations.",
+        "A sample why line for a world story, long enough to wrap once.",
+        "World", 8, True, "weather-network",
+    ),
+    (
+        "Sample: Imaginary tea company reports a quieter quarter",
+        "An imaginary tea company said its sales were flat this quarter after a wet harvest season.",
+        "A sample why line for a business story.",
+        "Business", 7, False, "tea-quarter",
+    ),
+    (
+        "Sample: Open-source phone keyboard adds three more languages",
+        "A pretend open-source keyboard project added support for three more languages this week.",
+        "A sample why line for a technology story.",
+        "Tech", 7, False, "keyboard-languages",
+    ),
+    (
+        "Sample: Students track a comet from a school rooftop",
+        "Students at a fictional school photographed a faint comet over several clear nights.",
+        None,  # the thin card: no why line
+        "Science", 6, False, "rooftop-comet",
+    ),
+    (
+        "Sample: Village cricket side wins its first league title",
+        "A made-up village cricket team won its local league for the first time in its history.",
+        "A sample why line for a sports story.",
+        "Sports", 6, False, "village-cricket",
+    ),
+)
+
+
+def _story_id(slug: str) -> str:
+    return hashlib.sha256(f"sample:{slug}".encode()).hexdigest()[:16]
+
+
+def _check_aware(value: datetime, name: str) -> None:
+    if not isinstance(value, datetime) or value.utcoffset() is None:
+        raise ValueError(f"{name} must be a datetime with a UTC offset, got {value!r}")
+
+
 def preview_branch(pr_number: int) -> str:
     """The Pages branch for pull request `pr_number`: `pr-<pr_number>` (`37` -> `pr-37`).
 
@@ -64,7 +126,16 @@ def preview_branch(pr_number: int) -> str:
     would make a name longer than `MAX_BRANCH_CHARS`. Every name returned matches `PREVIEW_BRANCH`,
     so it is never `pipeline.deploy.PRODUCTION_BRANCH`.
     """
-    raise NotImplementedError("O4: preview_branch")
+    if isinstance(pr_number, bool) or not isinstance(pr_number, int):
+        raise ValueError(f"PR number must be an int, got {pr_number!r}")
+    if pr_number < 1:
+        raise ValueError(f"PR number must be 1 or more, got {pr_number}")
+    name = f"{PREVIEW_BRANCH_PREFIX}{pr_number}"
+    if len(name) > MAX_BRANCH_CHARS:
+        raise ValueError(f"preview branch {name[:12]}... is longer than {MAX_BRANCH_CHARS} characters")
+    if not PREVIEW_BRANCH.fullmatch(name):  # unreachable for an int >= 1; the second guard
+        raise ValueError(f"not a preview branch name: {name!r}")
+    return name
 
 
 def sample_edition(edition_date: date, published_at: datetime) -> dict[str, Any]:
@@ -80,7 +151,29 @@ def sample_edition(edition_date: date, published_at: datetime) -> dict[str, Any]
     `https://SAMPLE_HOST/...`. The same arguments always give an equal dict; only the dates differ
     between days.
     """
-    raise NotImplementedError("O4: sample_edition")
+    if isinstance(edition_date, datetime) or not isinstance(edition_date, date):
+        raise ValueError(f"edition_date must be a date, got {edition_date!r}")
+    _check_aware(published_at, "published_at")
+    stories = [
+        {
+            "id": _story_id(slug),
+            "headline": headline,
+            "summary": f"{lead} {_FILLER}",
+            "why": why,
+            "topic": topic,
+            "score": score,
+            "is_update": is_update,
+            "sources": [{"name": "Example Sample Desk", "url": f"https://{SAMPLE_HOST}/sample/{slug}"}],
+        }
+        for headline, lead, why, topic, score, is_update, slug in _STORIES[:SAMPLE_STORIES]
+    ]
+    return {
+        "schema_version": 1,
+        "edition_date": edition_date.isoformat(),
+        "edition_version": 1,
+        "published_at": published_at.isoformat(),
+        "stories": stories,
+    }
 
 
 def write_sample_editions(out: Path, now: datetime, days: int = SAMPLE_DAYS) -> list[Path]:
@@ -92,12 +185,71 @@ def write_sample_editions(out: Path, now: datetime, days: int = SAMPLE_DAYS) -> 
     doesn't exist. Raises `ValueError` if `days` is below 1 or `now` has no offset, and
     `FileExistsError` if `out` exists and is not an empty folder; nothing is written then.
     """
-    raise NotImplementedError("O4: write_sample_editions")
+    _check_aware(now, "now")
+    if isinstance(days, bool) or not isinstance(days, int) or days < 1:
+        raise ValueError(f"days must be a whole number of 1 or more, got {days!r}")
+    if out.exists() and (not out.is_dir() or any(out.iterdir())):
+        raise FileExistsError(f"{out} exists and is not an empty folder")
+    first = now.astimezone(IST).date()
+    editions = [sample_edition(first + timedelta(days=i), now) for i in range(days)]
+    out.mkdir(parents=True, exist_ok=True)
+    paths = []
+    for edition in editions:
+        path = out / f"{edition['edition_date']}.v1.json"
+        path.write_text(json.dumps(edition, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        paths.append(path)
+    return paths
+
+
+_WHOLE_NUMBER = re.compile(r"^[0-9]+$")
+
+
+def _parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="python -m pipeline.preview",
+                                description="App-PR preview helpers: the branch name and sample editions.")
+    sub = p.add_subparsers(dest="command", required=True)
+    b = sub.add_parser("branch", help="print the preview branch name for a PR number")
+    b.add_argument("--pr", required=True, help="the pull request number")
+    s = sub.add_parser("sample-editions", help="write sample editions for a preview")
+    s.add_argument("--now", required=True, help="ISO time with a UTC offset")
+    s.add_argument("--out", required=True, help="folder to write; must not exist or be empty")
+    s.add_argument("--days", default=str(SAMPLE_DAYS), help=f"how many IST dates (default {SAMPLE_DAYS})")
+    return p
+
+
+def _usage(message: str) -> int:
+    print(f"preview: usage: {message}", file=sys.stderr)
+    return EXIT_USAGE
 
 
 def main(argv: list[str]) -> int:
     """Run the CLI in the module docstring; returns its exit code."""
-    raise NotImplementedError("O4: main")
+    try:
+        args = _parser().parse_args(argv)
+    except SystemExit as e:
+        return e.code if isinstance(e.code, int) else EXIT_USAGE
+    if args.command == "branch":
+        if not (args.pr.isascii() and _WHOLE_NUMBER.fullmatch(args.pr)):
+            return _usage(f"--pr must be a whole number of 1 or more, got {args.pr!r}")
+        try:
+            name = preview_branch(int(args.pr))
+        except ValueError as e:
+            return _usage(str(e))
+        print(name)
+        return EXIT_OK
+    try:
+        now = datetime.fromisoformat(args.now)
+    except ValueError:
+        return _usage(f"--now is not an ISO time: {args.now!r}")
+    if not (args.days.isascii() and _WHOLE_NUMBER.fullmatch(args.days)):
+        return _usage(f"--days must be a whole number of 1 or more, got {args.days!r}")
+    out = Path(args.out)
+    try:
+        write_sample_editions(out, now, int(args.days))
+    except (ValueError, FileExistsError) as e:
+        return _usage(str(e))
+    print(out)
+    return EXIT_OK
 
 
 if __name__ == "__main__":
