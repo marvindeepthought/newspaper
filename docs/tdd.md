@@ -324,7 +324,7 @@ What it asks of you: about 80 more labels, roughly 3 sittings, and 20 summary gr
 | Before 7 AM, Delayed, retry, unreadable file, offline, error | `states.spec.ts` | Playwright | none |
 | Version pinning, midnight rollover, phone in UTC−5 | `time.spec.ts` | Playwright, mocked clock and zone | none |
 | Saves, Clear all, Undo, Read original, Update label, install hint | `saved.spec.ts`, `card.spec.ts` | Playwright | none |
-| Events stored once with every 8.2 field; stats measures | `events.spec.ts`, `stats.test.ts` | Playwright, Vitest | none |
+| Events stored once with every 8.2 field; stats measures | `events.spec.ts`, 🆕 `stats.spec.ts` (end to end, his 9 Dec card) | Playwright | none |
 | Export to the share sheet; export reminder | `export.spec.ts` | Playwright with `navigator.share` stubbed | the real share sheet: you, at install |
 | Under 100 KB, first card in 1 second, accessibility scan | `budget.spec.ts` with axe-core | Playwright, throttled | text size and VoiceOver: you, at install |
 | Scoring bar, summary spot-check | `pipeline/eval/` | eval | your review of the 20 summaries is optional |

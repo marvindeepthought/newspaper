@@ -85,7 +85,7 @@
 - `storage.ts` stays a stub until the A issues build persistence and the storage report (A4).
 - End-to-end tests ran on Chromium only in the agents' cloud session; CI runs the configured browsers.
 - `npm audit` reports moderate advisories in build-time glob/minimatch pulled in by workbox-build; nothing ships to the phone. Revisit when vite-plugin-pwa updates.
-- TDD §5 logs the `persist()` answer, but PRD §8.1 has no event for it yet; A4 needs his call.
+- 🆕 TDD §5 logs the `persist()` answer; PRD §8.1 now has `storage_persist` {granted} for it (his 9 Dec card), built by A4.
 
 ## Usage analysis (`pipeline/analysis/`), added by P10 🆕
 
