@@ -107,7 +107,7 @@ SUMMARY_MIN_WORDS = 50
 SUMMARY_MAX_WORDS = 70
 WHY_MAX_WORDS = 45
 # A story whose source text has fewer words than this is thin for summarise: its why is null.
-# Stories under 40 words never get here (thin check, P5). Pending the owner's card on the number.
+# Stories under 40 words never get here (thin check, P5). Locked 10 Dec (docs/decisions.md).
 WHY_MIN_WORDS = 60
 
 
