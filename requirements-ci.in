@@ -6,3 +6,4 @@ mypy
 pydantic==2.*
 jsonschema==4.*
 types-jsonschema
+rapidfuzz==3.*

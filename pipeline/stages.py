@@ -4,6 +4,7 @@ Order: fetch → cluster → score → select → full_text → thin_check → s
 """
 from __future__ import annotations
 
+from pipeline import cluster as cluster_stage
 from pipeline import fetch as fetch_stage
 from pipeline.models import (
     ClusterOutput,
@@ -27,8 +28,9 @@ def fetch(ctx: RunContext) -> FetchOutput:
 
 
 def cluster(ctx: RunContext, fetched: FetchOutput) -> ClusterOutput:
-    """Group items about the same event (P2)."""
-    raise NotImplementedError
+    """Group items about the same event: one model call, split only above the 80K-token request
+    cap and merged across splits in code, falling back to headline similarity (P2)."""
+    return cluster_stage.run(ctx, fetched)
 
 
 def score(ctx: RunContext, clusters: ClusterOutput) -> ScoreOutput:
