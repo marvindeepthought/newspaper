@@ -109,7 +109,7 @@
 
 - 🆕 **Offline does not retry on the `online` event.** PRD 8.1 lists only timer, return and pull as `edition_retry` triggers, so the Offline state waits for the 5-minute timer, a return or a pull-down. Back online, the edition can take up to 5 minutes to appear on its own.
 - 🆕 **A server that answers but not with 200 or 404 (a 5xx, or the 3-second timeout) shows Delayed**, and its retry logs `still_missing`, the same as a 404.
-- 🆕 **The Error state covers render errors in the deck and failures while opening or loading** (IndexedDB). Errors thrown in event handlers or unhandled promise rejections elsewhere are not caught and not logged as `client_error`.
+- 🆕 **The Error state covers render errors in the deck and failures while opening or loading** (IndexedDB). 🆕 Errors thrown elsewhere (event handlers, unhandled promise rejections) don't show Error; since A7 they are logged as `client_error` (section A7).
 - 🆕 **`edition_state_shown` is logged when the state changes and on each return to the app**, not on every timer or pull retry that keeps the same state; `retry_count` is the retries made for that IST date so far, reset when the date changes or the page reloads.
 - 🆕 **A retry shows the Loading placeholder while it fetches** (up to the 3-second timeout), then the state again, so the Delayed text blinks on each retry. This makes the shown state always follow the retry's answer and its `edition_retry` row.
 - 🆕 **The retry timer restarts whenever a state is shown** (each retry included), and skips a tick while the page is hidden; the return retry restarts it.
@@ -127,7 +127,7 @@
 
 ## Stats, export and export reminder (`app/src/Stats.tsx`, `app/src/export.ts`, `app/src/App.tsx`), added by A5 🆕
 
-- 🆕 **`screen_view` is logged when you leave Stats with Back**, carrying the seconds spent there. Leaving any other way (closing the app, a reload) logs none for that visit.
+- 🆕 **`screen_view` is logged when you leave Stats**, with Back or (🆕 since A7) by going to the background, carrying the seconds spent there (section A7).
 - 🆕 **The share sheet is called after an IndexedDB read**, so the file holds every event at the tap. iOS asks for a user gesture to open the share sheet; whether it still counts after that short read is checked on the phone at install (L1). If iOS refuses, the tap logs `client_error` (where `export`) and nothing is exported.
 - 🆕 **A cancelled share sheet logs no `export`**, so the last export date and the end card's line stay as they were. Sharing then failing to save the file on the phone can't be seen by the app and counts as an export.
 - 🆕 **Without a share sheet that takes files** (desktop browsers), Export downloads the same file and logs `export`.
@@ -137,8 +137,8 @@
 
 ## Saved (`app/src/Saved.tsx`, Save on the card in `app/src/Deck.tsx`), added by A3 🆕
 
-- 🆕 Saved's `screen_view` is logged when you leave with Back, carrying the seconds spent there. A visit that ends with the app closed or killed on Saved logs none.
-- 🆕 The deck stays mounted (hidden) under Saved, so its card, side and timers survive the visit; the card's Save state is re-read on return. Its timers keep running, so the next `card_advance` `dwell_ms` (and `end_card_shown` `active_seconds`) include time spent on Saved.
+- 🆕 Saved's `screen_view` is logged when you leave with Back or (🆕 since A7) go to the background, carrying the seconds spent there (section A7).
+- 🆕 The deck stays mounted (hidden) under Saved, so its card and side survive the visit; the card's Save state is re-read on return. 🆕 Since A7 `dwell_ms` pauses while Saved or Stats is open; `end_card_shown` `active_seconds` still counts that time (section A7).
 - 🆕 Undo covers the last removal only: a second Remove within 5 seconds makes the first final. Clear all can't be undone; its dialog says so.
 - 🆕 The header holds the Stats and Saved buttons. The PRD's header date is not built (`header-date` has no owning issue yet).
 - 🆕 `saved.spec.ts` (criteria 17 and 30) once found Save with a non-exact name that also matched the header's Saved button; the test author added `exact: true` in this PR (owner label needed), so both criteria pass and are off the pending list.
@@ -154,6 +154,14 @@
 - 🆕 **Still no keyboard or VoiceOver way to step or flip cards.** Axe and the label check pass, but the card is pointer-only: a VoiceOver double-tap lands in the middle third and flips, and nothing advances. Adding buttons or keys changes PRD 8.1's `method` values (`swipe`, `tap`), which is a spec change; not built. Check with VoiceOver at install.
 - 🆕 **The 1-second first-card check throttles only on Chromium** (the local run). WebKit in CI has no throttling API, so there it is an unthrottled timing.
 - 🆕 **A6 also made criterion 19's install-hint event test pass**, so its title line left the pending list here, though criterion 19 is A7's (strict expected failures would otherwise turn CI red).
+
+## Event completeness (`app/src/App.tsx`, `app/src/Deck.tsx`), added by A7 🆕
+
+- 🆕 **Every PRD 8.1 event is logged where its action exists**; the PR maps each to its code. Criterion 19's tests all passed before A7 (A1b, A2, A3, A5 and A6 each cleared their titles), so A7 removed no pending lines.
+- 🆕 **`screen_view` is logged when a screen stops being in view**: on moving to another screen, or on going to the background (just before `app_background`, at the same or an earlier ms). `deck` covers whatever the deck screen shows, edition states included. `seconds` restarts on each return, so one visit split by the background gives two rows. A reload or a kill that fires no `visibilitychange` logs none for that visit, and on iOS a write started as the app hides may not finish.
+- 🆕 **`dwell_ms` counts only time in view**: Saved, Stats and the background pause it. `end_card_shown` `active_seconds` and the Stats minutes still count time on Saved and Stats, because PRD 8.3 measures foreground time; the extra `screen_view` rows split long gaps, so a visit over 2 minutes can add up to 2 minutes more than before.
+- 🆕 **Uncaught errors and unhandled rejections log `client_error`** (`where` `window` or `promise`), at most 10 per open of the app so a loop can't fill the store. They don't show the Error state. Errors in other tabs, the service worker, or a failed event write itself are not logged.
+- 🆕 **Still no `card_back` from the end card** (A2's limit, kept): `card_back` needs a `story_id`, and the end card has none. A field change would be a spec change.
 
 ## Pending list and test engines, added 10 Dec 🆕
 

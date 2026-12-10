@@ -67,5 +67,8 @@ test("A5 after an export from the end card's line, Back shows the end card witho
   await expect(page.getByTestId("end-card")).toBeVisible();
   await expect(page.getByTestId("end-card-count")).toHaveText("2 of 2");
   await expect(page.getByTestId("export-reminder")).toHaveCount(0);
-  await expect.poll(async () => (await readEvents(page)).filter((r) => r.name === "screen_view").length).toBe(1);
+  // A7 also logs screen_view for the deck when the line opens Stats; one for Stats on Back.
+  await expect
+    .poll(async () => (await readEvents(page)).filter((r) => r.name === "screen_view" && (r.fields as { screen: string }).screen === "stats").length)
+    .toBe(1);
 });
