@@ -45,7 +45,12 @@ export function cardsSeen(events: readonly EventRecord[], editionDate: string): 
  * each capped at 2 minutes, with time after an `app_background` not counted.
  */
 export function activeSeconds(events: readonly EventRecord[], editionDate: string, now: number): number {
-  const mine = events.filter((e) => e.edition_date === editionDate).sort((a, b) => a.ts - b.ts);
+  // At the same ms, app_background sorts last: the screen_view logged as the app
+  // leaves shares its time, and the gap after app_background must stay uncounted.
+  const bgLast = (e: EventRecord) => (e.name === "app_background" ? 1 : 0);
+  const mine = events
+    .filter((e) => e.edition_date === editionDate)
+    .sort((a, b) => a.ts - b.ts || bgLast(a) - bgLast(b));
   const start = mine.findIndex((e) => e.name === "card_shown");
   if (start < 0) return 0;
   let ms = 0;
