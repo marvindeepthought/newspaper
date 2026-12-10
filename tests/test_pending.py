@@ -87,3 +87,21 @@ def test_pytest_title_line_needs_its_criterion() -> None:
     assert is_pending("test_criterion_3_publish", {"criterion_3 test_criterion_3_publish"})
     assert not is_pending("test_criterion_3_publish", {"criterion_4 test_criterion_3_publish"})
     assert not is_pending("test_criterion_3_fetch", {"criterion_3 test_criterion_3_publish"})
+
+
+def test_directory_of_entry_files_is_read(tmp_path: Path) -> None:
+    from tests.pending import load_pending
+
+    d = tmp_path / "acceptance-pending"
+    d.mkdir()
+    (d / "criterion_07.txt").write_text("criterion_07\n")
+    (d / "criterion_3--x.txt").write_text("criterion_3 test_criterion_3_x\n")
+    (d / "notes.md").write_text("criterion_99\n")
+    assert load_pending(d) == {"criterion_07", "criterion_3 test_criterion_3_x"}
+
+
+def test_repo_pending_directory_loads() -> None:
+    from tests.pending import PENDING_FILE, load_pending
+
+    assert PENDING_FILE.is_dir()
+    load_pending()  # parses; may be empty once every entry has passed

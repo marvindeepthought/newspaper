@@ -1,0 +1,1 @@
+criterion_32 last export 8 days ago: the end card shows the export line, it opens Stats, and after an export it is gone
