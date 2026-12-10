@@ -6,7 +6,7 @@ import { openDb, STORES } from "./db";
 import type { Edition } from "./edition";
 import { logEvent, setEventEditionDate } from "./events";
 import { loadEdition } from "./load";
-import { getEvents } from "./storage";
+import { getEvents, requestPersistenceOnFirstRun } from "./storage";
 import { inEditionWindow, istDate } from "./time";
 
 export const BEFORE_7_TEXT = "Next edition at 7 AM.";
@@ -94,6 +94,9 @@ export function App() {
       const db = await openDb();
       const firstRun = (await db.count(STORES.events)) === 0;
       await logEvent("app_open", { first_run: firstRun, standalone: isStandalone() });
+      // TDD 5: ask for persistent storage once, on first run, and log the answer.
+      // Only after app_open, so its storage_persist row can't make first_run false.
+      void requestPersistenceOnFirstRun().catch(() => {});
       await check();
     })();
 
