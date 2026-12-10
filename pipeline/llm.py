@@ -64,7 +64,7 @@ def make_meter(ctx: RunContext, transport: Transport | None = None) -> Meter:
         else:
             transport = AnthropicTransport()
     return Meter(out_dir=ctx.out_dir, prices=load_prices(PRICES_FILE), transport=transport,
-                 clock=lambda: datetime.now(UTC))
+                 clock=lambda: datetime.now(UTC), extra_cost_roots=ctx.month_cost_dirs)
 
 
 def source_block(name: str, text: str) -> str:

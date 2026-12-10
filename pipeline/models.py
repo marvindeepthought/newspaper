@@ -39,6 +39,9 @@ class RunContext(Model):
     # None keeps the text in memory only.
     artifacts_dir: Path | None = None
     out_dir: Path  # run folder: state/, score.jsonl, summary.jsonl, log.jsonl, cost.jsonl
+    # 🆕 O5 (--month-costs, repeatable, in order): more folders whose cost.jsonl count toward the
+    # month cap (fetched dev artifacts; data/runs/ in a dev run). Passed as Meter(extra_cost_roots=).
+    month_cost_dirs: tuple[Path, ...] = ()
 
 
 class FeedItem(Model):

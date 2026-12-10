@@ -385,12 +385,25 @@ def _anthropic() -> Any:
     return anthropic
 
 
+def _api_key(environ: Mapping[str, str]) -> str:
+    """The key the client is built with (O5 key rule, owner's card of 10 Dec): `ANTHROPIC_API_KEY`
+    (the live key, read only by daily.yml), or else `ANTHROPIC_API_KEY_DEV` (the test key, set only
+    by dev-run.yml, because the guard refuses any other workflow that names the live variable). An
+    empty variable counts as unset. Both set → MeterError, so a job can never be unsure which
+    workspace it bills; neither set → MeterError. No error message carries a key."""
+    live = environ.get("ANTHROPIC_API_KEY", "")
+    dev = environ.get("ANTHROPIC_API_KEY_DEV", "")
+    if live and dev:
+        raise MeterError("both ANTHROPIC_API_KEY and ANTHROPIC_API_KEY_DEV are set; set exactly one")
+    if not (live or dev):
+        raise MeterError("ANTHROPIC_API_KEY (or ANTHROPIC_API_KEY_DEV) is missing or empty; no client built")
+    return live or dev
+
+
 def _build_client() -> Any:
     """The real client (AnthropicTransport's docstring). Builds nothing and raises MeterError
-    when ANTHROPIC_API_KEY is missing or empty. Opens no socket until a request is made."""
-    key = os.environ.get("ANTHROPIC_API_KEY", "")
-    if not key:
-        raise MeterError("ANTHROPIC_API_KEY is missing or empty; no client built")
+    when no key is set, or both are (`_api_key`). Opens no socket until a request is made."""
+    key = _api_key(os.environ)
     import anthropic
     import httpx2
 
@@ -425,8 +438,9 @@ class AnthropicTransport:
     whose retry hooks (`_should_retry`, `_should_retry_exception`) defer to `retry_allowed`,
     with exactly:
 
-    * `api_key=os.environ["ANTHROPIC_API_KEY"]`. The key comes from that environment variable
-      only: a missing or empty variable raises `MeterError` and no client is built. Passing the
+    * `api_key=os.environ["ANTHROPIC_API_KEY"]`, or 🆕 (O5) `os.environ["ANTHROPIC_API_KEY_DEV"]`
+      when the first is unset or empty (`_api_key`). The key comes from those variables only:
+      neither set, or both set, raises `MeterError` and no client is built. Passing the
       key explicitly stops the SDK from reading `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_PROFILE`,
       federation variables or a profile on disk (SDK 2.19 `Anthropic.__init__`: an explicit
       credential argument is total).
