@@ -10,9 +10,9 @@ Issue P8 criteria:
 The rest test the contract: version_of, plan_rerun and every RerunError, copy_reused, context, finish,
 the budget's exit 2, and `--from` without `--rerun`.
 
-Not tested here (pending the owner's decision): resuming a crashed rerun by taking the version from
-the --out folder name, and refusing a rerun whose --now date differs from the date folder. P9's
-outcomes (1 to 4 stories, source-down exits 5 and 6) are P9's tests.
+Tested in pipeline/tests/test_rerun_rules.py (the owner's card, 10 Dec), not here: resuming a crashed
+rerun by taking the version from the --out folder name, and refusing a rerun whose --now date differs
+from the date folder. P9's outcomes (1 to 4 stories, source-down exits 5 and 6) are P9's tests.
 
 Fixtures are synthetic: made-up words on a made-up host, never fetched article text. No test opens a
 socket (pytest-socket); every model reply is a recorded file written by the test.
