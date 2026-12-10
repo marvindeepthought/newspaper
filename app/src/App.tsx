@@ -5,11 +5,12 @@
 // and on pull-down; a render error shows Error, and pull-down retries.
 import { Component, type ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { Deck, recalledPosition } from "./Deck";
+import { BookmarkIcon, Deck, recalledPosition } from "./Deck";
 import { openDb, STORES } from "./db";
 import type { Edition } from "./edition";
 import { logEvent, setEventEditionDate, type EditionState, type RetryTrigger, type Screen } from "./events";
 import { loadEdition } from "./load";
+import { Saved } from "./Saved";
 import {
   BEFORE_7_TEXT,
   DELAYED_TEXT,
@@ -82,6 +83,8 @@ function isStandalone(): boolean {
 
 export function App() {
   const [view, setView] = useState<View>({ kind: "loading" });
+  /** Bumped on each return from Saved, so the deck's Save button re-reads its state. */
+  const [savedRev, setSavedRev] = useState(0);
   const viewRef = useRef<View>(view);
   const checking = useRef(false);
   const foregroundSince = useRef(Date.now());
@@ -248,18 +251,33 @@ export function App() {
     <main>
       {screen === "deck" && (
         <header class="app-header">
-          <button type="button" onClick={() => openScreen("stats")}>
+          <button type="button" class="header-button" onClick={() => openScreen("stats")}>
             Stats
+          </button>
+          <button type="button" class="header-button icon-button" onClick={() => openScreen("saved")}>
+            <BookmarkIcon filled={false} />
+            Saved
           </button>
         </header>
       )}
-      <div class="view" hidden={screen !== "deck"}>
+      {screen === "saved" && (
+        <Saved
+          onBack={() => {
+            // Saved logs its own screen_view on Back.
+            setSavedRev((n) => n + 1);
+            setScreen("deck");
+          }}
+        />
+      )}
+      {/* The deck stays mounted under Saved and Stats, so its card, side and timers survive the visit. */}
+      <div class="screen-slot" hidden={screen !== "deck"}>
         {view.kind === "deck" ? (
           <RenderBoundary onError={(error) => void fail("render", error)}>
             <Deck
               key={`${view.edition.edition_date}`}
               edition={view.edition}
               startAt={view.startAt}
+              savedRev={savedRev}
               onOpenStats={() => openScreen("stats")}
               exports={exports}
             />

@@ -74,22 +74,144 @@ main {
 .state-screen {
   touch-action: none;
 }
-/* Header, Stats and the export line (A5). */
-.view {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
+/* A3: header, Save on the card, the Saved screen. */
+.screen-slot {
+  display: contents;
 }
-.view[hidden] {
+.screen-slot[hidden] {
   display: none;
 }
-.app-header {
+/* Header, Stats and the export line (A5). */
+.app-header,
+.screen-header {
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
   padding: 8px 16px 0;
 }
+.screen-header {
+  justify-content: space-between;
+  padding: 0;
+}
+.screen-header h1 {
+  font-size: 1.2rem;
+  margin: 0;
+}
+.header-button,
+.saved-remove {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.icon-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.card {
+  position: relative;
+}
+.save-button {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  min-width: 44px;
+  min-height: 44px;
+  border: none;
+  background: transparent;
+  color: inherit;
+}
+.saved-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.saved-item {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid currentColor;
+  border-radius: 12px;
+}
+.saved-expand {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  padding: 0;
+}
+.saved-item-headline {
+  font-weight: 600;
+}
+.saved-item-meta {
+  font-size: 0.85rem;
+}
+.saved-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: stretch;
+}
+.saved-actions .read-original {
+  margin-top: 0;
+  text-align: center;
+}
+.saved-body {
+  grid-column: 1 / -1;
+}
+.saved-body h2 {
+  font-size: 1rem;
+}
+.saved-empty {
+  margin: auto;
+  text-align: center;
+}
+.undo-bar {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: Canvas;
+  color: CanvasText;
+  border: 1px solid currentColor;
+}
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, CanvasText 40%, transparent);
+}
+.dialog {
+  margin: 16px;
+  padding: 16px;
+  border-radius: 12px;
+  background: Canvas;
+  color: CanvasText;
+}
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
 .app-header h1 {
   flex: 1;
   margin: 0;

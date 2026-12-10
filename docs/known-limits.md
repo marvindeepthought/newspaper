@@ -82,7 +82,7 @@
 
 - The `events-append-only` ESLint rule matches the store name in the code, not types, so it misses a store handle passed through a function parameter. Reviews still check event writes.
 - The install id lives only in stored events (there is no settings store). An id read before the first event is kept for that session, but a restart with no events yet may make a new one.
-- 🆕 `storage.ts` has persistence and the storage report since A4; saved-list and export functions arrive with A3 and A5.
+- 🆕 `storage.ts` has persistence and the storage report since A4 and the saved store since A3; export functions arrive with A5.
 - End-to-end tests ran on Chromium only in the agents' cloud session; CI runs the configured browsers.
 - `npm audit` reports moderate advisories in build-time glob/minimatch pulled in by workbox-build; nothing ships to the phone. Revisit when vite-plugin-pwa updates.
 - 🆕 The `persist()` answer is logged once as `storage_persist` {granted} (his 9 Dec card; A4). Two tabs opened at the same moment on first run could each log it once; harmless for stats. 🆕 It is asked only after `app_open` is logged, because `first_run` is decided by an empty events store and an early `storage_persist` row made it false (reviewer, 10 Dec; `app/tests/e2e/a4-persist-order.spec.ts`). A phone that already has the app is asked once, on its first open after A4 ships, because "first run" here means no `storage_persist` row yet.
@@ -132,8 +132,16 @@
 - 🆕 **A cancelled share sheet logs no `export`**, so the last export date and the end card's line stay as they were. Sharing then failing to save the file on the phone can't be seen by the app and counts as an export.
 - 🆕 **Without a share sheet that takes files** (desktop browsers), Export downloads the same file and logs `export`.
 - 🆕 **The reminder counts IST calendar days** from the last `export` event (or, never exported, the earliest stored event) to today. It is worked out when the end card shows; an export from Stats hides it for the rest of the session.
-- 🆕 **The deck stays mounted, hidden, behind Stats**, so Back returns to the same card or end card. The header shows only the Stats button until A3 adds Saved.
+- 🆕 **The deck stays mounted, hidden, behind Stats**, so Back returns to the same card or end card. The header holds the Stats and Saved buttons.
 - 🆕 **Stats with no opened edition** shows the empty-state text in place of the numbers and dots, but still shows the earliest stored event, the last export and Export.
+
+## Saved (`app/src/Saved.tsx`, Save on the card in `app/src/Deck.tsx`), added by A3 🆕
+
+- 🆕 Saved's `screen_view` is logged when you leave with Back, carrying the seconds spent there. A visit that ends with the app closed or killed on Saved logs none.
+- 🆕 The deck stays mounted (hidden) under Saved, so its card, side and timers survive the visit; the card's Save state is re-read on return. Its timers keep running, so the next `card_advance` `dwell_ms` (and `end_card_shown` `active_seconds`) include time spent on Saved.
+- 🆕 Undo covers the last removal only: a second Remove within 5 seconds makes the first final. Clear all can't be undone; its dialog says so.
+- 🆕 The header holds the Stats and Saved buttons. The PRD's header date is not built (`header-date` has no owning issue yet).
+- 🆕 `saved.spec.ts` (criteria 17 and 30) once found Save with a non-exact name that also matched the header's Saved button; the test author added `exact: true` in this PR (owner label needed), so both criteria pass and are off the pending list.
 
 ## Pending list and test engines, added 10 Dec 🆕
 

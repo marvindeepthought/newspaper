@@ -30,7 +30,7 @@ test("criterion_17 card 2 saved survives a reload and is listed in Saved; Clear 
   await openDeck(page, context);
   await swipe(page, "left");
   await expect(page.getByTestId("card")).toHaveAttribute("data-position", "2");
-  const save = page.getByRole("button", { name: "Save" });
+  const save = page.getByRole("button", { name: "Save", exact: true });
   await expect(save).toHaveAttribute("aria-pressed", "false");
   await save.click();
   await expect(save).toHaveAttribute("aria-pressed", "true");
@@ -58,7 +58,7 @@ test("criterion_30 Undo within 5 seconds restores a removed saved item; Read ori
 
   // Remove, then Undo within the 5-second window. Assert the Save control first (expect
   // timeout, as criterion_17 does) so a missing control fails fast, not at the test timeout.
-  const save = page.getByRole("button", { name: "Save" });
+  const save = page.getByRole("button", { name: "Save", exact: true });
   await expect(save).toHaveAttribute("aria-pressed", "false");
   await save.click();
   await expect(save).toHaveAttribute("aria-pressed", "true");

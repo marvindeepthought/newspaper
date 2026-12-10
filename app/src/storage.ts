@@ -1,7 +1,7 @@
 // Reads and writes on the edition and saved stores, and reads of the events
 // store (TDD sections 4 and 5). The edition store and the events reads are
 // built (A1a); A4 adds the persistence request and the earliest stored event
-// date; the saved store stays a stub for A3.
+// date; A3 builds the saved store.
 import type { Edition, Story } from "./edition";
 import { openDb, STORES, type SavedRecord } from "./db";
 import { logEvent, type EventRecord } from "./events";
@@ -26,34 +26,53 @@ export async function putEdition(edition: Edition): Promise<void> {
   await tx.done;
 }
 
-/** Saves a card. Saving an already-saved story keeps one row. */
-export function saveStory(story: Story, editionDate: string, position: number): Promise<SavedRecord> {
-  void story;
-  void editionDate;
-  void position;
-  throw new Error("not implemented");
+/** Saves a card. Saving an already-saved story keeps one row (and its first saved_at). */
+export async function saveStory(story: Story, editionDate: string, position: number): Promise<SavedRecord> {
+  const db = await openDb();
+  const tx = db.transaction(STORES.saved, "readwrite");
+  const existing = await tx.store.get(story.id);
+  const record = existing ?? { story_id: story.id, story, edition_date: editionDate, position, saved_at: Date.now() };
+  if (!existing) await tx.store.add(record);
+  await tx.done;
+  return record;
+}
+
+/** The saved row for this story, if it is saved. */
+export async function getSaved(storyId: string): Promise<SavedRecord | undefined> {
+  const db = await openDb();
+  return db.get(STORES.saved, storyId);
 }
 
 /** Removes one saved story; resolves with the removed row (for Undo), or undefined. */
-export function unsaveStory(storyId: string): Promise<SavedRecord | undefined> {
-  void storyId;
-  throw new Error("not implemented");
+export async function unsaveStory(storyId: string): Promise<SavedRecord | undefined> {
+  const db = await openDb();
+  const tx = db.transaction(STORES.saved, "readwrite");
+  const existing = await tx.store.get(storyId);
+  if (existing) await tx.store.delete(storyId);
+  await tx.done;
+  return existing;
 }
 
 /** Puts back a row removed by unsaveStory (Undo), with its original saved_at. */
-export function restoreSaved(record: SavedRecord): Promise<void> {
-  void record;
-  throw new Error("not implemented");
+export async function restoreSaved(record: SavedRecord): Promise<void> {
+  const db = await openDb();
+  await db.put(STORES.saved, record);
 }
 
 /** Saved items, newest saved_at first. */
-export function listSaved(): Promise<SavedRecord[]> {
-  throw new Error("not implemented");
+export async function listSaved(): Promise<SavedRecord[]> {
+  const db = await openDb();
+  return (await db.getAllFromIndex(STORES.saved, "saved_at")).reverse();
 }
 
 /** Empties the saved store; resolves with how many rows were removed. */
-export function clearSaved(): Promise<number> {
-  throw new Error("not implemented");
+export async function clearSaved(): Promise<number> {
+  const db = await openDb();
+  const tx = db.transaction(STORES.saved, "readwrite");
+  const count = await tx.store.count();
+  await tx.store.clear();
+  await tx.done;
+  return count;
 }
 
 /** Every stored event, oldest first by ts. Read-only. */
