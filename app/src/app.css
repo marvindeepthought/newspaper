@@ -1,5 +1,8 @@
 :root {
   color-scheme: light dark;
+  /* PRD 10: text follows the iOS text-size setting (Dynamic Type). Safari reads
+     this keyword; other engines drop it and keep their default size. */
+  font: -apple-system-body;
   font-family: system-ui, -apple-system, sans-serif;
 }
 body {
@@ -295,4 +298,26 @@ main {
   clip: rect(0 0 0 0);
   white-space: nowrap;
   border: 0;
+}
+/* The Safari install hint (A6). */
+.install-hint {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 8px 16px 0;
+  padding: 12px;
+  border: 1px solid currentColor;
+  border-radius: 12px;
+}
+.install-hint-text {
+  flex: 1;
+}
+.install-hint-text p {
+  margin: 0;
+}
+.install-hint-title {
+  font-weight: 600;
+}
+.install-hint-steps {
+  font-size: 0.9rem;
 }

@@ -143,6 +143,18 @@
 - 🆕 The header holds the Stats and Saved buttons. The PRD's header date is not built (`header-date` has no owning issue yet).
 - 🆕 `saved.spec.ts` (criteria 17 and 30) once found Save with a non-exact name that also matched the header's Saved button; the test author added `exact: true` in this PR (owner label needed), so both criteria pass and are off the pending list.
 
+## Install hint, theme and accessibility (`app/src/InstallHint.tsx`, `app/src/App.tsx`, `app/src/app.css`), added by A6 🆕
+
+- 🆕 **The hint shows on the deck screen only**, above the card (or the state text), on every open in a Safari tab until dismissed (Locked 9 Dec). `install_hint_shown` is logged once per open, after `app_open`; a return from the background is not a new open, so it logs none. It hides while Saved or Stats is open and shows again on Back.
+- 🆕 **A dismissal is the `install_hint_dismissed` row.** If that write fails, the hint still hides and comes back on the next Safari open.
+- 🆕 **"Standalone" is read at each open** (`navigator.standalone` or the standalone display mode); a Safari tab and the Home Screen app keep separate storage on iOS, so dismissing in Safari doesn't carry over (and needn't: the installed app never shows the hint).
+- 🆕 **The iOS steps are text only** ("In Safari, tap Share, then Add to Home Screen."), no Share icon.
+- 🆕 **Text size follows Dynamic Type through `font: -apple-system-body`** on the root; sizes in `rem` scale with it. Only Safari reads it, so no test sees it: checked on the phone at install (TDD §12), with VoiceOver.
+- 🆕 **Light and dark follow the system through `color-scheme: light dark`** and system colours, as since A1a. `a6-theme.spec.ts` judges the theme from rendered pixels; it passed before A6's code, as the shell already followed the system.
+- 🆕 **Still no keyboard or VoiceOver way to step or flip cards.** Axe and the label check pass, but the card is pointer-only: a VoiceOver double-tap lands in the middle third and flips, and nothing advances. Adding buttons or keys changes PRD 8.1's `method` values (`swipe`, `tap`), which is a spec change; not built. Check with VoiceOver at install.
+- 🆕 **The 1-second first-card check throttles only on Chromium** (the local run). WebKit in CI has no throttling API, so there it is an unthrottled timing.
+- 🆕 **A6 also made criterion 19's install-hint event test pass**, so its title line left the pending list here, though criterion 19 is A7's (strict expected failures would otherwise turn CI red).
+
 ## Pending list and test engines, added 10 Dec 🆕
 
 - 🆕 **Local e2e runs Chromium; CI runs WebKit.** Results can differ (criterion 19's early passes showed only on WebKit). CI is the authority; a builder must read the CI app log, not just the local run.

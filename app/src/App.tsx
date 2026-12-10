@@ -9,6 +9,7 @@ import { BookmarkIcon, Deck, recalledPosition } from "./Deck";
 import { openDb, STORES } from "./db";
 import type { Edition } from "./edition";
 import { logEvent, setEventEditionDate, type EditionState, type RetryTrigger, type Screen } from "./events";
+import { InstallHint, shouldShowInstallHint } from "./InstallHint";
 import { loadEdition } from "./load";
 import { Saved } from "./Saved";
 import {
@@ -100,6 +101,24 @@ export function App() {
   const screenSince = useRef(Date.now());
   /** Exports made this session, so the end card drops its export line. */
   const [exports, setExports] = useState(0);
+  /** The Safari install hint (A6): shown on this open until dismissed. */
+  const [hint, setHint] = useState(false);
+
+  /** Shows the install hint on an open in a Safari tab unless it was ever dismissed; logs install_hint_shown once per open. */
+  async function offerInstallHint() {
+    if (!(await shouldShowInstallHint(isStandalone()))) return;
+    await logEvent("install_hint_shown", {});
+    setHint(true);
+  }
+
+  /** Dismiss: logs install_hint_dismissed, which keeps the hint away for good, then hides it. */
+  async function dismissInstallHint() {
+    try {
+      await logEvent("install_hint_dismissed", {});
+    } finally {
+      setHint(false);
+    }
+  }
 
   function openScreen(next: Screen) {
     screenSince.current = Date.now();
@@ -208,6 +227,7 @@ export function App() {
       // TDD 5: ask for persistent storage once, on first run, and log the answer.
       // Only after app_open, so its storage_persist row can't make first_run false.
       void requestPersistenceOnFirstRun().catch(() => {});
+      void offerInstallHint().catch(() => {});
       await check("open");
     })();
 
@@ -260,6 +280,7 @@ export function App() {
           </button>
         </header>
       )}
+      {screen === "deck" && hint && <InstallHint onDismiss={dismissInstallHint} />}
       {screen === "saved" && (
         <Saved
           onBack={() => {
