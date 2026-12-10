@@ -177,22 +177,31 @@ def test_month_window_month_start_refuses_a_naive_time() -> None:
 @pytest.mark.parametrize(
     ("now", "since"),
     [
-        (NOW, date(2026, 11, 30)),
-        (datetime(2027, 1, 5, 1, 0, tzinfo=UTC), date(2026, 12, 31)),
-        (datetime(2027, 3, 1, 0, 0, tzinfo=UTC), date(2027, 2, 28)),
-        (datetime(2026, 12, 1, 3, 0, tzinfo=IST), date(2026, 10, 31)),
+        (NOW, date(2026, 10, 31)),
+        (datetime(2027, 1, 5, 1, 0, tzinfo=UTC), date(2026, 12, 1)),
+        (datetime(2027, 3, 1, 0, 0, tzinfo=UTC), date(2027, 1, 29)),
+        (datetime(2026, 12, 1, 3, 0, tzinfo=IST), date(2026, 10, 1)),
     ],
     ids=["mid-december", "january", "march-first", "ist-1-dec-is-november"],
 )
-def test_month_window_runs_since_is_one_day_before_the_month(now: datetime, since: date) -> None:
+def test_month_window_runs_since_is_31_days_before_the_month(now: datetime, since: date) -> None:
+    """Review of PR 106: runs are listed by creation date, but a run created last month can be re-run this
+    month (GitHub allows a re-run up to 30 days after the run), and its new `dev-cost-<attempt>` artifact
+    holds this month's rows. 30 days, plus a day for a re-run that starts late on the last allowed day and
+    settles after midnight, is 31 days before the first of the month. Rows outside the month are still
+    dropped by their own `at` (month_usd)."""
     assert devcost.runs_since(now) == since
+
+
+def test_month_window_lookback_covers_the_30_day_rerun_window() -> None:
+    assert devcost.LOOKBACK >= timedelta(days=31)
 
 
 def test_month_window_run_listing_asks_for_runs_created_since_the_lookback_date() -> None:
     fake = FakeGitHub(runs=[run(7)])
     devcost.list_dev_runs(fake, REPO, NOW)
     [params] = fake.json_paths(RUNS_PATH)
-    assert params["created"] == ">=2026-11-30"
+    assert params["created"] == ">=2026-10-31"
     assert params["per_page"] == str(PER_PAGE) == "100"
     assert params["page"] == "1"
 
@@ -581,7 +590,7 @@ def cli(
 
 
 def test_cli_fetch_prints_files_and_month_dev_usd(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Two files; $0.10 + $0.20 in December; the $5 row on 30 Nov (lookback day) isn't December's."""
+    """Two files; $0.10 + $0.20 in December; the $5 row on 30 Nov (in the lookback) isn't December's."""
     z1 = make_zip({"cost.jsonl": cost_bytes(cost_line(0.1), cost_line(5.0, at="2026-11-30T22:00:00+00:00"))})
     z2 = make_zip({"cost.jsonl": cost_bytes(cost_line(0.2, at="2026-12-10T22:00:00+00:00"))})
     fake = FakeGitHub(
@@ -593,7 +602,7 @@ def test_cli_fetch_prints_files_and_month_dev_usd(tmp_path: Path, capsys: pytest
     assert code == 0, err
     assert out == ["dev-costs 2 $0.3000"]
     assert (tmp_path / "dev-costs" / "1-10" / "cost.jsonl").exists()
-    assert fake.json_paths(RUNS_PATH)[0]["created"] == ">=2026-11-30"
+    assert fake.json_paths(RUNS_PATH)[0]["created"] == ">=2026-10-31"
 
 
 def test_cli_fetch_with_no_dev_runs_prints_zero(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -626,3 +635,73 @@ def test_cli_fetch_now_without_an_offset_is_exit_1(tmp_path: Path, capsys: pytes
     code, _, err = cli(tmp_path, capsys, FakeGitHub(), now="2026-12-11T05:00:00")
     assert code == 1
     assert len(err) == 1 and err[0].startswith("error: "), err
+
+
+# -------------------------------------------------- criterion: re-runs of last month's runs (PR 106 review)
+
+
+class CreatedFilterGitHub(FakeGitHub):
+    """Like GitHub: the runs listing honours `created=>=YYYY-MM-DD` against each run's own `created_at`."""
+
+    def get_json(self, path: str, params: Mapping[str, str]) -> Mapping[str, object]:
+        if path != RUNS_PATH:
+            return super().get_json(path, params)
+        self.json_calls.append((path, dict(params)))
+        since = params.get("created", "")
+        assert since.startswith(">="), f"runs listed without a created>= filter: {dict(params)}"
+        keep = [r for r in self.runs if str(r["created_at"])[:10] >= since[2:]]
+        page, per = int(params.get("page", "1")), int(params.get("per_page", str(GITHUB_DEFAULT_PER_PAGE)))
+        return {"total_count": len(keep), "workflow_runs": keep[(page - 1) * per : page * per]}
+
+
+def created_run(run_id: int, created_at: str, attempt: int = 1) -> dict[str, Any]:
+    return {**run(run_id), "created_at": created_at, "run_attempt": attempt, "updated_at": "2026-12-09T10:00:00Z"}
+
+
+def rerun_fake() -> FakeGitHub:
+    """Run 7 was created 11 Nov ($0.40 in November) and re-run on 9 Dec ($0.25 in December, attempt 2).
+    Run 6 was created 20 Oct, too old to be re-run in December; its rows are October's."""
+    first = make_zip({"cost.jsonl": cost_bytes(cost_line(0.4, at="2026-11-11T01:00:00+00:00"))})
+    second = make_zip({"cost.jsonl": cost_bytes(cost_line(0.25, at="2026-12-09T10:00:00+00:00"))})
+    old = make_zip({"cost.jsonl": cost_bytes(cost_line(3.0, at="2026-10-20T01:00:00+00:00"))})
+    return CreatedFilterGitHub(
+        runs=[created_run(7, "2026-11-11T00:55:00Z", attempt=2), created_run(6, "2026-10-20T00:55:00Z")],
+        artifacts={
+            7: [artifact(71, "dev-cost-1", len(first)), artifact(72, "dev-cost-2", len(second))],
+            6: [artifact(61, "dev-cost-1", len(old))],
+        },
+        zips={71: first, 72: second, 61: old},
+    )
+
+
+def test_rerun_a_run_created_last_month_and_rerun_this_month_is_listed() -> None:
+    assert devcost.list_dev_runs(rerun_fake(), REPO, NOW) == [7]
+
+
+def test_rerun_last_months_run_has_its_new_attempt_fetched(tmp_path: Path) -> None:
+    out = tmp_path / "dev-costs"
+    written = devcost.fetch_dev_costs(rerun_fake(), REPO, NOW, out)
+    assert out / "7-72" / "cost.jsonl" in written, written
+
+
+def test_rerun_this_months_attempt_counts_and_last_months_rows_do_not(tmp_path: Path) -> None:
+    out = tmp_path / "dev-costs"
+    devcost.fetch_dev_costs(rerun_fake(), REPO, NOW, out)
+    assert devcost.month_usd([out], NOW) == pytest.approx(0.25)
+
+
+def test_rerun_cli_month_dev_usd_includes_the_rerun(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    code, out, err = cli(tmp_path, capsys, rerun_fake())
+    assert code == 0, err
+    assert out == ["dev-costs 2 $0.2500"]
+
+
+def test_rerun_on_the_first_of_the_month_a_run_from_31_days_back_is_listed() -> None:
+    """1 Dec 00:10 UTC: a run created 30 Oct can no longer be re-run, but one created 1 Nov 00:05 can (until
+    1 Dec 00:05), and its re-run's rows are December's."""
+    fake = CreatedFilterGitHub(
+        runs=[created_run(9, "2026-11-01T00:05:00Z"), created_run(8, "2026-10-30T23:00:00Z")],
+    )
+    got = devcost.list_dev_runs(fake, REPO, datetime(2026, 12, 1, 0, 10, tzinfo=UTC))
+    assert 9 in got
+    assert 8 not in got

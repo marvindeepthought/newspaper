@@ -11,6 +11,8 @@ does doesn't trip them; the guard's `LIVE_KEY` check runs on the raw text, as th
 from __future__ import annotations
 
 import re
+import shutil
+import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -311,3 +313,539 @@ def test_key_rule_the_dev_secret_goes_into_no_other_variable() -> None:
     for line in code_lines():
         if re.search(r"secrets\.ANTHROPIC_API_KEY_DEV", line):
             assert re.match(r"^\s*ANTHROPIC_API_KEY_DEV:", line), line
+
+
+# ---------------------------------------------------------------- DATA BRANCH MAY BE MISSING (review, PR 106)
+# The `data` branch first arrives with P8b and O2; `actions/checkout` fails on a missing ref, so the post-merge
+# criterion ("one owner-started run completes and uploads cost.jsonl") needs the job to probe for it first.
+#
+# Contract pinned here:
+# * A `run:` step with an `id:` probes the branch with `git ls-remote --exit-code --heads origin data` (or
+#   `refs/heads/data`), before the data checkout. Its script holds no `${{ }}` and it has no
+#   `continue-on-error`. It writes one output to `$GITHUB_OUTPUT` and exits 0 when git exits 0 (present) or 2
+#   (missing), the two values differing; any other git exit fails the step, so the job.
+# * The data checkout's `if:` reads `steps.<id>.outputs.<name>` (with `==`, `!=`, `fromJSON()` or `&&`):
+#   true when present, false when missing.
+# * `--month-costs data/runs/` reaches the target only when present; `--month-costs dev-costs/` always. Either
+#   the step holding the flag is gated by the same output in its `if:`, or it reads the output through its
+#   `env:` and adds the flag in shell; the second form is run here with `python` stubbed.
+# * Every other `run:` step that reads `data/` is gated the same way, so the missing case runs to the end.
+# * No `run:` script interpolates `inputs.*` or `github.event.*` (or branch names); values go through `env:`.
+#
+# The probe and the env-gated target step are run under bash with a fake `git` and `python` on PATH, in a
+# temp folder: no network, no real git, no model call.
+
+FIXED_NOW = "2026-12-11T05:00:00+05:30"
+INPUTS = {"target": "pipeline", "now": ""}
+GIT_PRESENT, GIT_MISSING = 0, 2
+UNTRUSTED = re.compile(r"\$\{\{[^}]*\b(inputs\.|github\.event\.|github\.head_ref|github\.ref_name|github\.ref\b)")
+STEP_KEYS = ("id", "if", "uses", "run", "shell", "continue-on-error", "name")
+
+
+@dataclass
+class Step:
+    index: int
+    fields: dict[str, str]
+    run: str | None
+    env: dict[str, str]
+    with_: dict[str, str]
+    text: str
+
+    @property
+    def id(self) -> str:
+        return self.fields.get("id", "")
+
+
+def _scalar(value: str) -> str:
+    """A plain YAML scalar: comment dropped, one pair of matching outer quotes removed."""
+    value = strip_comment(value).strip()
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"":
+        return value[1:-1]
+    return value
+
+
+def _block_scalar(lines: list[str]) -> str:
+    body = list(lines)
+    while body and not body[-1].strip():
+        body.pop()
+    real = [line for line in body if line.strip()]
+    if not real:
+        return ""
+    cut = min(indent(line) for line in real)
+    return "\n".join(line[cut:] for line in body) + "\n"
+
+
+def _mapping(lines: list[str]) -> dict[str, str]:
+    real = [line for line in lines if line.strip() and not line.strip().startswith("#")]
+    if not real:
+        return {}
+    level = min(indent(line) for line in real)
+    out: dict[str, str] = {}
+    for line in real:
+        if indent(line) == level:
+            key, _, value = line.strip().partition(":")
+            out[key.strip().strip("'\"")] = _scalar(value)
+    return out
+
+
+def steps() -> list[Step]:
+    """Every job step, parsed from the raw text (so `run:` scripts keep their comments and `#` chars)."""
+    lines = raw().splitlines()
+    starts = [i for i, line in enumerate(lines) if re.match(r"^\s*steps\s*:\s*$", line)]
+    assert starts, "a steps: list"
+    found: list[Step] = []
+    for start in starts:
+        level = indent(lines[start])
+        body = []
+        for nxt in lines[start + 1 :]:
+            if nxt.strip() and not nxt.strip().startswith("#") and indent(nxt) <= level:
+                break
+            body.append(nxt)
+        items = [i for i, line in enumerate(body) if re.match(r"^\s*-\s", line)]
+        item_level = min(indent(body[i]) for i in items) if items else 0
+        heads = [i for i in items if indent(body[i]) == item_level]
+        for n, head in enumerate(heads):
+            end = heads[n + 1] if n + 1 < len(heads) else len(body)
+            chunk = body[head:end]
+            first = chunk[0]
+            chunk = [first[:item_level] + "  " + first[item_level + 2 :], *chunk[1:]]
+            key_level = item_level + 2
+            fields: dict[str, str] = {}
+            run_text: str | None = None
+            env: dict[str, str] = {}
+            with_: dict[str, str] = {}
+            for i, line in enumerate(chunk):
+                m = re.match(r"^(\s*)([A-Za-z_-]+)\s*:(.*)$", line)
+                if not m or len(m.group(1)) != key_level:
+                    continue
+                key, value = m.group(2), m.group(3)
+                nested = []
+                for nxt in chunk[i + 1 :]:
+                    if nxt.strip() and indent(nxt) <= key_level:
+                        break
+                    nested.append(nxt)
+                if key == "run":
+                    v = value.strip()
+                    run_text = _block_scalar(nested) if v[:1] in ("|", ">") else _scalar(v) + "\n"
+                elif key == "env":
+                    env = _mapping(nested)
+                elif key == "with":
+                    with_ = _mapping(nested)
+                elif key in STEP_KEYS:
+                    fields[key] = _scalar(value)
+            found.append(Step(len(found), fields, run_text, env, with_, "\n".join(chunk)))
+    return found
+
+
+def probe_steps() -> list[Step]:
+    return [s for s in steps() if s.run is not None and re.search(r"\bgit\s+ls-remote\b", s.run)]
+
+
+def the_probe() -> Step:
+    probes = probe_steps()
+    assert len(probes) == 1, (
+        "one run: step probes the data branch with `git ls-remote --exit-code --heads origin data` "
+        f"before checking it out; found {len(probes)}"
+    )
+    return probes[0]
+
+
+def data_checkouts() -> list[Step]:
+    return [
+        s
+        for s in steps()
+        if re.match(r"actions/checkout@", s.fields.get("uses", ""))
+        and s.with_.get("ref", "") in ("data", "refs/heads/data")
+    ]
+
+
+def the_data_checkout() -> Step:
+    found = data_checkouts()
+    assert len(found) == 1, f"one actions/checkout step with ref: data; found {len(found)}"
+    return found[0]
+
+
+def shell_flags(step: Step) -> list[str]:
+    shell = step.fields.get("shell", "")
+    if shell == "":
+        return ["-e"]  # GitHub's default on Linux: bash -e {0}
+    if shell == "bash":
+        return ["-e", "-o", "pipefail"]  # bash --noprofile --norc -eo pipefail {0}
+    pytest.fail(f"step {step.id or step.index} uses shell {shell!r}; these checks run bash", pytrace=False)
+
+
+def read_outputs(path: Path) -> dict[str, str]:
+    out: dict[str, str] = {}
+    if not path.exists():
+        return out
+    lines = path.read_text().splitlines()
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        if "<<" in line and "=" not in line.split("<<", 1)[0]:
+            key, delim = line.split("<<", 1)
+            value = []
+            i += 1
+            while i < len(lines) and lines[i] != delim:
+                value.append(lines[i])
+                i += 1
+            out[key] = "\n".join(value)
+        elif "=" in line:
+            key, _, text = line.partition("=")
+            out[key] = text
+        i += 1
+    return out
+
+
+def write_stub(path: Path, body: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("#!/bin/bash\n" + body)
+    path.chmod(0o755)
+
+
+def base_env(tmp: Path) -> dict[str, str]:
+    for name in ("output", "env", "summary", "path"):
+        (tmp / f"gh-{name}").write_text("")
+    return {
+        "PATH": f"{tmp / 'bin'}:/usr/bin:/bin",
+        "HOME": str(tmp / "home"),
+        "LC_ALL": "C",
+        "TZ": "UTC",
+        "GITHUB_OUTPUT": str(tmp / "gh-output"),
+        "GITHUB_ENV": str(tmp / "gh-env"),
+        "GITHUB_STEP_SUMMARY": str(tmp / "gh-summary"),
+        "GITHUB_PATH": str(tmp / "gh-path"),
+        "GITHUB_WORKSPACE": str(tmp / "ws"),
+        "GITHUB_REPOSITORY": "example-owner/example-repo",
+        "GITHUB_RUN_ATTEMPT": "1",
+        "GITHUB_RUN_ID": "1",
+        "RUNNER_TEMP": str(tmp / "runner-temp"),
+        "CI": "true",
+        "GITHUB_ACTIONS": "true",
+    }
+
+
+@dataclass
+class ProbeResult:
+    code: int
+    outputs: dict[str, str]
+    git_calls: list[list[str]]
+    stderr: str
+
+
+def run_probe(tmp: Path, git_exit: int) -> ProbeResult:
+    if shutil.which("bash") is None:
+        pytest.fail("bash is needed to run the probe step", pytrace=False)
+    step = the_probe()
+    assert step.run is not None
+    assert "${{" not in step.run, "the probe script interpolates nothing"
+    for d in ("bin", "home", "ws", "runner-temp"):
+        (tmp / d).mkdir(parents=True, exist_ok=True)
+    log = tmp / "git-calls"
+    write_stub(
+        tmp / "bin" / "git",
+        f'{{ for a in "$@"; do printf "%s\\037" "$a"; done; printf "\\036"; }} >> "{log}"\n'
+        'case " $* " in\n'
+        f'  *" ls-remote "*) [ {git_exit} -eq 0 ] && printf "0123abcd\\trefs/heads/data\\n"; exit {git_exit};;\n'
+        "esac\nexit 0\n",
+    )
+    env = base_env(tmp)
+    for key, value in step.env.items():
+        assert "${{" not in value or not UNTRUSTED.search(value), f"probe env {key}: {value}"
+        env[key] = re.sub(r"\$\{\{[^}]*\}\}", "", value)
+    script = tmp / "probe.sh"
+    script.write_text(step.run)
+    done = subprocess.run(
+        ["bash", "--noprofile", "--norc", *shell_flags(step), str(script)],
+        cwd=tmp / "ws",
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    calls = [c.split("\x1f")[:-1] for c in log.read_text().split("\x1e")[:-1]] if log.exists() else []
+    return ProbeResult(done.returncode, read_outputs(tmp / "gh-output"), calls, done.stderr)
+
+
+def probe_values(tmp: Path) -> tuple[str, dict[str, str], dict[str, str]]:
+    """(output name, outputs when present, outputs when missing)."""
+    present = run_probe(tmp / "present", GIT_PRESENT)
+    missing = run_probe(tmp / "missing", GIT_MISSING)
+    assert present.code == 0, f"probe failed with the branch present: {present.stderr}"
+    assert missing.code == 0, f"probe failed with the branch missing (git exit 2): {missing.stderr}"
+    names = [k for k in set(present.outputs) | set(missing.outputs) if present.outputs.get(k) != missing.outputs.get(k)]
+    assert len(names) == 1, (
+        f"one output tells present from missing; present={present.outputs} missing={missing.outputs}"
+    )
+    return names[0], present.outputs, missing.outputs
+
+
+# ------------------------------------------------ a tiny evaluator for the `if:` forms this contract allows
+
+
+def _unwrap(expr: str) -> str:
+    expr = expr.strip()
+    m = re.fullmatch(r"\$\{\{(.*)\}\}", expr, re.S)
+    return (m.group(1) if m else expr).strip()
+
+
+def _operand(token: str, ctx: dict[str, str]) -> str:
+    token = token.strip()
+    if re.fullmatch(r"'[^']*'", token):
+        return token[1:-1]
+    if token in ctx:
+        return ctx[token]
+    m = re.fullmatch(r"steps\.([\w-]+)\.outputs\.([\w-]+)", token)
+    if m:
+        return ""  # an unknown or unset output is the empty string
+    pytest.fail(f"if: operand {token!r} is outside the forms this check reads", pytrace=False)
+
+
+def evaluate_if(expr: str, ctx: dict[str, str]) -> bool:
+    """GitHub semantics for: terms joined by `&&`; each `success()`, `always()`, `!cancelled()`, `a == b`,
+    `a != b` (strings compared case-insensitively), `fromJSON(x)` or a bare `x` (truthy unless empty)."""
+    body = _unwrap(expr)
+    if "||" in body:
+        pytest.fail(f"if: {expr!r}: `||` is outside the forms this check reads", pytrace=False)
+    result = True
+    for term in body.split("&&"):
+        term = term.strip()
+        while term.startswith("(") and term.endswith(")"):
+            term = term[1:-1].strip()
+        if term in ("success()", "always()", "!cancelled()"):
+            continue
+        m = re.fullmatch(r"(.+?)\s*(==|!=)\s*(.+)", term)
+        if m:
+            left, right = _operand(m.group(1), ctx).lower(), _operand(m.group(3), ctx).lower()
+            result = result and ((left == right) if m.group(2) == "==" else (left != right))
+            continue
+        m = re.fullmatch(r"fromJSON\((.+)\)", term, re.I)
+        if m:
+            value = _operand(m.group(1), ctx)
+            assert value in ("true", "false"), f"fromJSON of {value!r}"
+            result = result and value == "true"
+            continue
+        if term.startswith("!"):
+            result = result and _operand(term[1:], ctx) == ""
+            continue
+        result = result and _operand(term, ctx) != ""
+    return result
+
+
+def context(probe_id: str, outputs: dict[str, str]) -> dict[str, str]:
+    ctx = {f"steps.{probe_id}.outputs.{k}": v for k, v in outputs.items()}
+    for key, value in INPUTS.items():
+        ctx[f"inputs.{key}"] = value
+        ctx[f"github.event.inputs.{key}"] = value
+    return ctx
+
+
+def reads_probe(text: str, probe_id: str, name: str) -> bool:
+    return bool(re.search(rf"steps\.{re.escape(probe_id)}\.outputs\.{re.escape(name)}\b", text))
+
+
+def runs_in(step: Step, ctx: dict[str, str]) -> bool:
+    return "if" not in step.fields or evaluate_if(step.fields["if"], ctx)
+
+
+def env_value(value: str, ctx: dict[str, str]) -> str:
+    def sub(m: re.Match[str]) -> str:
+        expr = m.group(1).strip()
+        if expr in ctx:
+            return ctx[expr]
+        if expr.startswith("secrets."):
+            return "test-placeholder"
+        return FIXED_NOW  # other step outputs (a computed --now) and github.* context values
+
+    return re.sub(r"\$\{\{(.*?)\}\}", sub, value)
+
+
+def run_target_step(tmp: Path, step: Step, ctx: dict[str, str], present: bool) -> list[list[str]]:
+    """Run an env-gated target step with `python`/`pip` stubbed; returns every python call's argv."""
+    assert step.run is not None
+    assert "${{" not in step.run, f"step {step.id or step.index}: values reach the script through env:, not ${{{{ }}}}"
+    for d in ("bin", "home", "ws", "runner-temp"):
+        (tmp / d).mkdir(parents=True, exist_ok=True)
+    ws = tmp / "ws"
+    if present:
+        (ws / "data" / "runs" / "2026-12-01" / "v1").mkdir(parents=True)
+        (ws / "data" / "runs" / "2026-12-01" / "v1" / "cost.jsonl").write_text("")
+        (ws / "data" / "editions").mkdir(parents=True)
+        (ws / "data" / "editions" / "2026-12-01.json").write_text("{}\n")
+    (ws / "dev-costs").mkdir()
+    log = tmp / "py-calls"
+    recorder = f'{{ for a in "$@"; do printf "%s\\037" "$a"; done; printf "\\036"; }} >> "{log}"\nexit 0\n'
+    for name in ("python", "python3", "pip", "pip3"):
+        write_stub(tmp / "bin" / name, recorder)
+        write_stub(ws / ".venv" / "bin" / name, recorder)
+    env = base_env(tmp)
+    env["GITHUB_WORKSPACE"] = str(ws)
+    for key, value in step.env.items():
+        env[key] = env_value(value, ctx)
+    script = tmp / "target.sh"
+    script.write_text(step.run)
+    done = subprocess.run(
+        ["bash", "--noprofile", "--norc", *shell_flags(step), str(script)],
+        cwd=ws,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    assert done.returncode == 0, f"step {step.id or step.index} failed (present={present}): {done.stderr}"
+    return [c.split("\x1f")[:-1] for c in log.read_text().split("\x1e")[:-1]] if log.exists() else []
+
+
+def month_cost_roots(argv: list[str]) -> list[str]:
+    return [argv[i + 1] for i, a in enumerate(argv[:-1]) if a == "--month-costs"]
+
+
+def target_roots(tmp: Path, present: bool) -> list[list[str]]:
+    """The `--month-costs` roots of every target call that runs, present or missing."""
+    probe = the_probe()
+    name, on_present, on_missing = probe_values(tmp / "probe")
+    ctx = context(probe.id, on_present if present else on_missing)
+    holders = [s for s in steps() if s.run is not None and "--month-costs" in s.run]
+    assert holders, "a run: step passes --month-costs to the target"
+    roots: list[list[str]] = []
+    for step in holders:
+        if not runs_in(step, ctx):
+            continue
+        assert step.run is not None
+        if any(reads_probe(v, probe.id, name) for v in step.env.values()):
+            calls = run_target_step(tmp / f"target-{step.index}-{present}", step, ctx, present)
+            targets = [c for c in calls if "--month-costs" in c]
+            assert targets, f"step {step.id or step.index} made no call with --month-costs: {calls}"
+            roots.extend(month_cost_roots(c) for c in targets)
+        else:
+            text = step.run
+            roots.append(re.findall(r"--month-costs[ =]+(\S+)", text))
+    assert roots, f"no target step runs when the data branch is {'present' if present else 'missing'}"
+    return roots
+
+
+# ------------------------------------------------ the probe step
+
+
+def test_data_branch_probe_is_a_run_step_with_an_id_using_ls_remote_exit_code_for_the_data_head() -> None:
+    step = the_probe()
+    assert step.id, "the probe step has an id:, so later steps read its output"
+    assert step.run is not None
+    command = re.search(r"\bgit\s+ls-remote\b[^\n;|&]*", step.run)
+    assert command, step.run
+    line = command.group(0)
+    assert "--exit-code" in line, line
+    assert re.search(r"--heads\b.*\bdata\b|\brefs/heads/data\b", line), line
+
+
+def test_data_branch_probe_runs_before_the_data_checkout() -> None:
+    assert the_probe().index < the_data_checkout().index
+
+
+def test_data_branch_probe_script_interpolates_no_expression() -> None:
+    step = the_probe()
+    assert step.run is not None and "${{" not in step.run, step.run
+
+
+def test_data_branch_probe_has_no_continue_on_error() -> None:
+    assert "continue-on-error" not in the_probe().fields, "any other ls-remote failure must fail the job"
+
+
+def test_data_branch_probe_calls_git_ls_remote_with_exit_code_for_the_data_head(tmp_path: Path) -> None:
+    result = run_probe(tmp_path, GIT_PRESENT)
+    calls = [c for c in result.git_calls if "ls-remote" in c]
+    assert len(calls) == 1, result.git_calls
+    [argv] = calls
+    assert "--exit-code" in argv, argv
+    assert ("--heads" in argv and "data" in argv) or "refs/heads/data" in argv, argv
+
+
+def test_data_branch_probe_present_exit_0_succeeds_and_writes_an_output(tmp_path: Path) -> None:
+    result = run_probe(tmp_path, GIT_PRESENT)
+    assert result.code == 0, result.stderr
+    assert result.outputs, "the probe writes its answer to $GITHUB_OUTPUT"
+
+
+def test_data_branch_probe_missing_exit_2_succeeds_and_writes_an_output(tmp_path: Path) -> None:
+    result = run_probe(tmp_path, GIT_MISSING)
+    assert result.code == 0, f"git exit 2 (no such branch) must not fail the job: {result.stderr}"
+    assert result.outputs, "the probe writes its answer to $GITHUB_OUTPUT"
+
+
+def test_data_branch_probe_present_and_missing_write_different_values(tmp_path: Path) -> None:
+    probe_values(tmp_path)
+
+
+@pytest.mark.parametrize("git_exit", [1, 128, 3], ids=["exit-1", "exit-128-auth-or-network", "exit-3"])
+def test_data_branch_probe_any_other_ls_remote_failure_fails_the_step(tmp_path: Path, git_exit: int) -> None:
+    result = run_probe(tmp_path, git_exit)
+    assert result.code != 0, f"git exit {git_exit} must fail the job, not read as 'missing'; outputs {result.outputs}"
+
+
+# ------------------------------------------------ the data checkout
+
+
+def test_data_branch_checkout_if_reads_the_probe_output(tmp_path: Path) -> None:
+    probe = the_probe()
+    name, _, _ = probe_values(tmp_path)
+    checkout = the_data_checkout()
+    assert "if" in checkout.fields, "the data checkout has an if: on the probe's output"
+    assert reads_probe(checkout.fields["if"], probe.id, name), (
+        f"if: {checkout.fields['if']!r} reads steps.{probe.id}.outputs.{name}"
+    )
+
+
+@pytest.mark.parametrize("present", [True, False], ids=["present-runs", "missing-skipped"])
+def test_data_branch_checkout_runs_when_present_and_is_skipped_when_missing(tmp_path: Path, present: bool) -> None:
+    probe = the_probe()
+    _, on_present, on_missing = probe_values(tmp_path)
+    checkout = the_data_checkout()
+    assert "if" in checkout.fields, "the data checkout has an if: on the probe's output"
+    ctx = context(probe.id, on_present if present else on_missing)
+    assert evaluate_if(checkout.fields["if"], ctx) is present, checkout.fields["if"]
+
+
+# ------------------------------------------------ the month-cost roots
+
+
+def test_data_branch_present_target_gets_both_month_cost_roots(tmp_path: Path) -> None:
+    for roots in target_roots(tmp_path, present=True):
+        assert "dev-costs/" in roots and "data/runs/" in roots, roots
+
+
+def test_data_branch_missing_target_gets_only_dev_costs(tmp_path: Path) -> None:
+    for roots in target_roots(tmp_path, present=False):
+        assert "dev-costs/" in roots, roots
+        assert "data/runs/" not in roots, f"--month-costs data/runs/ passed with no data checkout: {roots}"
+
+
+def test_data_branch_missing_every_other_step_reading_data_is_gated(tmp_path: Path) -> None:
+    """The editions copy (`dev/editions/` from `data/editions/`) and anything else under `data/` must not
+    fail the missing case: each such run: step is skipped by an if: on the probe output, or reads that
+    output through env: and handles it in shell."""
+    probe = the_probe()
+    name, _, on_missing = probe_values(tmp_path)
+    ctx = context(probe.id, on_missing)
+    for step in steps():
+        if step is probe or step.run is None:
+            continue
+        if not re.search(r"(?<![\w/.-])(?:\./)?data/", step.run):
+            continue
+        gated_by_if = "if" in step.fields and reads_probe(step.fields["if"], probe.id, name)
+        gated_by_env = any(reads_probe(v, probe.id, name) for v in step.env.values())
+        assert gated_by_if or gated_by_env, f"step {step.id or step.fields.get('name') or step.index} reads data/"
+        if gated_by_if and not gated_by_env:
+            assert not runs_in(step, ctx), f"step {step.id or step.index} runs with the data branch missing"
+
+
+# ------------------------------------------------ untrusted values
+
+
+def test_untrusted_no_run_script_interpolates_inputs_event_or_ref_values() -> None:
+    for step in steps():
+        if step.run is None:
+            continue
+        found = UNTRUSTED.search(step.run)
+        assert found is None, f"step {step.id or step.fields.get('name') or step.index}: {found.group(0)}... in run:"
