@@ -1,8 +1,62 @@
 // Issue A7 (event completeness): the PRD 8.1 events whose moment app/README.md
 // "Event timing (A7)" pins down. Black-box: helpers and the test contract only.
 import { expect, test, type Page } from "@playwright/test";
-import { setVisibility, swipe } from "../helpers";
-import { expectContext, expectOnce, openDeck, rows, snapshot } from "../../../tests/acceptance/app/t2c-support";
+import { makeEdition, readEvents, serveEditions, setClock, setStandalone, setVisibility, swipe } from "../helpers";
+
+// Local copies of the T2c support helpers: importing tests/acceptance/ from app/tests
+// breaks `npm run typecheck` in CI, where the root node_modules link isn't made yet.
+const DATE = "2026-12-11";
+type Row = { event_id: string; install_id: string; name: string; ts: number; fields: Record<string, unknown> } & Record<string, unknown>;
+
+const ROW_KEYS = [
+  "app_version", "device_time", "edition_date", "event_id", "fields", "install_id",
+  "name", "online", "standalone", "theme", "time_zone", "ts",
+];
+/** PRD 8.1 fields of the events these tests look at. */
+const FIELDS: Record<string, string[]> = {
+  screen_view: ["screen", "seconds"],
+  app_background: ["foreground_seconds"],
+  card_advance: ["story_id", "from_position", "method", "dwell_ms", "flipped"],
+  client_error: ["where", "message"],
+};
+
+async function openDeck(page: Page): Promise<void> {
+  await setStandalone(page, true);
+  await setClock(page, `${DATE}T07:30:00+05:30`);
+  await serveEditions(page, { [DATE]: makeEdition({ date: DATE, count: 6 }) });
+  await page.goto("/");
+  await expect(page.getByTestId("card")).toBeVisible();
+}
+
+const rows = async (page: Page) => (await readEvents(page)) as Row[];
+const snapshot = async (page: Page) => new Set((await rows(page)).map((r) => r.event_id));
+
+/** The action stored exactly one row of `name` (since `before`) matching `match`, with these field values. */
+async function expectOnce(
+  page: Page,
+  before: Set<string>,
+  name: string,
+  fields: Record<string, unknown> = {},
+  match: (r: Row) => boolean = () => true,
+): Promise<Row> {
+  const named = async () => (await rows(page)).filter((r) => !before.has(r.event_id) && r.name === name && match(r));
+  await expect.poll(async () => (await named()).length, { message: `a ${name} row is stored` }).toBeGreaterThan(0);
+  const found = await named();
+  expect(found, `${name} is stored exactly once`).toHaveLength(1);
+  expect(found[0].fields).toMatchObject(fields);
+  return found[0];
+}
+
+/** PRD 8.2 context keys on every row, one install id, and PRD 8.1 field sets on the rows checked here. */
+function expectContext(all: Row[], want: { standalone: boolean }): void {
+  expect(new Set(all.map((r) => r.event_id)).size).toBe(all.length);
+  expect(new Set(all.map((r) => r.install_id)).size).toBe(1);
+  for (const r of all) {
+    expect(Object.keys(r).sort(), `${r.name} row: context keys`).toEqual([...ROW_KEYS].sort());
+    expect(r.standalone, `${r.name} row: standalone`).toBe(want.standalone);
+    if (FIELDS[r.name]) expect(Object.keys(r.fields).sort(), `${r.name} row: fields`).toEqual([...FIELDS[r.name]].sort());
+  }
+}
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const screenIs = (screen: string) => (r: { fields: Record<string, unknown> }) => r.fields.screen === screen;
