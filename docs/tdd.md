@@ -49,7 +49,7 @@ main branch
     tests/                pytest; fixtures/recorded/ holds recorded model replies
   app/                    the PWA: src/, public/, tests/ (Vitest + Playwright)
   tests/acceptance/       the PRD's acceptance tests (protected, section 12)
-  ops/                    deploy.sh, interventions.md (append-only)
+  ops/                    interventions.md (append-only); 🆕 no deploy.sh: workflows call `python -m pipeline.deploy`
   .github/workflows/      daily, watchdog, ci, deploy-app, dev-run, preview
 
 data branch (orphan: shares no history with main)
@@ -168,7 +168,7 @@ The daily job is one workflow with two schedules. Every model result is saved as
 
 **Reruns.** `--rerun` starts version 2 in its own folder. By default it reuses version 1's fetch, cluster and score, and redoes select onward; `--from <stage>` starts earlier. Each rerun counts against the $1 run cap as a new run.
 
-**One deploy holds everything.** A Cloudflare Pages deploy replaces the whole site, so every deploy goes through one script, `ops/deploy.sh`. It builds the app from `main` and copies in every edition on the `data` branch, so no deploy can drop the other's files. The job allows 45 minutes before GitHub stops it; a normal run should take about 8 \[guess\].
+**One deploy holds everything.** A Cloudflare Pages deploy replaces the whole site, so every deploy goes through one command, 🆕 `python -m pipeline.deploy` (`pipeline/deploy.py`; no `ops/deploy.sh`, decided 10 Dec). 🆕 The workflow builds the app from `main` first; the command copies in the newest version of every edition on the `data` branch, so no deploy can drop the other's files, and uploads with a pinned `npx wrangler@<version>` (no lockfile dependency). 🆕 The Pages project name comes from the workflow's config or the command line, never from code. The job allows 45 minutes before GitHub stops it; a normal run should take about 8 \[guess\].
 
 ## 7. AI calls and budget
 
@@ -362,9 +362,11 @@ Approving this page approves four secrets, one access rule and the hosts below; 
 | `api.anthropic.com` | model calls |
 | `api.cloudflare.com` | deploys |
 | `github.com` | checkout and commits |
-| `pypi.org`, `files.pythonhosted.org`, `registry.npmjs.org` | installing locked packages at build time |
+| `pypi.org`, `files.pythonhosted.org`, `registry.npmjs.org` | installing locked packages at build time; 🆕 the deploy also fetches the pinned wrangler (`npx wrangler@<version>`) from `registry.npmjs.org` at deploy time |
 | The Hindu, Indian Express, Livemint; one of BBC World, Guardian World or Al Jazeera | feeds and article pages, per the 3 Dec decision |
 | Cricket, football, tech and science feeds | chosen in the spike; their domains come to you as one list before the first real run |
+
+🆕 Wrangler's usage metrics are turned off (`WRANGLER_SEND_METRICS=false` in its environment on every deploy), so `sparrow.cloudflare.com` is never contacted.
 
 **Hosts the phone reaches:** only `<project>.pages.dev`. Read original opens the article in Safari, outside the app.
 
