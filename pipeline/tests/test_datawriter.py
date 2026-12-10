@@ -13,10 +13,12 @@ Issue P8b criteria (docs/issues.md) and how each is covered here:
 - P8b-2 Unit: a file containing fixture article text is refused. Tests `test_p8b_2_*`, with synthetic
   `full_text.json` artifacts: the 20-word window, whitespace normalisation, JSON-escaped text, a match
   in decoded JSON strings (keys, nested values, `.jsonl` lines), the RSS exemption, `feed-health.json`,
-  a missing artifact (refused, unless the run never reached full_text), unreadable inputs (fail
-  closed), and error messages that never print the matching words.
+  a missing artifact (the run's pre-full_text files, state, score, cost, log, summary.txt and feed
+  health, are committed; its summary.jsonl, edition.json and editions file are refused, exit 4),
+  unreadable inputs (fail closed), and error messages that never print the matching words.
 - The rest of the contract (module docstring of pipeline/datawriter.py): tests `test_p8b_contract_*`:
-  path allowlist (layer 1), `artifacts/`, `full_text.json`, symlinks, non-regular files, the size cap,
+  path allowlist (layer 1; dates and versions ASCII 0-9 only), `artifacts/`, `full_text.json`,
+  symlinks, non-regular files, the size cap,
   the preconditions (top level, branch, index, ancestor, fetch), porcelain classification, staged
   blobs equal to the checked bytes, rebase conflict -> exit 3, re-check after a rebase, CLI exit codes
   and console lines, the message on stdin, hooks not skipped, `subprocess_runner`.
@@ -324,6 +326,9 @@ class Repo:
 
     def main_argv(self, message: str = MESSAGE) -> list[str]:
         return ["--data", str(self.checkout), "--artifacts", str(self.artifacts), "--message", message]
+
+    def main_argv_with(self, artifacts: Path, message: str = MESSAGE) -> list[str]:
+        return ["--data", str(self.checkout), "--artifacts", str(artifacts), "--message", message]
 
 
 @pytest.fixture
@@ -774,14 +779,130 @@ def test_p8b_2_missing_artifact_folder_with_a_run_that_reached_full_text_is_refu
         dw.commit_and_push(repo.checkout, repo.root / "no-such-artifacts", MESSAGE, Recorder())
 
 
-def test_p8b_2_missing_artifact_for_a_crash_in_full_text_is_refused(repo: Repo) -> None:
-    """select has stories but no artifact yet: state and cost can't be committed (contract, on purpose)."""
-    repo.write(f"{FRUN}/state/fetch.json", fetch_json())
-    repo.write(f"{FRUN}/state/cluster.json", cluster_json())
+# Layer 3 when a run's full_text.json is missing (reviewer, PR 107; TDD section 6 "always() commits
+# state and cost.jsonl so no spend goes unrecorded", section 10 retry resume). Pages are not fetched
+# before full_text, so a file from an earlier stage can't hold page text: the pre-full_text files may
+# be committed; summary.jsonl, edition.json and editions/<date>.v<n>.json of that run are refused (4).
+# A broken, symlinked or oversized artifact still fails closed (tests further down).
+
+PRE_FULL_TEXT = [
+    "state/fetch.json",
+    "state/cluster.json",
+    "state/select.json",
+    "score.jsonl",
+    "cost.jsonl",
+    "log.jsonl",
+    "summary.txt",
+]
+
+
+def crash_in_full_text_files(run: str = FRUN) -> dict[str, bytes]:
+    """What a run that died after select (stories chosen) and before full_text.json leaves behind."""
+    return {
+        f"{run}/state/fetch.json": fetch_json(),
+        f"{run}/state/cluster.json": cluster_json(),
+        f"{run}/state/select.json": select_json(1),
+        f"{run}/score.jsonl": jsonl({"cluster_id": "c1", "score": 7, "reason": "civic vote"}),
+        f"{run}/cost.jsonl": jsonl({"stage": "score", "usd": 0.002, "input_tokens": 400}),
+        f"{run}/log.jsonl": jsonl({"stage": "select", "stories": 1}, {"stage": "full_text", "error": "crashed"}),
+        f"{run}/summary.txt": b"Run 2026-12-12 v1: run failed in full_text.\n",
+        "runs/feed-health.json": json.dumps({SOURCE_NAME: 0, RSS_NAME: 1}).encode(),
+    }
+
+
+@pytest.mark.parametrize("artifacts", ["artifacts", "no-such-artifacts"])
+def test_p8b_2_missing_artifact_crash_in_full_text_commits_state_cost_and_logs(repo: Repo, artifacts: str) -> None:
+    """Replaces the old `..._for_a_crash_in_full_text_is_refused`: select has stories, no artifact yet;
+    the run's state, score, cost, log, summary.txt and feed health are committed and pushed (exit 0)."""
+    files = crash_in_full_text_files()
+    repo.write_all(files)
+    art = repo.artifacts if artifacts == "artifacts" else repo.root / artifacts
+    rec = Recorder()
+    assert run_main(repo.main_argv_with(art), rec) == dw.EXIT_OK
+    assert repo.remote_tip() == repo.head()
+    assert repo.status() == ""
+    for rel, data in files.items():
+        assert repo.remote_blob(rel) == data, rel
+    _assert_never_forced(rec)
+    _assert_fast_forward_only(repo)
+
+
+@pytest.mark.parametrize("name", PRE_FULL_TEXT)
+def test_p8b_2_missing_artifact_each_pre_full_text_file_may_be_committed(repo: Repo, name: str) -> None:
+    """Each allowed pre-full_text file on its own, with select's stories in the work tree, is pushed."""
     repo.write(f"{FRUN}/state/select.json", select_json(1))
-    repo.write(f"{FRUN}/cost.jsonl", jsonl({"stage": "score", "usd": 0.002}))
-    with pytest.raises(dw.ArticleTextFound):
-        dw.commit_and_push(repo.checkout, repo.artifacts, MESSAGE, Recorder())
+    rel = f"{FRUN}/{name}"
+    data = crash_in_full_text_files()[rel]
+    repo.write(rel, data)
+    result = dw.commit_and_push(repo.checkout, repo.artifacts, MESSAGE, Recorder())
+    assert result.sha == repo.remote_tip()
+    assert set(result.paths) == {f"{FRUN}/state/select.json", rel}
+    assert repo.remote_blob(rel) == data
+
+
+def test_p8b_2_missing_artifact_feed_health_with_a_crashed_run_may_be_committed(repo: Repo) -> None:
+    files = crash_in_full_text_files()
+    repo.write(f"{FRUN}/state/select.json", files[f"{FRUN}/state/select.json"])
+    repo.write("runs/feed-health.json", files["runs/feed-health.json"])
+    result = dw.commit_and_push(repo.checkout, repo.artifacts, MESSAGE, Recorder())
+    assert result.paths == (f"{FRUN}/state/select.json", "runs/feed-health.json")
+    assert repo.remote_blob("runs/feed-health.json") == files["runs/feed-health.json"]
+
+
+@pytest.mark.parametrize(
+    ("rel", "data"),
+    [
+        (f"{FRUN}/summary.jsonl", jsonl({"story_id": "s1", "summary": "Short."})),
+        (f"{FRUN}/edition.json", edition_json(FRESH, "Short.")),
+        (f"editions/{FRESH}.v1.json", edition_json(FRESH, "Short.")),
+    ],
+)
+def test_p8b_2_missing_artifact_crash_with_summaries_or_an_edition_is_refused_exit_4(
+    repo: Repo, rel: str, data: bytes
+) -> None:
+    """The crashed run's pre-full_text files plus any one of the three post-full_text files: exit 4,
+    nothing committed, nothing staged, the work tree as it was."""
+    repo.write_all(crash_in_full_text_files())
+    repo.write(rel, data)
+    head, tip, status = repo.head(), repo.remote_tip(), repo.status()
+    rec = Recorder()
+    assert run_main(repo.main_argv(), rec) == dw.EXIT_ARTICLE_TEXT
+    _assert_nothing_committed(repo, head, tip)
+    assert repo.status() == status
+    assert rec.count("commit") == 0 and rec.count("push") == 0
+
+
+def test_p8b_2_missing_artifact_does_not_switch_off_other_runs_checks(repo: Repo) -> None:
+    """A crashed run (no artifact) pushed with today's run (artifact present): today's page text in
+    the crashed run's log is still found (feed health and every touched run's windows)."""
+    files = crash_in_full_text_files()
+    files[f"{FRUN}/log.jsonl"] = jsonl({"stage": "full_text", "sample": copied(30)})
+    repo.write_all(files)
+    repo.write_all(today_run_files())
+    head, tip = repo.head(), repo.remote_tip()
+    assert run_main(repo.main_argv(), Recorder()) == dw.EXIT_ARTICLE_TEXT
+    _assert_nothing_committed(repo, head, tip)
+
+
+def test_p8b_2_missing_artifact_crash_then_resume_commits_the_rest(repo: Repo) -> None:
+    """TDD section 10 retry resume: the crashed run's state and cost are committed first; the resume
+    then writes full_text.json, grows cost.jsonl and log.jsonl, and adds summaries and the edition."""
+    files = crash_in_full_text_files()
+    repo.write_all(files)
+    first = dw.commit_and_push(repo.checkout, repo.artifacts, MESSAGE, Recorder())
+    assert first.sha == repo.remote_tip()
+    repo.write_artifact(FRESH, 1, full_text_json())
+    cost = files[f"{FRUN}/cost.jsonl"] + jsonl({"stage": "summarise", "usd": 0.01, "input_tokens": 900})
+    log = files[f"{FRUN}/log.jsonl"] + jsonl({"stage": "publish", "resumed": True})
+    repo.write(f"{FRUN}/cost.jsonl", cost)
+    repo.write(f"{FRUN}/log.jsonl", log)
+    repo.write(f"{FRUN}/summary.jsonl", jsonl({"story_id": "s1", "summary": TODAY_SUMMARY}))
+    repo.write(f"{FRUN}/edition.json", edition_json(FRESH, TODAY_SUMMARY))
+    repo.write(f"editions/{FRESH}.v1.json", edition_json(FRESH, TODAY_SUMMARY))
+    second = dw.commit_and_push(repo.checkout, repo.artifacts, MESSAGE, Recorder())
+    assert second.sha == repo.remote_tip()
+    assert repo.remote_blob(f"{FRUN}/cost.jsonl") == cost
+    assert f"editions/{FRESH}.v1.json" in repo.remote_files()
 
 
 @pytest.mark.parametrize(
@@ -940,11 +1061,13 @@ def test_p8b_2_page_windows_missing_artifact_never_reached_full_text_is_empty(tm
     assert dw.page_windows(artifacts, [(FRESH, 1)], checkout) == set()
 
 
-def test_p8b_2_page_windows_missing_artifact_after_select_with_stories_raises(tmp_path: Path) -> None:
+def test_p8b_2_page_windows_missing_artifact_after_select_with_stories_is_empty(tmp_path: Path) -> None:
+    """Replaces the old `..._after_select_with_stories_raises`: no full_text.json means no page was
+    fetched, so the run has no page windows; refusing its post-full_text files is layer 3's job."""
     checkout, artifacts = _plain_checkout(tmp_path)
+    _put(checkout, f"{FRUN}/state/fetch.json", fetch_json())
     _put(checkout, f"{FRUN}/state/select.json", select_json(1))
-    with pytest.raises(dw.ArticleTextFound):
-        dw.page_windows(artifacts, [(FRESH, 1)], checkout)
+    assert dw.page_windows(artifacts, [(FRESH, 1)], checkout) == set()
 
 
 def test_p8b_2_page_windows_oversized_artifact_raises(tmp_path: Path) -> None:
@@ -1097,6 +1220,91 @@ ARTIFACT_PATHS = [
     dw.FULL_TEXT_FILE,
     f"editions/{dw.FULL_TEXT_FILE}",
 ]
+
+
+# Every date and version in an allowed path is ASCII 0-9 only (reviewer, PR 107): `\\d` also matches
+# other Unicode digits, and `int()` reads them, so `v1\u0660` would be checked as a v10 run that has no
+# artifact. Arabic-Indic (U+0660..), extended Arabic-Indic (U+06F0..), Devanagari (U+0966..),
+# Bengali (U+09E6..) and fullwidth (U+FF10..) digits, in dates and in versions.
+_DIGIT_KINDS = {
+    "arabic-indic": 0x0660,
+    "extended-arabic-indic": 0x06F0,
+    "devanagari": 0x0966,
+    "bengali": 0x09E6,
+    "fullwidth": 0xFF10,
+}
+
+
+def _uni(text: str, zero: int) -> str:
+    """`text` with every ASCII digit replaced by the same digit of another script."""
+    return "".join(chr(zero + int(c)) if c.isascii() and c.isdigit() else c for c in text)
+
+
+def _last_digit(text: str, zero: int) -> str:
+    """`text` with only its last ASCII digit replaced, so the rest still looks like a valid path."""
+    i = max(k for k, c in enumerate(text) if c.isascii() and c.isdigit())
+    return text[:i] + chr(zero + int(text[i])) + text[i + 1 :]
+
+
+def _non_ascii_digit_paths() -> list[tuple[str, str]]:
+    out: list[tuple[str, str]] = []
+    for kind, zero in _DIGIT_KINDS.items():
+        out += [
+            (f"{kind}-version-appended", f"runs/{YESTERDAY}/v1{chr(zero)}/summary.jsonl"),
+            (f"{kind}-version-whole", f"runs/{TODAY}/v{_uni('2', zero)}/log.jsonl"),
+            (f"{kind}-version-first", f"runs/{TODAY}/v{_uni('1', zero)}0/cost.jsonl"),
+            (f"{kind}-edition-version", f"editions/{TODAY}.v{_uni('1', zero)}.json"),
+            (f"{kind}-edition-version-appended", f"editions/{TODAY}.v1{chr(zero)}.json"),
+            (f"{kind}-date-last-digit", f"{_last_digit(f'runs/{TODAY}', zero)}/v1/state/fetch.json"),
+            (f"{kind}-date-whole", f"runs/{_uni(TODAY, zero)}/v1/summary.txt"),
+            (f"{kind}-date-year", f"runs/{_uni('2026', zero)}-12-11/v1/edition.json"),
+            (f"{kind}-edition-date", f"editions/{_uni(TODAY, zero)}.v1.json"),
+            (f"{kind}-edition-date-month", f"editions/2026-{_uni('12', zero)}-11.v1.json"),
+        ]
+    return out
+
+
+NON_ASCII_DIGIT_PATHS = _non_ascii_digit_paths()
+_NON_ASCII_IDS = [k for k, _ in NON_ASCII_DIGIT_PATHS]
+
+
+def test_p8b_contract_layer1_non_ascii_digit_fixtures_are_what_they_claim() -> None:
+    for _, rel in NON_ASCII_DIGIT_PATHS:
+        digits = [c for c in rel if c.isdigit() and not c.isascii()]
+        assert digits, rel
+
+
+@pytest.mark.parametrize("rel", [r for _, r in NON_ASCII_DIGIT_PATHS], ids=_NON_ASCII_IDS)
+def test_p8b_contract_layer1_refuses_non_ascii_digits_in_dates_and_versions(tmp_path: Path, rel: str) -> None:
+    _put(tmp_path, rel, b"{}\n")
+    kinds: tuple[dw.ChangeKind, ...] = ("new", "modified", "deleted")
+    for kind in kinds:
+        with pytest.raises(dw.RefusedChange) as exc:
+            dw.check_path(tmp_path, dw.Change(rel, kind))
+        assert rel in str(exc.value)
+
+
+@pytest.mark.parametrize("rel", [r for _, r in NON_ASCII_DIGIT_PATHS], ids=_NON_ASCII_IDS)
+def test_p8b_contract_non_ascii_digit_path_in_the_checkout_exits_3(repo: Repo, rel: str) -> None:
+    """The reviewer's case and its kin: page text in a file whose path has a non-ASCII digit is
+    refused at layer 1 (exit 3), never checked against some other run and pushed."""
+    data = jsonl({"story_id": "s1", "summary": copied(30)}) if rel.endswith(".jsonl") else b"{}\n"
+    repo.write(rel, data)
+    head, tip, status = repo.head(), repo.remote_tip(), repo.status()
+    rec = Recorder()
+    assert run_main(repo.main_argv(), rec) == dw.EXIT_REFUSED
+    _assert_nothing_committed(repo, head, tip)
+    assert repo.status() == status
+    assert rec.count("commit") == 0 and rec.count("push") == 0
+
+
+def test_p8b_contract_reviewer_case_arabic_indic_zero_in_version_exits_3(repo: Repo) -> None:
+    rel = f"runs/{YESTERDAY}/v1\u0660/summary.jsonl"
+    repo.write(rel, jsonl({"story_id": "s1", "summary": " ".join(YWORDS[30:55])}))
+    head, tip = repo.head(), repo.remote_tip()
+    assert run_main(repo.main_argv(), Recorder()) == dw.EXIT_REFUSED
+    _assert_nothing_committed(repo, head, tip)
+    assert rel not in repo.remote_files()
 
 
 @pytest.mark.parametrize("rel", ALLOWED_PATHS)
