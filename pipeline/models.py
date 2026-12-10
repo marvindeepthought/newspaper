@@ -33,6 +33,7 @@ class RunContext(Model):
     sources_file: Path = Path("config/sources.yaml")  # --sources
     pages_dir: Path | None = None  # offline full text (--pages); only read with replies_dir
     health_file: Path | None = None  # per-feed consecutive failure counts (--health)
+    dump_dir: Path | None = None  # tests only (--dump-requests): each model request is written here
     out_dir: Path  # run folder: state/, score.jsonl, summary.jsonl, log.jsonl, cost.jsonl
 
 

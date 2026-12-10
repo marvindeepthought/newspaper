@@ -1,0 +1,25 @@
+{
+  "prompt_version": "cluster_v1",
+  "model": "claude-haiku-5-5",
+  "response": {
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "synthetic"
+      },
+      {
+        "type": "text",
+        "text": "{\"clusters\": [{\"urls\": [\"https://news.example.test/story/lantern-a\", \"https://news.example.test/story/lantern-b\"]}, {\"urls\": [\"https://news.example.test/story/orchard\"]}, {\"urls\": [\"https://news.example.test/story/quarry-a\", \"https://news.example.test/story/quarry-b\", \"https://news.example.test/story/quarry-c\"]}]}"
+      }
+    ],
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 812,
+      "output_tokens": 164,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0
+    }
+  },
+  "request_id": "req_synthetic_cluster_0"
+}
