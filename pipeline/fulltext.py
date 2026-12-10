@@ -42,8 +42,29 @@ How it works (this is the contract the tests are written from):
 """
 from __future__ import annotations
 
+import json
+import logging
+import re
+from collections.abc import Iterable
+from html.parser import HTMLParser
+from urllib.parse import urlsplit
+from urllib.robotparser import RobotFileParser
+
+from pipeline import fetch
 from pipeline.fetch import Getter
-from pipeline.models import ClusterOutput, FullTextOutput, RunContext, SelectOutput, ThinOutput
+from pipeline.models import (
+    Body,
+    ClusterOutput,
+    FeedItem,
+    FullTextOutput,
+    RunContext,
+    Selected,
+    SelectOutput,
+    SourceText,
+    ThinOutput,
+)
+
+log = logging.getLogger("pipeline.fulltext")
 
 PAGE_TIMEOUT_S = 10.0
 MAX_PAGES = 20
@@ -51,28 +72,268 @@ THIN_WORDS = 40
 MAX_PAGE_BYTES = 5 * 1024 * 1024
 MAX_ROBOTS_BYTES = 512 * 1024
 
+PAGE_HEADERS = {"User-Agent": fetch.USER_AGENT, "Accept": "text/html, application/xhtml+xml;q=0.9"}
+ROBOTS_HEADERS = {"User-Agent": fetch.USER_AGENT, "Accept": "text/plain"}
+
+
+# --- extraction -------------------------------------------------------------------------------
+
+# Elements whose text is never article text, even inside a <p>.
+SKIP = {"script", "style", "noscript", "template", "nav", "header", "footer", "aside", "form", "figcaption", "svg"}
+# Void elements never close, so they must not count as open skip elements.
+VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
+
+
+class _Paragraphs(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.skip = 0
+        self.article = 0
+        self.in_p = 0
+        self.current: list[str] = []
+        self.all: list[str] = []
+        self.in_article: list[str] = []
+        self.p_in_article = False
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag in VOID:
+            return
+        if tag in SKIP:
+            self.skip += 1
+        elif tag == "article":
+            self.article += 1
+        elif tag == "p":
+            if self.in_p:  # an unclosed <p> ends at the next one, as in HTML
+                self._close()
+            self.in_p = 1
+            self.p_in_article = self.article > 0
+            self.current = []
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag in SKIP and self.skip:
+            self.skip -= 1
+        elif tag == "article" and self.article:
+            self.article -= 1
+        elif tag == "p" and self.in_p:
+            self._close()
+
+    def handle_data(self, data: str) -> None:
+        if self.in_p and not self.skip:
+            self.current.append(data)
+
+    def _close(self) -> None:
+        text = " ".join("".join(self.current).split())
+        self.in_p = 0
+        self.current = []
+        if text:
+            self.all.append(text)
+            if self.p_in_article:
+                self.in_article.append(text)
+
+    def close(self) -> None:
+        super().close()
+        if self.in_p:
+            self._close()
+
 
 def extract_text(html: str) -> str:
     """The article's readable text: the text of `<p>` elements (only those inside `<article>`
     when the page has one), outside script, style and page furniture, paragraphs joined by a
     blank line, entities decoded."""
-    raise NotImplementedError
+    parser = _Paragraphs()
+    parser.feed(html)
+    parser.close()
+    return "\n\n".join(parser.in_article or parser.all)
+
+
+NOT_FREE = re.compile(r'"isAccessibleForFree"\s*:\s*(?:false|"false")', re.IGNORECASE)
 
 
 def paywalled(html: str) -> bool:
     """True when the page marks itself not free (schema.org `"isAccessibleForFree": false`)."""
-    raise NotImplementedError
+    return NOT_FREE.search(html) is not None
 
 
 def word_count(text: str) -> int:
     return len(text.split())
 
 
+def _decode(content: bytes) -> str:
+    return content.decode("utf-8", errors="replace")
+
+
+# --- robots.txt -------------------------------------------------------------------------------
+
+
+class Robots:
+    """robots.txt per host, fetched once a run with no retry (see the module docstring)."""
+
+    def __init__(self, get: Getter) -> None:
+        self.get = get
+        self.hosts: dict[str, RobotFileParser | bool] = {}
+
+    def allowed(self, url: str) -> bool:
+        parts = urlsplit(url)
+        host = f"{parts.scheme.lower()}://{parts.netloc.lower()}"
+        if host not in self.hosts:
+            self.hosts[host] = self._load(host)
+        rules = self.hosts[host]
+        if isinstance(rules, bool):
+            return rules
+        return rules.can_fetch(fetch.USER_AGENT, url)
+
+    def _load(self, host: str) -> RobotFileParser | bool:
+        url = f"{host}/robots.txt"
+        try:
+            r = self.get(url, ROBOTS_HEADERS, PAGE_TIMEOUT_S)
+        except Exception as e:  # timeout, connection error: treat the host as disallowed
+            log.info("full_text: robots.txt for %s failed (%s); host disallowed", host, type(e).__name__)
+            return False
+        if 200 <= r.status < 300:
+            if len(r.content) > MAX_ROBOTS_BYTES:
+                log.info("full_text: robots.txt for %s is over %d bytes; host disallowed", host, MAX_ROBOTS_BYTES)
+                return False
+            rules = RobotFileParser(url)
+            rules.parse(_decode(r.content).splitlines())
+            return rules
+        if r.status in (401, 403):
+            log.info("full_text: robots.txt for %s is HTTP %d; host disallowed", host, r.status)
+            return False
+        if 400 <= r.status < 500:
+            return True  # no robots.txt: everything is allowed
+        log.info("full_text: robots.txt for %s is HTTP %d; host disallowed", host, r.status)
+        return False
+
+
+# --- full text --------------------------------------------------------------------------------
+
+
+def _rss_texts(story: Selected, items: Iterable[FeedItem]) -> list[str]:
+    """Each source's RSS text: the description of the item at that source's URL (else the
+    source's first item, else empty)."""
+    items = list(items)
+    by_url = {i.url: i for i in items}
+    out = []
+    for src in story.sources:
+        item = by_url.get(src.url) or next((i for i in items if i.source == src.name), None)
+        out.append(item.description if item else "")
+    return out
+
+
+class _Pages:
+    """The page attempts of one run: at most MAX_PAGES, robots.txt checked online."""
+
+    def __init__(self, ctx: RunContext, get: Getter | None) -> None:
+        self.ctx = ctx
+        self.offline = ctx.replies_dir is not None
+        self._get = get
+        self._robots: Robots | None = None
+        self.attempts = 0
+
+    def getter(self) -> Getter:
+        if self._get is None:
+            self._get = fetch.httpx_getter()
+        return self._get
+
+    def html(self, story: Selected) -> tuple[str | None, str]:
+        """The page's HTML, or None and why not. Never logs page text."""
+        url = story.sources[0].url
+        if self.offline:
+            if self.ctx.pages_dir is None:
+                return None, "no --pages"
+            path = self.ctx.pages_dir / f"{story.story_id}.html"
+            if not path.exists():
+                return None, "no page file"
+            if not self._take():
+                return None, f"page cap of {MAX_PAGES} reached"
+            return _decode(path.read_bytes()), "page file"
+        if self._robots is None:
+            self._robots = Robots(self.getter())
+        if not self._robots.allowed(url):
+            return None, "robots.txt disallows"
+        if not self._take():
+            return None, f"page cap of {MAX_PAGES} reached"
+        try:
+            r = self.getter()(url, PAGE_HEADERS, PAGE_TIMEOUT_S)
+        except Exception as e:  # timeout or connection error: no retry
+            return None, f"request failed ({type(e).__name__})"
+        if not 200 <= r.status < 300:
+            return None, f"HTTP {r.status}" + (" (paywall)" if r.status in (401, 402, 403) else "")
+        if len(r.content) > MAX_PAGE_BYTES:
+            return None, f"page over {MAX_PAGE_BYTES} bytes"
+        return _decode(r.content), "fetched"
+
+    def _take(self) -> bool:
+        if self.attempts >= MAX_PAGES:
+            return False
+        self.attempts += 1
+        return True
+
+
+def _body(story: Selected, rss: list[str], page_text: str | None) -> Body:
+    parts = []
+    for n, (src, text) in enumerate(zip(story.sources, rss, strict=True)):
+        if n == 0 and page_text is not None:
+            parts.append(SourceText(name=src.name, url=src.url, text=page_text, from_rss=False))
+        else:
+            parts.append(SourceText(name=src.name, url=src.url, text=text, from_rss=True))
+    return Body(story_id=story.story_id, text="\n\n".join(p.text for p in parts if p.text),
+                from_rss=all(p.from_rss for p in parts), sources=parts)
+
+
 def run(ctx: RunContext, selected: SelectOutput, clusters: ClusterOutput, get: Getter | None = None) -> FullTextOutput:
     """Full text for each selected story (see the module docstring)."""
-    raise NotImplementedError
+    by_id = {c.id: c for c in clusters.clusters}
+    pages = _Pages(ctx, get)
+    bodies = []
+    fetched = 0
+    for story in selected.stories:
+        cluster = by_id.get(story.cluster_id)
+        rss = _rss_texts(story, cluster.items if cluster else [])
+        html, how = pages.html(story)
+        page_text: str | None = None
+        if html is not None:
+            text = extract_text(html)
+            if paywalled(html):
+                how = "marked not free (paywall)"
+            elif word_count(text) <= word_count(rss[0]):
+                how = f"page text ({word_count(text)} words) no longer than the RSS text ({word_count(rss[0])})"
+            else:
+                page_text = text
+        if page_text is None:
+            log.info("full_text: %s uses RSS text: %s", story.story_id, how)
+        else:
+            fetched += 1
+        bodies.append(_body(story, rss, page_text))
+    log.info("full_text: %d of %d stories have full text (%d page attempts)",
+             fetched, len(selected.stories), pages.attempts)
+    return FullTextOutput(bodies=bodies)
+
+
+# --- thin check -------------------------------------------------------------------------------
 
 
 def thin(ctx: RunContext, selected: SelectOutput, bodies: FullTextOutput) -> ThinOutput:
     """Skip stories under 40 words of source text (see the module docstring)."""
-    raise NotImplementedError
+    by_id = {b.story_id: b for b in bodies.bodies}
+    kept: list[str] = []
+    dropped: list[str] = []
+    rows = []
+    for story in selected.stories:
+        body = by_id.get(story.story_id)
+        n = word_count(body.text) if body else 0
+        if n >= THIN_WORDS:
+            kept.append(story.story_id)
+            continue
+        dropped.append(story.story_id)
+        how = "RSS text only" if body is None or body.from_rss else "with full text"
+        rows.append({"stage": "thin_check", "id": story.story_id, "topic": story.topic, "score": story.score,
+                     "kept": False, "decision": "thin_source",
+                     "reason": f"{n} words of source text, under {THIN_WORDS} ({how})"})
+    if rows:
+        ctx.out_dir.mkdir(parents=True, exist_ok=True)
+        with (ctx.out_dir / "log.jsonl").open("a", encoding="utf-8") as f:
+            for r in rows:
+                f.write(json.dumps(r) + "\n")
+    log.info("thin_check: %d kept, %d thin (under %d words)", len(kept), len(dropped), THIN_WORDS)
+    return ThinOutput(kept=kept, thin=dropped)

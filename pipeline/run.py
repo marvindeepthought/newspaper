@@ -3,9 +3,10 @@
 Issue P1 builds the parts fetch needs: the edition date from `--now`, version 1 in `--out`,
 fetch's state file, `--kill-after`, and the exit-1 `error:` line in `summary.txt` for any
 failure. P2 adds cluster and its state file, and `--dump-requests`. P3 adds score, whose
-`score.jsonl` lines are its resume state. P4 adds select and its state file. Later stages raise
-NotImplementedError until their issues land, so a full run ends `error: NotImplementedError: ...`
-(exit 1). `--rerun` and `--from` arrive with P8;
+`score.jsonl` lines are its resume state. P4 adds select and its state file. P5 adds full text,
+saved to the run's artifact folder (`artifacts/<date>/v1/full_text.json`, never the run folder)
+and reused on a restart, and the thin check. Later stages raise NotImplementedError until their
+issues land, so a full run ends `error: NotImplementedError: ...` (exit 1). `--rerun` and `--from` arrive with P8;
 the other alerts (exits 2 to 6) with P7 and P9.
 """
 from __future__ import annotations
@@ -17,12 +18,16 @@ from pathlib import Path
 
 from pipeline import stages
 from pipeline.fetch import edition_date
-from pipeline.models import ClusterOutput, FetchOutput, Model, RunContext, SelectOutput
+from pipeline.models import ClusterOutput, FetchOutput, FullTextOutput, Model, RunContext, SelectOutput
 
 log = logging.getLogger("pipeline.run")
 
 STAGES = ("fetch", "cluster", "score", "select", "full_text", "thin_check", "summarise", "validate", "publish")
 EXIT_ERROR = 1
+# The run's artifact folder for fetched article text, under the working directory (the repo root in
+# production, where the data branch is checked out at ./data/). Git-ignored; the workflow uploads it
+# as a 3-day Actions artifact (TDD section 6). Never under --out, which is committed.
+ARTIFACTS = Path("artifacts")
 EXIT_KILLED = 9
 
 
@@ -43,10 +48,11 @@ def context(args: argparse.Namespace) -> RunContext:
     def path(value: str | None) -> Path | None:
         return Path(value) if value else None
 
+    version = 1  # --rerun arrives with P8
     return RunContext(
         now=now,
         edition_date=edition_date(now),
-        edition_version=1,
+        edition_version=version,
         feeds_dir=Path(args.feeds),
         editions_dir=path(args.editions),
         replies_dir=path(args.replies),
@@ -54,6 +60,7 @@ def context(args: argparse.Namespace) -> RunContext:
         pages_dir=path(args.pages),
         health_file=path(args.health),
         dump_dir=path(args.dump_requests),
+        artifacts_dir=ARTIFACTS / edition_date(now).isoformat() / f"v{version}",
         out_dir=Path(args.out),
     )
 
@@ -104,8 +111,33 @@ def run_stages(ctx: RunContext, kill_after: str | None = None) -> int:
         selected = stages.select(ctx, clusters, scores)
         _write_state(ctx, "select", selected)
     _checkpoint("select", kill_after)
-    stages.full_text(ctx, selected, clusters)  # P5 onward: raises NotImplementedError until built
-    raise NotImplementedError("stages after full_text arrive with P5 to P8")
+    bodies = _full_text(ctx, selected, clusters)
+    _checkpoint("full_text", kill_after)
+    thin = stages.thin_check(ctx, selected, bodies)
+    _checkpoint("thin_check", kill_after)
+    stages.summarise(ctx, selected, bodies, thin)  # P6 onward: raises NotImplementedError until built
+    raise NotImplementedError("stages after summarise arrive with P6 to P8")
+
+
+def _full_text(ctx: RunContext, selected: SelectOutput, clusters: ClusterOutput) -> FullTextOutput:
+    """Full text holds article text, so it is saved only in the run's artifact folder, never under
+    the run folder (pipeline/fulltext.py). A restart reuses it when it covers exactly the selected
+    stories, so no page is requested twice; a stale file from another run is fetched over."""
+    if ctx.artifacts_dir is None or not selected.stories:
+        return stages.full_text(ctx, selected, clusters)
+    path = ctx.artifacts_dir / "full_text.json"
+    if path.exists():
+        saved = FullTextOutput.model_validate_json(path.read_text(encoding="utf-8"))
+        if [b.story_id for b in saved.bodies] == [s.story_id for s in selected.stories]:
+            log.info("full_text: reusing %s", path)
+            return saved
+        log.warning("full_text: %s is for other stories; fetching again", path)
+    bodies = stages.full_text(ctx, selected, clusters)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(bodies.model_dump_json(indent=2) + "\n", encoding="utf-8")
+    tmp.replace(path)
+    return bodies
 
 
 def write_summary(out_dir: Path, line: str) -> None:

@@ -1,5 +1,6 @@
 """H4: each stage is typed with pydantic models from pipeline.models; stages not built yet are stubs.
-P1 built fetch and the runner, P2 cluster, so a CLI run now ends at the first stub with exit 1."""
+P1 built fetch and the runner, P2 cluster, ... P5 full text and thin check, so a CLI run now ends at
+the first stub (summarise) with exit 1."""
 from __future__ import annotations
 
 import inspect
@@ -18,7 +19,7 @@ IST = timezone(timedelta(hours=5, minutes=30))
 NOW = datetime(2026, 12, 11, 5, 7, tzinfo=IST)
 
 STAGE_NAMES = ["fetch", "cluster", "score", "select", "full_text", "thin_check", "summarise", "validate", "publish"]
-BUILT = {"fetch", "cluster", "score", "select"}  # P1, P2, P3, P4
+BUILT = {"fetch", "cluster", "score", "select", "full_text", "thin_check"}  # P1, P2, P3, P4, P5
 STUBS = [name for name in STAGE_NAMES if name not in BUILT]
 
 
