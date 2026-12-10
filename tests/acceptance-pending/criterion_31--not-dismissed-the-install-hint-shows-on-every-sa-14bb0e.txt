@@ -1,0 +1,1 @@
+criterion_31 not dismissed, the install hint shows on every Safari open

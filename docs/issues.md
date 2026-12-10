@@ -10,7 +10,7 @@
 
 **Per-issue caps** 🆕 (approved 8 Dec): 3 fix rounds after review, and $2 of test-key spend. Hitting a cap stops the thread with a report.
 
-**Acceptance tests.** The PRD's criteria live in `tests/acceptance/`, which needs the owner's `approved-by-owner` label. To keep that to four labels instead of about twenty, a separate test-author agent writes them up front in T1 (pipeline) and T2a to T2c (app), black-box, from the contracts in H4 and H6, and they land red. So red tests don't block every later PR, `tests/acceptance-pending.txt` (outside the protected path) lists the criteria not built yet; those run as strict expected failures (`xfail(strict=True)` in pytest, `test.fail` in Playwright), so an accidental pass also fails CI. A builder PR removes only its own criteria from the list; the reviewer checks the list only shrinks. 🆕 When some tests of a pending criterion pass before its issue is built, its line is replaced by full-title lines for the tests that still fail, so the set of pending tests still only shrinks (docs/agent-loop.md). A builder that thinks a test is wrong stops and reports; the fix goes through the test author and a new label.
+**Acceptance tests.** The PRD's criteria live in `tests/acceptance/`, which needs the owner's `approved-by-owner` label. To keep that to four labels instead of about twenty, a separate test-author agent writes them up front in T1 (pipeline) and T2a to T2c (app), black-box, from the contracts in H4 and H6, and they land red. So red tests don't block every later PR, `tests/acceptance-pending/` (outside the protected path) lists the criteria not built yet; those run as strict expected failures (`xfail(strict=True)` in pytest, `test.fail` in Playwright), so an accidental pass also fails CI. A builder PR removes only its own criteria from the list; the reviewer checks the list only shrinks. 🆕 When some tests of a pending criterion pass before its issue is built, its line is replaced by full-title lines for the tests that still fail, so the set of pending tests still only shrinks (docs/agent-loop.md). A builder that thinks a test is wrong stops and reports; the fix goes through the test author and a new label.
 
 **Labels:** `wave:1` to `wave:4`, `risk:high` / `risk:low` (set by M1 only), `area:harness|pipeline|app|ops|eval|launch`, `needs-you` (blocked on an owner step), `ready` (owner only).
 
@@ -63,7 +63,7 @@ Criterion 35's run-missing part is built in P9 as a script; O3 only wires it to 
 - CI: a PR touching `pipeline/` runs ruff, mypy and pytest; pytest blocks the network at session start (`pytest-socket`), and a planted test that opens a socket fails the run.
 - CI: a PR touching `app/` runs eslint, tsc, Vitest and Playwright on WebKit with iPhone emulation, on the hello app.
 - CI: path filters skip the unrelated half; a newer push cancels the older run.
-- CI: criteria listed in `tests/acceptance-pending.txt` run as strict expected failures; a planted pending test that passes fails CI.
+- CI: criteria listed in `tests/acceptance-pending/` run as strict expected failures; a planted pending test that passes fails CI.
 - Check: no secrets, no `pull_request_target` 🆕 (the guard uses `workflow_run` since 8 Dec), actions pinned to a SHA, `permissions: contents: read`.
 **Depends on:** none. **Eval type:** code only. **Needs you:** `approved-by-owner`, real review (workflow, lockfiles). **Out of scope:** deploy workflows (O-issues).
 
@@ -110,7 +110,7 @@ Criterion 35's run-missing part is built in P9 as a script; O3 only wires it to 
 ### M1 Risk label by rule
 **Goal:** a deterministic script, always run from `main`'s copy, rates every PR high or low risk from its changed paths and content, defaulting to high; the first step toward low-risk auto-merge. (Playbook stage 8 merge policy; gates.md)
 **Acceptance criteria:**
-- Unit (fixture diffs into `ops/risk.py`, using `--name-status` so both sides of a rename or delete count): any change under `.github/`, `tests/`, `tests/acceptance-pending.txt`, `pipeline/eval/`, `pipeline/prompts/`, `config/`, the meter and price file, the data-branch writer, test and lint configs (`conftest.py`, vitest, eslint, ruff), `app/public/_headers`, the vite and service-worker config, the event logging and export code, `docs/` (🆕 except exactly `docs/known-limits.md`, his 9 Dec card), `CLAUDE.md`, `ops/`, any lockfile or dependency manifest → high.
+- Unit (fixture diffs into `ops/risk.py`, using `--name-status` so both sides of a rename or delete count): any change under `.github/`, `tests/`, `tests/acceptance-pending/`, `pipeline/eval/`, `pipeline/prompts/`, `config/`, the meter and price file, the data-branch writer, test and lint configs (`conftest.py`, vitest, eslint, ruff), `app/public/_headers`, the vite and service-worker config, the event logging and export code, `docs/` (🆕 except exactly `docs/known-limits.md`, his 9 Dec card), `CLAUDE.md`, `ops/`, any lockfile or dependency manifest → high.
 - Unit (content): a diff adding a new URL or host, a secret-like string, or a new skip or expected-failure marker → high.
 - Unit: a PR touching only other `pipeline/` or `app/src/` code, linked to a `ready` issue → low; anything it can't classify, with no linked `ready` issue, or after launch (a `launched` flag in `main`'s config) → high.
 - Unit: a planted PR that edits `ops/risk.py` to return low still comes out high, because the classifier is read from `main`.
@@ -153,7 +153,7 @@ Criterion 35's run-missing part is built in P9 as a script; O3 only wires it to 
 ### T1 Pipeline acceptance tests
 **Goal:** the PRD's pipeline criteria as black-box tests in `tests/acceptance/pipeline/`, through H4's CLI and file formats only. (PRD §12 criteria 1 to 10 and 35; TDD §12 file names)
 **Acceptance criteria:**
-- CI: `test_select.py`, `test_dates.py`, `test_injection.py`, `test_run.py`, `test_resume.py`, `test_meter.py`, `test_alerts.py`, `test_watchdog.py` exist, one test per criterion named after it; all listed in `tests/acceptance-pending.txt`; the red run is linked and each fails for missing behaviour, not import or fixture errors.
+- CI: `test_select.py`, `test_dates.py`, `test_injection.py`, `test_run.py`, `test_resume.py`, `test_meter.py`, `test_alerts.py`, `test_watchdog.py` exist, one test per criterion named after it; all listed in `tests/acceptance-pending/`; the red run is linked and each fails for missing behaviour, not import or fixture errors.
 - Check: fixtures are synthetic or RSS-snippet only, never fetched article text.
 **Depends on:** H4. **Eval type:** code only. **Needs you:** `approved-by-owner`, real review.
 
