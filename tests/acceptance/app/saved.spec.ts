@@ -56,9 +56,12 @@ test("criterion_30 Undo within 5 seconds restores a removed saved item; Read ori
   markPending(test.info().title);
   await openDeck(page, context);
 
-  // Remove, then Undo within the 5-second window.
-  await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByRole("button", { name: "Save" })).toHaveAttribute("aria-pressed", "true");
+  // Remove, then Undo within the 5-second window. Assert the Save control first (expect
+  // timeout, as criterion_17 does) so a missing control fails fast, not at the test timeout.
+  const save = page.getByRole("button", { name: "Save" });
+  await expect(save).toHaveAttribute("aria-pressed", "false");
+  await save.click();
+  await expect(save).toHaveAttribute("aria-pressed", "true");
   await openSaved(page);
   await expect(page.getByTestId("saved-item")).toHaveCount(1);
   await page.getByTestId("saved-item").first().getByRole("button", { name: "Remove" }).click();

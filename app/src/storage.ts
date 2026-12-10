@@ -1,19 +1,27 @@
 // Reads and writes on the edition and saved stores, and reads of the events
-// store (TDD sections 4 and 5). Contract only (H6 step 0): stubs.
+// store (TDD sections 4 and 5). The edition store and the events reads are
+// built (A1a); the saved store stays a stub for A3.
 import type { Edition, Story } from "./edition";
-import type { SavedRecord } from "./db";
+import { openDb, STORES, type SavedRecord } from "./db";
 import type { EventRecord } from "./events";
 
 /** The edition stored for this IST date, if any. Never fetches. */
-export function getStoredEdition(editionDate: string): Promise<Edition | undefined> {
-  void editionDate;
-  throw new Error("not implemented");
+export async function getStoredEdition(editionDate: string): Promise<Edition | undefined> {
+  const db = await openDb();
+  return (await db.get(STORES.edition, editionDate))?.edition;
 }
 
 /** Stores the day's edition (first load only; an existing date is kept) and deletes older days. */
-export function putEdition(edition: Edition): Promise<void> {
-  void edition;
-  throw new Error("not implemented");
+export async function putEdition(edition: Edition): Promise<void> {
+  const db = await openDb();
+  const tx = db.transaction(STORES.edition, "readwrite");
+  // Version pinning (PRD section 5.3): the first version stored for a date is kept.
+  if (!(await tx.store.get(edition.edition_date))) {
+    await tx.store.add({ edition_date: edition.edition_date, edition, loaded_at: Date.now() });
+  }
+  // Older days are deleted; the date keys sort as strings.
+  await tx.store.delete(IDBKeyRange.upperBound(edition.edition_date, true));
+  await tx.done;
 }
 
 /** Saves a card. Saving an already-saved story keeps one row. */
@@ -47,8 +55,9 @@ export function clearSaved(): Promise<number> {
 }
 
 /** Every stored event, oldest first by ts. Read-only. */
-export function getEvents(): Promise<EventRecord[]> {
-  throw new Error("not implemented");
+export async function getEvents(): Promise<EventRecord[]> {
+  const db = await openDb();
+  return db.getAllFromIndex(STORES.events, "ts");
 }
 
 /** Every stored event as JSON Lines (one EventRecord per line, oldest first, trailing newline). */
