@@ -282,8 +282,14 @@ def test_cap_without_dev_rows_the_call_would_pass_so_dev_rows_decide(tmp_path: P
 
 
 def test_cap_open_reservations_count_with_dev_rows(tmp_path: Path) -> None:
-    lay = Layout(tmp_path).fill()  # 14.25
+    """Month: prod $9.00 + dev $5.25 = $14.25, with this run's own file empty, so three $0.3002
+    reservations ($0.9006) stay under the $1 run cap (checked first) and only the month cap can trip."""
+    lay = Layout(tmp_path).fill()
+    (lay.out / "cost.jsonl").unlink()
+    write_costs(lay.dev_costs / "506-9006", cost_line(0.25, "2026-12-10T23:00:00+00:00"))
     meter = lay.meter()
+    assert meter.month_spent() == pytest.approx(14.25)
+    assert meter.run_spent() == 0.0
     meter.reserve("score", HAIKU, 1_000, WORST_0_3002)  # 14.5502
     meter.reserve("score", HAIKU, 1_000, WORST_0_3002)  # 14.8504
     with pytest.raises(CostCapError) as info:
