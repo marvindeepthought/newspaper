@@ -10,6 +10,9 @@ Issue O1 criteria (docs/issues.md) and how each is covered here:
   cover the offline half (`--dry-run`, DryRunUploader, the CLI), and `test_o1_wrangler_*` cover the
   real uploader's command line through a fake `subprocess.run` (pinned `npx wrangler@<x.y.z>`,
   project and branch from the caller, secrets only in the environment, timeout and retries).
+  Tests `test_o1_review_*` (review of PR 101) fix the child's environment (an allowlist with
+  WRANGLER_SEND_METRICS="false"), masking of secrets wrangler prints, separate stdout/stderr
+  lines, and undecodable output; the contract is spelled out above those tests.
 - O1-3 Check (`docs/known-limits.md` records Direct Upload builds and rollback): a document
   check for the reviewer, not a test.
 
@@ -30,6 +33,7 @@ import os
 import re
 import subprocess
 import sys
+import traceback
 from collections.abc import Iterator
 from datetime import date
 from pathlib import Path
@@ -139,11 +143,20 @@ def tree(root: Path) -> dict[str, bytes]:
     return {p.relative_to(root).as_posix(): p.read_bytes() for p in sorted(root.rglob("*")) if p.is_file()}
 
 
-class FakeRun:
-    """Stands in for `subprocess.run`. Each call takes the next scripted result: an int return
-    code with stdout, or an exception to raise. Records argv and keyword arguments."""
+Output = str | bytes
 
-    def __init__(self, results: list[tuple[int, str] | BaseException]) -> None:
+
+class FakeRun:
+    """Stands in for `subprocess.run`. Each call takes the next scripted result: a tuple
+    (code, stdout) or (code, stdout, stderr), or an exception to raise. Records argv and keyword
+    arguments.
+
+    Decoding follows the real `subprocess.run`: in text mode (`text`, `universal_newlines`,
+    `encoding` or `errors` given) bytes are decoded with the caller's `encoding` (default utf-8)
+    and `errors` (default "strict"), so undecodable bytes raise UnicodeDecodeError in the caller
+    exactly as they would for real; in binary mode the caller gets bytes."""
+
+    def __init__(self, results: list[tuple[int, Output] | tuple[int, Output, Output] | BaseException]) -> None:
         self.results = list(results)
         self.calls: list[tuple[list[str], dict[str, Any]]] = []
 
@@ -156,11 +169,17 @@ class FakeRun:
         res = self.results.pop(0)
         if isinstance(res, BaseException):
             raise res
-        code, stdout = res
-        as_text = kw.get("text") or kw.get("universal_newlines") or kw.get("encoding")
-        out_val: str | bytes = stdout if as_text else stdout.encode()
-        err_val: str | bytes = "" if as_text else b""
-        return subprocess.CompletedProcess(args, code, out_val, err_val)
+        code, stdout = res[0], res[1]
+        stderr: Output = res[2] if len(res) == 3 else ""
+        as_text = bool(kw.get("text") or kw.get("universal_newlines") or kw.get("encoding") or kw.get("errors"))
+
+        def shape(v: Output) -> Output:
+            raw = v.encode() if isinstance(v, str) else v
+            if not as_text:
+                return raw
+            return raw.decode(kw.get("encoding") or "utf-8", kw.get("errors") or "strict")
+
+        return subprocess.CompletedProcess(args, code, shape(stdout), shape(stderr))
 
 
 def wrangler_ok(url: str) -> tuple[int, str]:
@@ -675,13 +694,23 @@ def test_o1_wrangler_secrets_only_in_environment(app_dist: Path, editions_dir: P
         assert FAKE_TOKEN.encode() not in data, rel
 
 
-def test_o1_wrangler_env_defaults_to_process_environment(app_dist: Path, editions_dir: Path, out: Path,
-                                                         fake_run: FakeRun, creds: None) -> None:
+def test_o1_wrangler_env_default_source_is_process_environment_filtered(
+        app_dist: Path, editions_dir: Path, out: Path, fake_run: FakeRun, creds: None,
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    """Changed 10 Dec (review of PR 101): with no `env=`, the source is os.environ, but the child
+    still gets only the allowlist, never a copy of the parent's environment."""
+    monkeypatch.setenv("ANTHROPIC_API_KEY", LEAK_VALUES["ANTHROPIC_API_KEY"])
+    monkeypatch.setenv("OTHER_SECRET", LEAK_VALUES["OTHER_SECRET"])
     site = built(app_dist, editions_dir, out)
     fake_run.results = [wrangler_ok("https://1a2b.made-up-news-proj.pages.dev")]
     WranglerUploader().upload(site, PROJECT, "pr-7")
     argv, kw = fake_run.calls[0]
-    env = kw.get("env") or os.environ
+    env = kw.get("env")
+    assert env is not None, "never inherit the parent's environment"
+    assert env is not os.environ
+    want = {k: os.environ[k] for k in CHILD_ENV_ALLOWLIST if k in os.environ}
+    want["WRANGLER_SEND_METRICS"] = "false"
+    assert dict(env) == want
     assert env.get(deploy.TOKEN_ENV) == FAKE_TOKEN
     assert FAKE_TOKEN not in "\0".join(argv)
 
@@ -755,3 +784,322 @@ def test_o1_wrangler_cli_failure_exit_5(app_dist: Path, editions_dir: Path, out:
                                         fake_run: FakeRun, creds: None) -> None:
     fake_run.results = [(1, "Project not found\n")] * (1 + deploy.UPLOAD_RETRIES)
     assert deploy.main(cli(app_dist, editions_dir, out)) == deploy.EXIT_UPLOAD_FAILED
+
+
+# --- O1-2 review of PR 101: the child's environment, masking and odd output -------------------
+#
+# Contract fixed here (reviewer's findings on PR 101, 10 Dec):
+#
+# 1. The env given to subprocess.run always holds WRANGLER_SEND_METRICS="false", whatever the
+#    source says, so wrangler never posts usage metrics to a host TDD §13 doesn't list.
+# 2. The env is an allowlist, never a copy: from the source (`env=`, else os.environ) it copies
+#    exactly the names in CHILD_ENV_ALLOWLIST that are present, adds WRANGLER_SEND_METRICS, and
+#    nothing else. A name absent from the source is not invented. The source is not changed.
+# 3. If wrangler prints the token or the account id on stdout or stderr, each value is replaced by
+#    `***` in every logged line, in what is printed, and in the UploadFailed message (and its
+#    traceback chain). The UploadFailed message carries at least the last line of wrangler's
+#    stderr (masked), so the failure says why; without it the masking check would be empty.
+# 4. stdout and stderr stay separate lines when joined: the last stdout line never runs into the
+#    first stderr line, and the deploy URL is read exactly.
+# 5. Output that is not valid UTF-8 never crashes the uploader: the try counts like any other
+#    (success if exit 0 with a URL, else a failed try that is retried). Checked with a FakeRun
+#    that returns raw bytes and decodes them the way the real subprocess.run does (strict, unless
+#    the caller passes `errors=`), plus a TimeoutExpired carrying undecodable bytes.
+
+CHILD_ENV_ALLOWLIST = (
+    "CLOUDFLARE_API_TOKEN",
+    "CLOUDFLARE_ACCOUNT_ID",
+    "PATH",
+    "HOME",
+    "HTTPS_PROXY",
+    "https_proxy",
+    "HTTP_PROXY",
+    "http_proxy",
+    "NO_PROXY",
+    "no_proxy",
+    "NODE_EXTRA_CA_CERTS",
+    "SSL_CERT_FILE",
+)
+
+LEAK_VALUES = {
+    "ANTHROPIC_API_KEY": "dummy-anthropic-key-2222-not-real",
+    "ANTHROPIC_API_KEY_DEV": "dummy-anthropic-dev-key-3333-not-real",
+    "OTHER_SECRET": "dummy-other-secret-4444-not-real",
+}
+
+FULL_SOURCE = {
+    "CLOUDFLARE_API_TOKEN": FAKE_TOKEN,
+    "CLOUDFLARE_ACCOUNT_ID": FAKE_ACCOUNT,
+    "PATH": "/usr/local/bin:/usr/bin:/bin",
+    "HOME": "/home/runner",
+    "HTTPS_PROXY": "http://proxy.invalid:3128",
+    "https_proxy": "http://proxy.invalid:3128",
+    "HTTP_PROXY": "http://proxy.invalid:3128",
+    "http_proxy": "http://proxy.invalid:3128",
+    "NO_PROXY": "localhost,127.0.0.1",
+    "no_proxy": "localhost,127.0.0.1",
+    "NODE_EXTRA_CA_CERTS": "/etc/ssl/extra-ca.pem",
+    "SSL_CERT_FILE": "/etc/ssl/certs/ca.pem",
+    **LEAK_VALUES,
+    "GITHUB_TOKEN": "dummy-gh-token-5555-not-real",
+    "NODE_OPTIONS": "--require /tmp/evil.js",
+    "npm_config_registry": "https://registry.invalid/",
+    "WRANGLER_SEND_METRICS": "true",
+    "LANG": "C.UTF-8",
+}
+
+URL = "https://d00d.made-up-news-proj.pages.dev"
+
+
+def child_env(fake: FakeRun, i: int = 0) -> dict[str, str]:
+    env = fake.calls[i][1].get("env")
+    assert env is not None, "the child gets an explicit env=, never the parent's environment"
+    return dict(env)
+
+
+def seen_text(caplog: pytest.LogCaptureFixture, capsys: pytest.CaptureFixture[str],
+              exc: BaseException | None = None) -> str:
+    parts = [caplog.text, *capsys.readouterr()]
+    parts += [r.getMessage() for r in caplog.records]
+    if exc is not None:
+        parts += [str(exc), repr(exc.args), "".join(traceback.format_exception(exc))]
+    return "\n".join(parts)
+
+
+# 1. WRANGLER_SEND_METRICS="false"
+
+@pytest.mark.parametrize("source_value", [None, "true", "1", ""])
+def test_o1_review_env_wrangler_send_metrics_false(app_dist: Path, editions_dir: Path, out: Path,
+                                                   fake_run: FakeRun, source_value: str | None) -> None:
+    source = dict(ENV)
+    if source_value is not None:
+        source["WRANGLER_SEND_METRICS"] = source_value
+    fake_run.results = [wrangler_ok(URL)]
+    WranglerUploader(env=source).upload(built(app_dist, editions_dir, out), PROJECT, "pr-7")
+    assert child_env(fake_run)["WRANGLER_SEND_METRICS"] == "false"
+
+
+def test_o1_review_env_wrangler_send_metrics_false_on_every_try(app_dist: Path, editions_dir: Path, out: Path,
+                                                                fake_run: FakeRun) -> None:
+    fake_run.results = [(1, "error: boom\n"), subprocess.TimeoutExpired(["npx"], 300), wrangler_ok(URL)]
+    WranglerUploader(env=ENV).upload(built(app_dist, editions_dir, out), PROJECT, "pr-7")
+    assert len(fake_run.calls) == 3
+    for i in range(3):
+        assert child_env(fake_run, i)["WRANGLER_SEND_METRICS"] == "false"
+
+
+def test_o1_review_env_wrangler_send_metrics_false_with_default_source(
+        app_dist: Path, editions_dir: Path, out: Path, fake_run: FakeRun, creds: None,
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("WRANGLER_SEND_METRICS", "true")
+    fake_run.results = [wrangler_ok(URL)]
+    WranglerUploader().upload(built(app_dist, editions_dir, out), PROJECT, "pr-7")
+    assert child_env(fake_run)["WRANGLER_SEND_METRICS"] == "false"
+    assert os.environ["WRANGLER_SEND_METRICS"] == "true", "the parent's environment is not changed"
+
+
+# 2. The env is an allowlist
+
+def test_o1_review_env_is_exactly_the_allowlist(app_dist: Path, editions_dir: Path, out: Path,
+                                                fake_run: FakeRun) -> None:
+    fake_run.results = [wrangler_ok(URL)]
+    WranglerUploader(env=FULL_SOURCE).upload(built(app_dist, editions_dir, out), PROJECT, "pr-7")
+    want = {k: FULL_SOURCE[k] for k in CHILD_ENV_ALLOWLIST}
+    want["WRANGLER_SEND_METRICS"] = "false"
+    assert child_env(fake_run) == want
+
+
+@pytest.mark.parametrize("name", sorted(LEAK_VALUES))
+def test_o1_review_env_anthropic_keys_and_other_secrets_do_not_reach_child(
+        app_dist: Path, editions_dir: Path, out: Path, fake_run: FakeRun, name: str) -> None:
+    fake_run.results = [(1, "error: boom\n"), wrangler_ok(URL)]
+    WranglerUploader(env=FULL_SOURCE).upload(built(app_dist, editions_dir, out), PROJECT, "pr-7")
+    assert len(fake_run.calls) == 2
+    for i in range(2):
+        env = child_env(fake_run, i)
+        assert name not in env
+        assert all(LEAK_VALUES[name] not in v for v in env.values())
+        assert LEAK_VALUES[name] not in "\0".join(fake_run.calls[i][0])
+
+
+def test_o1_review_env_leaks_blocked_when_source_is_process_environment(
+        app_dist: Path, editions_dir: Path, out: Path, fake_run: FakeRun, creds: None,
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    for k, v in LEAK_VALUES.items():
+        monkeypatch.setenv(k, v)
+    fake_run.results = [wrangler_ok(URL)]
+    WranglerUploader().upload(built(app_dist, editions_dir, out), PROJECT, "pr-7")
+    env = child_env(fake_run)
+    assert set(env) <= set(CHILD_ENV_ALLOWLIST) | {"WRANGLER_SEND_METRICS"}
+    for k, v in LEAK_VALUES.items():
+        assert k not in env and all(v not in x for x in env.values())
+
+
+def test_o1_review_env_absent_names_are_not_invented(app_dist: Path, editions_dir: Path, out: Path,
+                                                     fake_run: FakeRun) -> None:
+    """No HOME, no proxy, no CA in the source: the child gets only what was there, plus metrics off."""
+    fake_run.results = [wrangler_ok(URL)]
+    WranglerUploader(env=ENV).upload(built(app_dist, editions_dir, out), PROJECT, "pr-7")
+    assert child_env(fake_run) == {
+        "CLOUDFLARE_API_TOKEN": FAKE_TOKEN,
+        "CLOUDFLARE_ACCOUNT_ID": FAKE_ACCOUNT,
+        "PATH": "/usr/bin:/bin",
+        "WRANGLER_SEND_METRICS": "false",
+    }
+
+
+def test_o1_review_env_source_mapping_is_not_changed(app_dist: Path, editions_dir: Path, out: Path,
+                                                     fake_run: FakeRun) -> None:
+    source = dict(FULL_SOURCE)
+    fake_run.results = [wrangler_ok(URL)]
+    WranglerUploader(env=source).upload(built(app_dist, editions_dir, out), PROJECT, "pr-7")
+    assert source == FULL_SOURCE
+    assert fake_run.calls[0][1].get("env") is not source
+
+
+# 3. Secrets wrangler prints are masked
+
+AUTH_FAIL_OUT = f"Using account {FAKE_ACCOUNT}\nUploading... (0/12)\n"
+AUTH_FAIL_ERR = (f"X [ERROR] A request to the Cloudflare API (/accounts/{FAKE_ACCOUNT}/pages/projects) failed.\n"
+                 f"X [ERROR] Authentication failed for token {FAKE_TOKEN} (code 10000)\n")
+
+
+def test_o1_review_mask_secrets_in_upload_failed_message(app_dist: Path, editions_dir: Path, out: Path,
+                                                         fake_run: FakeRun, caplog: pytest.LogCaptureFixture,
+                                                         capsys: pytest.CaptureFixture[str]) -> None:
+    caplog.set_level(logging.DEBUG)
+    fake_run.results = [(1, AUTH_FAIL_OUT, AUTH_FAIL_ERR)] * (1 + deploy.UPLOAD_RETRIES)
+    with pytest.raises(UploadFailed) as info:
+        WranglerUploader(env=ENV).upload(built(app_dist, editions_dir, out), PROJECT, "pr-7")
+    msg = str(info.value)
+    assert FAKE_TOKEN not in msg and FAKE_ACCOUNT not in msg
+    assert "Authentication failed for token *** (code 10000)" in msg
+    chain = "".join(traceback.format_exception(info.value))
+    assert FAKE_TOKEN not in chain and FAKE_ACCOUNT not in chain
+
+
+def test_o1_review_mask_secrets_in_logged_lines_on_failure(app_dist: Path, editions_dir: Path, out: Path,
+                                                           fake_run: FakeRun, caplog: pytest.LogCaptureFixture,
+                                                           capsys: pytest.CaptureFixture[str]) -> None:
+    caplog.set_level(logging.DEBUG)
+    fake_run.results = [(1, AUTH_FAIL_OUT, AUTH_FAIL_ERR)] * (1 + deploy.UPLOAD_RETRIES)
+    with pytest.raises(UploadFailed) as info:
+        WranglerUploader(env=ENV).upload(built(app_dist, editions_dir, out), PROJECT, "pr-7")
+    seen = seen_text(caplog, capsys, info.value)
+    assert FAKE_TOKEN not in seen and FAKE_ACCOUNT not in seen
+    assert "Authentication failed for token ***" in caplog.text + str(info.value)
+
+
+def test_o1_review_mask_secrets_in_cli_failure_output(app_dist: Path, editions_dir: Path, out: Path,
+                                                      fake_run: FakeRun, creds: None,
+                                                      caplog: pytest.LogCaptureFixture,
+                                                      capsys: pytest.CaptureFixture[str]) -> None:
+    caplog.set_level(logging.DEBUG)
+    fake_run.results = [(1, AUTH_FAIL_OUT, AUTH_FAIL_ERR)] * (1 + deploy.UPLOAD_RETRIES)
+    assert deploy.main(cli(app_dist, editions_dir, out)) == deploy.EXIT_UPLOAD_FAILED
+    seen = seen_text(caplog, capsys)
+    assert FAKE_TOKEN not in seen and FAKE_ACCOUNT not in seen
+    assert "***" in seen
+
+
+def test_o1_review_mask_secrets_in_logged_lines_on_success(app_dist: Path, editions_dir: Path, out: Path,
+                                                           fake_run: FakeRun, caplog: pytest.LogCaptureFixture,
+                                                           capsys: pytest.CaptureFixture[str]) -> None:
+    caplog.set_level(logging.DEBUG)
+    stdout = f"Account {FAKE_ACCOUNT}\n" + wrangler_ok(URL)[1]
+    stderr = f"▲ [WARNING] token {FAKE_TOKEN} expires soon\n"
+    fake_run.results = [(0, stdout, stderr)]
+    assert WranglerUploader(env=ENV).upload(built(app_dist, editions_dir, out), PROJECT, "pr-7") == URL
+    seen = seen_text(caplog, capsys)
+    assert FAKE_TOKEN not in seen and FAKE_ACCOUNT not in seen
+
+
+def test_o1_review_mask_secrets_in_timeout_output(app_dist: Path, editions_dir: Path, out: Path,
+                                                  fake_run: FakeRun, caplog: pytest.LogCaptureFixture,
+                                                  capsys: pytest.CaptureFixture[str]) -> None:
+    """subprocess.TimeoutExpired carries the partial output (as bytes, even in text mode)."""
+    caplog.set_level(logging.DEBUG)
+    timeout = subprocess.TimeoutExpired(["npx"], 300, output=f"account {FAKE_ACCOUNT}\n".encode(),
+                                        stderr=f"token {FAKE_TOKEN}\n".encode())
+    fake_run.results = [timeout] * (1 + deploy.UPLOAD_RETRIES)
+    with pytest.raises(UploadFailed) as info:
+        WranglerUploader(env=ENV).upload(built(app_dist, editions_dir, out), PROJECT, "pr-7")
+    seen = seen_text(caplog, capsys, info.value)
+    assert FAKE_TOKEN not in seen and FAKE_ACCOUNT not in seen
+
+
+# 4. stdout and stderr stay separate lines
+
+def test_o1_review_stdout_stderr_url_read_exactly_when_stdout_has_no_trailing_newline(
+        app_dist: Path, editions_dir: Path, out: Path, fake_run: FakeRun) -> None:
+    stdout = f"✨ Success! Uploaded 12 files\n✨ Deployment complete! Take a peek over at {URL}"
+    stderr = "warning: stderr-first-line\n"
+    fake_run.results = [(0, stdout, stderr)]
+    assert WranglerUploader(env=ENV).upload(built(app_dist, editions_dir, out), PROJECT, "pr-7") == URL
+
+
+def test_o1_review_stdout_stderr_never_run_together(app_dist: Path, editions_dir: Path, out: Path,
+                                                    fake_run: FakeRun, caplog: pytest.LogCaptureFixture,
+                                                    capsys: pytest.CaptureFixture[str]) -> None:
+    caplog.set_level(logging.DEBUG)
+    fake_run.results = [(1, "Uploading...\nout-tail-line", "err-head-line\nX [ERROR] err-last-line")] \
+        * (1 + deploy.UPLOAD_RETRIES)
+    with pytest.raises(UploadFailed) as info:
+        WranglerUploader(env=ENV).upload(built(app_dist, editions_dir, out), PROJECT, "pr-7")
+    seen = seen_text(caplog, capsys, info.value)
+    assert "err-last-line" in seen
+    for glued in ("out-tail-lineerr-head-line", "err-last-lineUploading", "err-last-lineout-tail",
+                  "out-tail-lineX [ERROR]", "out-tail-line err-head-line"):
+        assert glued not in seen
+
+
+# 5. Undecodable output is a normal try
+
+BAD = b"\xff\xfe\x80 progress \xc3\x28 \xed\xa0\x80\n"
+
+
+def test_o1_review_undecodable_output_success(app_dist: Path, editions_dir: Path, out: Path,
+                                              fake_run: FakeRun) -> None:
+    fake_run.results = [(0, BAD + wrangler_ok(URL)[1].encode(), b"\x80\x81 warn\n")]
+    assert WranglerUploader(env=ENV).upload(built(app_dist, editions_dir, out), PROJECT, "pr-7") == URL
+    assert len(fake_run.calls) == 1
+
+
+def test_o1_review_undecodable_output_failed_try_is_retried(app_dist: Path, editions_dir: Path, out: Path,
+                                                            fake_run: FakeRun) -> None:
+    fake_run.results = [(1, BAD, BAD), wrangler_ok(URL)]
+    assert WranglerUploader(env=ENV).upload(built(app_dist, editions_dir, out), PROJECT, "pr-7") == URL
+    assert len(fake_run.calls) == 2
+
+
+def test_o1_review_undecodable_output_every_try_raises_upload_failed(
+        app_dist: Path, editions_dir: Path, out: Path, fake_run: FakeRun) -> None:
+    fake_run.results = [(1, BAD, BAD)] * (1 + deploy.UPLOAD_RETRIES)
+    with pytest.raises(UploadFailed):
+        WranglerUploader(env=ENV).upload(built(app_dist, editions_dir, out), PROJECT, "pr-7")
+    assert len(fake_run.calls) == 1 + deploy.UPLOAD_RETRIES
+
+
+def test_o1_review_undecodable_output_with_secret_is_masked(app_dist: Path, editions_dir: Path, out: Path,
+                                                            fake_run: FakeRun, caplog: pytest.LogCaptureFixture,
+                                                            capsys: pytest.CaptureFixture[str]) -> None:
+    caplog.set_level(logging.DEBUG)
+    err = BAD + f"token {FAKE_TOKEN}\n".encode() + b"\xff end\n"
+    fake_run.results = [(1, BAD, err)] * (1 + deploy.UPLOAD_RETRIES)
+    with pytest.raises(UploadFailed) as info:
+        WranglerUploader(env=ENV).upload(built(app_dist, editions_dir, out), PROJECT, "pr-7")
+    seen = seen_text(caplog, capsys, info.value)
+    assert FAKE_TOKEN not in seen
+
+
+def test_o1_review_replacement_characters_in_text_output(app_dist: Path, editions_dir: Path, out: Path,
+                                                         fake_run: FakeRun) -> None:
+    fake_run.results = [(0, "�� progress\n" + wrangler_ok(URL)[1], "�\n")]
+    assert WranglerUploader(env=ENV).upload(built(app_dist, editions_dir, out), PROJECT, "pr-7") == URL
+
+
+def test_o1_review_undecodable_timeout_output_then_success(app_dist: Path, editions_dir: Path, out: Path,
+                                                           fake_run: FakeRun) -> None:
+    fake_run.results = [subprocess.TimeoutExpired(["npx"], 300, output=BAD, stderr=BAD), wrangler_ok(URL)]
+    assert WranglerUploader(env=ENV).upload(built(app_dist, editions_dir, out), PROJECT, "pr-7") == URL
+    assert len(fake_run.calls) == 2
