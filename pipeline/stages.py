@@ -7,6 +7,7 @@ from __future__ import annotations
 from pipeline import cluster as cluster_stage
 from pipeline import fetch as fetch_stage
 from pipeline import score as score_stage
+from pipeline import selection as select_stage
 from pipeline.models import (
     ClusterOutput,
     FetchOutput,
@@ -41,8 +42,9 @@ def score(ctx: RunContext, clusters: ClusterOutput) -> ScoreOutput:
 
 
 def select(ctx: RunContext, clusters: ClusterOutput, scores: ScoreOutput) -> SelectOutput:
-    """In code: threshold, sports cap, floor, cap 20, continuing-story rule (P4)."""
-    raise NotImplementedError
+    """In code, no model call: excluded and continuing stories with no new fact out, threshold 6,
+    sports cap 2, topic cap 6, cap 20, floor of 5, tie-break by source count then newest item (P4)."""
+    return select_stage.run(ctx, clusters, scores)
 
 
 def full_text(ctx: RunContext, selected: SelectOutput) -> FullTextOutput:
