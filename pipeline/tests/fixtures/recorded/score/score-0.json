@@ -1,0 +1,20 @@
+{
+  "prompt_version": "score_v1",
+  "model": "claude-haiku-5-5",
+  "request_id": "req_synthetic_score_0",
+  "response": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"scores\": [{\"cluster_id\": \"097a8bed0f841835\", \"topic\": \"India\", \"score\": 9, \"excluded\": false, \"reason\": \"9 to 10: synthetic reason 0, lantern harbour meadow\", \"continues\": null, \"new_fact\": null}, {\"cluster_id\": \"26fdd9d1fb559022\", \"topic\": \"World\", \"score\": 7, \"excluded\": false, \"reason\": \"7 to 8: synthetic reason 1, lantern harbour meadow\", \"continues\": null, \"new_fact\": null}, {\"cluster_id\": \"3500b09af0f12c71\", \"topic\": \"Business\", \"score\": 6, \"excluded\": false, \"reason\": \"6: synthetic reason 2, lantern harbour meadow\", \"continues\": null, \"new_fact\": null}, {\"cluster_id\": \"3a3772268ff081cc\", \"topic\": \"Economy\", \"score\": 4, \"excluded\": true, \"reason\": \"3 to 5: synthetic reason 3, lantern harbour meadow\", \"continues\": null, \"new_fact\": null}, {\"cluster_id\": \"3d084a4d6c021a02\", \"topic\": \"Sports\", \"score\": 1, \"excluded\": false, \"reason\": \"0 to 2: synthetic reason 4, lantern harbour meadow\", \"continues\": null, \"new_fact\": null}, {\"cluster_id\": \"44a3460cfb517e50\", \"topic\": \"Tech\", \"score\": 9, \"excluded\": false, \"reason\": \"9 to 10: synthetic reason 5, lantern harbour meadow\", \"continues\": null, \"new_fact\": null}, {\"cluster_id\": \"62a6fb44ae3ad3cc\", \"topic\": \"Science\", \"score\": 7, \"excluded\": false, \"reason\": \"7 to 8: synthetic reason 6, lantern harbour meadow\", \"continues\": null, \"new_fact\": null}, {\"cluster_id\": \"6985693495871c52\", \"topic\": \"India\", \"score\": 6, \"excluded\": false, \"reason\": \"6: synthetic reason 7, lantern harbour meadow\", \"continues\": null, \"new_fact\": null}, {\"cluster_id\": \"6c6281980b5b5d20\", \"topic\": \"World\", \"score\": 4, \"excluded\": false, \"reason\": \"3 to 5: synthetic reason 8, lantern harbour meadow\", \"continues\": null, \"new_fact\": null}, {\"cluster_id\": \"6caef79a2936a5f6\", \"topic\": \"Business\", \"score\": 1, \"excluded\": false, \"reason\": \"0 to 2: synthetic reason 9, lantern harbour meadow\", \"continues\": null, \"new_fact\": null}, {\"cluster_id\": \"6e9139a8232fb210\", \"topic\": \"Economy\", \"score\": 9, \"excluded\": false, \"reason\": \"9 to 10: synthetic reason 10, lantern harbour meadow\", \"continues\": null, \"new_fact\": null}, {\"cluster_id\": \"7fad8175fc1f3f7e\", \"topic\": \"Sports\", \"score\": 7, \"excluded\": false, \"reason\": \"7 to 8: synthetic reason 11, lantern harbour meadow\", \"continues\": null, \"new_fact\": null}, {\"cluster_id\": \"80385d95574362e8\", \"topic\": \"Tech\", \"score\": 6, \"excluded\": false, \"reason\": \"6: synthetic reason 12, lantern harbour meadow\", \"continues\": null, \"new_fact\": null}, {\"cluster_id\": \"8a1cc47e18a87950\", \"topic\": \"Science\", \"score\": 4, \"excluded\": false, \"reason\": \"3 to 5: synthetic reason 13, lantern harbour meadow\", \"continues\": null, \"new_fact\": null}, {\"cluster_id\": \"8b6df949e14301b6\", \"topic\": \"India\", \"score\": 1, \"excluded\": true, \"reason\": \"0 to 2: synthetic reason 14, lantern harbour meadow\", \"continues\": null, \"new_fact\": null}]}"
+      }
+    ],
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1500,
+      "output_tokens": 900,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0
+    }
+  }
+}
