@@ -10,9 +10,8 @@ its resume state. P7 adds validate and publish (pipeline/assemble.py): validate 
 run with exit 3 and `invalid: <first error>`, a valid edition with 0 stories with exit 4 and
 `empty: 0 stories`, both before publishing; otherwise publish writes the edition. P8 adds the
 summary line after publishing for 5 or more stories (`ok <n> stories`, exit 0), the cost-cap exit 2,
-and `--rerun`/`--from` (below). Thin editions and source-down (exits 6 and 5) arrive with P9; until
-then a run that publishes 1 to 4 stories ends `error: NotImplementedError: ...` (exit 1) after the
-edition file is written.
+and `--rerun`/`--from` (below). P9 adds the health step in `finish` (pipeline/health.py): thin
+editions (exit 6) and source-down (exit 5), after the edition file is written.
 
 P8 (run orchestration and resume; PRD sections 5.1 and 12 criteria 7 and 8; TDD sections 4 and 6;
 pipeline/README.md CLI, Run folder, Alert output). This is the contract P8's tests are written from:
@@ -28,9 +27,9 @@ pipeline/README.md CLI, Run folder, Alert output). This is the contract P8's tes
   call, leaves the published file as it is (P7) and writes the summary line again.
 - **The end of a run** (`finish`, after publish). `summary.txt` is one line and the exit code says
   which (README "Alert output"): 5 or more stories in the published edition → `ok <n> stories`, exit
-  0 (P8). 1 to 4 stories (`thin <n> stories`, exit 6) and `source-down: ...` (exit 5) are P9's; until
-  P9, `finish` raises `NotImplementedError` for them, which ends the run `error: ...` (exit 1)
-  with the edition already published. `<n>` is the number of stories in the published edition.
+  0 (P8). 1 to 4 stories → `thin <n> stories`, exit 6; a feed at exactly 3 consecutive failures →
+  `source-down: <ids>`, exit 5 (with `; thin <n> stories` when also thin) (P9, pipeline/health.py).
+  The edition is already published either way. `<n>` is the number of stories in the published edition.
 - **Budget** (TDD section 7). A `CostCapError` from the meter anywhere in the run stops it with exit 2
   and `summary.txt` exactly `str(error)` (`cost-cap <run or month>: $<spent> + $<reserved> > $<cap>`),
   before publishing, so nothing is published and `edition.json` is not written. Precedence: 2, then
@@ -75,11 +74,11 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
 
-from pipeline import stages
+from pipeline import health, stages
 from pipeline.fetch import edition_date
 from pipeline.health import EXIT_SOURCE_DOWN as EXIT_SOURCE_DOWN  # P9; re-exported
 from pipeline.health import EXIT_THIN as EXIT_THIN  # P9: published with 1 to THIN_BELOW - 1 stories
-from pipeline.health import THIN_BELOW  # PRD section 5.2 floor: fewer stories than this is a thin edition
+from pipeline.health import THIN_BELOW as THIN_BELOW  # PRD section 5.2 floor: fewer stories than this is a thin edition
 from pipeline.meter import CostCapError
 from pipeline.models import (
     ClusterOutput,
@@ -245,17 +244,17 @@ def run_stages(ctx: RunContext, kill_after: str | None = None) -> int:
 def finish(ctx: RunContext, validated: ValidateOutput, published: PublishOutput) -> int:
     """After publishing: write the one-line `summary.txt` and return the exit code (module docstring,
     "The end of a run"). `validated` has no errors and at least one story; `<n>` is its story count.
-    P8: n >= THIN_BELOW → `ok <n> stories`, EXIT_OK. P9 adds `thin <n> stories` (EXIT_THIN) and
-    `source-down: <ids>` (EXIT_SOURCE_DOWN; with a thin edition `source-down: <ids>; thin <n> stories`).
-    P9 contract (pipeline/health.py): `h = health.check(ctx, n)`, then `health.record(ctx, h)`,
-    `write_summary(ctx.out_dir, h.line())`, return `h.exit_code()`, for every n >= 1, so an edition
-    of 5 or more stories with a feed down exits 5 too."""
+    The health step (pipeline/health.py) decides it for every n >= 1: `h = health.check(ctx, n)`, then
+    `health.record(ctx, h)`, `write_summary(ctx.out_dir, h.line())`, return `h.exit_code()`. So
+    n >= THIN_BELOW with no feed down → `ok <n> stories`, EXIT_OK; 1 to 4 → `thin <n> stories`,
+    EXIT_THIN; a feed down → `source-down: <ids>` (`; thin <n> stories` when also thin),
+    EXIT_SOURCE_DOWN, also for 5 or more stories. `published` is not read: the edition is final."""
     stories = validated.edition.get("stories")
     n = len(stories) if isinstance(stories, list) else 0
-    if n >= THIN_BELOW:
-        write_summary(ctx.out_dir, f"ok {n} stories")
-        return EXIT_OK
-    raise NotImplementedError(f"P9: thin edition ({n} stories) after publishing {published.path}")
+    verdict = health.check(ctx, n)
+    health.record(ctx, verdict)
+    write_summary(ctx.out_dir, verdict.line())
+    return verdict.exit_code()
 
 
 def version_of(folder: Path) -> int:
