@@ -29,6 +29,14 @@ def setup(tmp_path: Path) -> list[str]:
         "response": {"content": [{"type": "text", "text": json.dumps(reply)}], "stop_reason": "end_turn",
                      "usage": {"input_tokens": 10, "output_tokens": 5}},
     }))
+    # P3: the run now scores before stopping, so it needs the recorded score reply too.
+    scores = {"scores": [{"cluster_id": story_id(f"https://{HOST}/story/a"), "topic": "India", "score": 7,
+                          "excluded": False, "reason": "7 to 8: synthetic", "continues": None, "new_fact": None}]}
+    (tmp_path / "replies" / "score-0.json").write_text(json.dumps({
+        "prompt_version": "score_v1", "model": "claude-haiku-5-5", "request_id": "req_score_0",
+        "response": {"content": [{"type": "text", "text": json.dumps(scores)}], "stop_reason": "end_turn",
+                     "usage": {"input_tokens": 10, "output_tokens": 5}},
+    }))
     return [
         "run", "--sources", str(tmp_path / "sources.yaml"), "--feeds", str(tmp_path / "feeds"),
         "--replies", str(tmp_path / "replies"), "--out", str(tmp_path / RUN_DIR),
@@ -66,3 +74,16 @@ def test_now_without_an_offset_is_an_error(tmp_path: Path) -> None:
     assert main([*argv, "--now", "2026-12-11T05:07:00"]) == 1
     assert "needs an offset" in (tmp_path / RUN_DIR / "summary.txt").read_text()
     assert not (tmp_path / RUN_DIR / "state").exists()
+
+
+def test_kill_after_score_leaves_score_lines_and_a_restart_makes_no_new_score_call(tmp_path: Path) -> None:
+    # P3: the run scores after cluster; score.jsonl is its resume state (TDD section 6).
+    argv = setup(tmp_path)
+    now = ["--now", "2026-12-11T05:07:00+05:30"]
+    assert main([*argv, *now, "--kill-after", "score"]) == 9
+    lines = (tmp_path / RUN_DIR / "score.jsonl").read_text().splitlines()
+    assert [json.loads(r)["cluster_id"] for r in lines] == [story_id(f"https://{HOST}/story/a")]
+    (tmp_path / "replies" / "score-0.json").unlink()  # a new score call would now fail
+    assert main([*argv, *now, "--kill-after", "score"]) == 9
+    costs = (tmp_path / RUN_DIR / "cost.jsonl").read_text().splitlines()
+    assert [json.loads(r)["stage"] for r in costs] == ["cluster", "score"]
