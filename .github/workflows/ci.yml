@@ -30,7 +30,7 @@ jobs:
           files=$(git diff --name-only "$BASE" "$HEAD")
           py=false; app=false
           echo "$files" | grep -qE '^(pipeline/|ops/|tests/|config/|pyproject\.toml|requirements-ci\.(in|txt)|\.github/workflows/ci\.yml)' && py=true
-          echo "$files" | grep -qE '^(app/|pipeline/schemas/|tests/acceptance/app/|tests/acceptance-pending\.txt|\.github/workflows/ci\.yml)' && app=true
+          echo "$files" | grep -qE '^(app/|pipeline/schemas/|tests/acceptance/app/|tests/acceptance-pending/|\.github/workflows/ci\.yml)' && app=true
           echo "python=$py" >> "$GITHUB_OUTPUT"
           echo "app=$app" >> "$GITHUB_OUTPUT"
 

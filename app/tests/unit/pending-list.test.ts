@@ -1,5 +1,5 @@
 // The pending list: a criterion id pends every test of it; a full title pends one test.
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -26,5 +26,18 @@ describe("pending list", () => {
 
   it("rejects a line that is neither", () => {
     expect(() => load("criterion\n")).toThrow(/not a criterion id or test title/);
+  });
+
+  it("reads every .txt entry file in a directory", () => {
+    const dir = join(mkdtempSync(join(tmpdir(), "pending-")), "acceptance-pending");
+    mkdirSync(dir);
+    writeFileSync(join(dir, "criterion_1.txt"), "criterion_1\n");
+    writeFileSync(join(dir, "criterion_2--t.txt"), "criterion_2 some title\n");
+    writeFileSync(join(dir, "README.md"), "criterion_9\n");
+    expect(loadPending(dir)).toEqual(new Set(["criterion_1", "criterion_2 some title"]));
+  });
+
+  it("the repo's pending directory loads", () => {
+    expect(loadPending().size).toBeGreaterThan(0);
   });
 });

@@ -1,0 +1,1 @@
+criterion_19 the install hint stores one install_hint_shown and, on Dismiss, one install_hint_dismissed
