@@ -63,10 +63,12 @@ def test_fetch_state_is_final_on_restart(tmp_path: Path) -> None:
     assert [json.loads(r)["id"] for r in rows] == [story_id(f"https://{HOST}/story/a")]
 
 
-def test_a_full_run_ends_at_the_first_unbuilt_stage_with_an_error_line(tmp_path: Path) -> None:
+def test_a_full_run_with_only_a_thin_story_ends_empty_with_exit_4(tmp_path: Path) -> None:
+    # P7: the one story's text is a single word, so the thin check drops it and validate has 0 stories.
     argv = setup(tmp_path)
-    assert main([*argv, "--now", "2026-12-11T05:07:00+05:30"]) == 1
-    assert (tmp_path / RUN_DIR / "summary.txt").read_text().startswith("error: NotImplementedError")
+    assert main([*argv, "--now", "2026-12-11T05:07:00+05:30"]) == 4
+    assert (tmp_path / RUN_DIR / "summary.txt").read_text().splitlines() == ["empty: 0 stories"]
+    assert not (tmp_path / RUN_DIR / "edition.json").exists()
 
 
 def test_now_without_an_offset_is_an_error(tmp_path: Path) -> None:

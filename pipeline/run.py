@@ -6,9 +6,12 @@ failure. P2 adds cluster and its state file, and `--dump-requests`. P3 adds scor
 `score.jsonl` lines are its resume state. P4 adds select and its state file. P5 adds full text,
 saved to the run's artifact folder (`artifacts/<date>/v1/full_text.json`, never the run folder)
 and reused on a restart, and the thin check. P6 adds summarise, whose `summary.jsonl` lines are
-its resume state. Later stages raise NotImplementedError until their
-issues land, so a full run ends `error: NotImplementedError: ...` (exit 1). `--rerun` and `--from` arrive with P8;
-the other alerts (exits 2 to 6) with P7 and P9.
+its resume state. P7 adds validate and publish (pipeline/assemble.py): validate errors stop the
+run with exit 3 and `invalid: <first error>`, a valid edition with 0 stories with exit 4 and
+`empty: 0 stories`, both before publishing; otherwise publish writes the edition. The summary
+line and exit after publishing (exits 0, 5 and 6) arrive with P8 and P9; until then a run that
+publishes ends `error: NotImplementedError: ...` (exit 1) after the edition file is written.
+`--rerun` and `--from` arrive with P8.
 """
 from __future__ import annotations
 
@@ -25,6 +28,8 @@ log = logging.getLogger("pipeline.run")
 
 STAGES = ("fetch", "cluster", "score", "select", "full_text", "thin_check", "summarise", "validate", "publish")
 EXIT_ERROR = 1
+EXIT_INVALID = 3  # validate failed: `invalid: <first error>`, nothing published (P7)
+EXIT_EMPTY = 4  # 0 stories: `empty: 0 stories`, nothing published (P7)
 # The run's artifact folder for fetched article text, under the working directory (the repo root in
 # production, where the data branch is checked out at ./data/). Git-ignored; the workflow uploads it
 # as a 3-day Actions artifact (TDD section 6). Never under --out, which is committed.
@@ -118,8 +123,18 @@ def run_stages(ctx: RunContext, kill_after: str | None = None) -> int:
     _checkpoint("thin_check", kill_after)
     summaries = stages.summarise(ctx, selected, bodies, thin)  # summary.jsonl is its resume state
     _checkpoint("summarise", kill_after)
-    stages.validate(ctx, selected, summaries)  # P7 onward: raises NotImplementedError until built
-    raise NotImplementedError("stages after validate arrive with P7 and P8")
+    validated = stages.validate(ctx, selected, summaries)
+    _checkpoint("validate", kill_after)
+    if validated.errors:  # README "Alert output": precedence cost-cap 2, then 3, then 4
+        write_summary(ctx.out_dir, f"invalid: {validated.errors[0]}")
+        return EXIT_INVALID
+    stories = validated.edition.get("stories")
+    if not isinstance(stories, list) or not stories:
+        write_summary(ctx.out_dir, "empty: 0 stories")
+        return EXIT_EMPTY
+    stages.publish(ctx, validated)
+    _checkpoint("publish", kill_after)
+    raise NotImplementedError("the summary line and exit after publishing arrive with P8 and P9")
 
 
 def _full_text(ctx: RunContext, selected: SelectOutput, clusters: ClusterOutput) -> FullTextOutput:

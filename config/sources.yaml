@@ -1,16 +1,19 @@
 # Feed list, locked 2026-12-08 after the source spike (run 48014168788,
 # GitHub hosted runners). Indian Express dropped for v1: both feeds return
 # 403 to GitHub's IPs. ESPNcricinfo (pages 403) and Nature (thin text) dropped.
+# 🆕 `hosts` lists a feed's article hosts where they differ from the feed's own host (Kirushanth's
+# card, 10 Dec). www.bbc.co.uk and arstechnica.com are the item link hosts seen in each feed on
+# 10 Dec; www.bbc.com is named on his card (BBC's non-UK article host) but wasn't seen that day.
 feeds:
   - {name: The Hindu (national), topic: india, url: "https://www.thehindu.com/news/national/feeder/default.rss"}
   - {name: The Hindu (international), topic: world, url: "https://www.thehindu.com/news/international/feeder/default.rss"}
   - {name: The Hindu (business), topic: business, url: "https://www.thehindu.com/business/feeder/default.rss"}
   - {name: Livemint (news), topic: india, url: "https://www.livemint.com/rss/news"}
   - {name: Livemint (economy), topic: economy, url: "https://www.livemint.com/rss/economy"}
-  - {name: BBC World, topic: world, url: "https://feeds.bbci.co.uk/news/world/rss.xml"}
-  - {name: BBC Cricket, topic: sports, url: "https://feeds.bbci.co.uk/sport/cricket/rss.xml"}
-  - {name: BBC Football, topic: sports, url: "https://feeds.bbci.co.uk/sport/football/rss.xml"}
-  - {name: BBC Technology, topic: tech, url: "https://feeds.bbci.co.uk/news/technology/rss.xml"}
-  - {name: Ars Technica, topic: tech, url: "https://feeds.arstechnica.com/arstechnica/index"}
+  - {name: BBC World, topic: world, url: "https://feeds.bbci.co.uk/news/world/rss.xml", hosts: [www.bbc.co.uk, www.bbc.com]}
+  - {name: BBC Cricket, topic: sports, url: "https://feeds.bbci.co.uk/sport/cricket/rss.xml", hosts: [www.bbc.co.uk, www.bbc.com]}
+  - {name: BBC Football, topic: sports, url: "https://feeds.bbci.co.uk/sport/football/rss.xml", hosts: [www.bbc.co.uk, www.bbc.com]}
+  - {name: BBC Technology, topic: tech, url: "https://feeds.bbci.co.uk/news/technology/rss.xml", hosts: [www.bbc.co.uk, www.bbc.com]}
+  - {name: Ars Technica, topic: tech, url: "https://feeds.arstechnica.com/arstechnica/index", hosts: [arstechnica.com]}
   - {name: The Hindu (sci-tech), topic: science, url: "https://www.thehindu.com/sci-tech/science/feeder/default.rss"}
-  - {name: BBC Science, topic: science, url: "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml"}
+  - {name: BBC Science, topic: science, url: "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml", hosts: [www.bbc.co.uk, www.bbc.com]}

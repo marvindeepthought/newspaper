@@ -97,7 +97,7 @@ The edition file is the only contract between the pipeline and the app. Both sid
 
 The file holds no model reasoning, no costs and no ids from the run log. Expected size is about 25 KB for 20 stories \[guess\], under the 100 KB bar.
 
-**Built in code, not by the model.** The model returns only headline, summary, why, topic, score, the excluded flag, the reason and the new-fact line. Story ids, sources, URLs, `is_update` and the order are assembled in code from fetched data. A source URL must be http or https and on a host in `config/sources.yaml`, so no model output or feed trick can become the Read original link.
+**Built in code, not by the model.** The model returns only headline, summary, why, topic, score, the excluded flag, the reason and the new-fact line. Story ids, sources, URLs, `is_update` and the order are assembled in code from fetched data. A source URL must be http or https and on a host in `config/sources.yaml` (🆕 a feed's own host or an article host it lists under `hosts`, exact match; decided 10 Dec), so no model output or feed trick can become the Read original link.
 
 **Story id:** a hash of the canonical URL of the cluster's earliest-published item. The phone stores saves and events keyed by edition date plus story id, so ids never clash across days.
 

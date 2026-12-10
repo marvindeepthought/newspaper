@@ -1,0 +1,1 @@
+criterion_35 test_criterion_35_three_stories_publish_then_raise_thin_edition_alert
