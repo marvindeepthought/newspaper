@@ -104,7 +104,7 @@ def run_stages(ctx: RunContext, kill_after: str | None = None) -> int:
         selected = stages.select(ctx, clusters, scores)
         _write_state(ctx, "select", selected)
     _checkpoint("select", kill_after)
-    stages.full_text(ctx, selected)  # P5 onward: raises NotImplementedError until built
+    stages.full_text(ctx, selected, clusters)  # P5 onward: raises NotImplementedError until built
     raise NotImplementedError("stages after full_text arrive with P5 to P8")
 
 
