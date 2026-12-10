@@ -5,7 +5,8 @@ fetch's state file, `--kill-after`, and the exit-1 `error:` line in `summary.txt
 failure. P2 adds cluster and its state file, and `--dump-requests`. P3 adds score, whose
 `score.jsonl` lines are its resume state. P4 adds select and its state file. P5 adds full text,
 saved to the run's artifact folder (`artifacts/<date>/v1/full_text.json`, never the run folder)
-and reused on a restart, and the thin check. Later stages raise NotImplementedError until their
+and reused on a restart, and the thin check. P6 adds summarise, whose `summary.jsonl` lines are
+its resume state. Later stages raise NotImplementedError until their
 issues land, so a full run ends `error: NotImplementedError: ...` (exit 1). `--rerun` and `--from` arrive with P8;
 the other alerts (exits 2 to 6) with P7 and P9.
 """
@@ -115,8 +116,10 @@ def run_stages(ctx: RunContext, kill_after: str | None = None) -> int:
     _checkpoint("full_text", kill_after)
     thin = stages.thin_check(ctx, selected, bodies)
     _checkpoint("thin_check", kill_after)
-    stages.summarise(ctx, selected, bodies, thin)  # P6 onward: raises NotImplementedError until built
-    raise NotImplementedError("stages after summarise arrive with P6 to P8")
+    summaries = stages.summarise(ctx, selected, bodies, thin)  # summary.jsonl is its resume state
+    _checkpoint("summarise", kill_after)
+    stages.validate(ctx, selected, summaries)  # P7 onward: raises NotImplementedError until built
+    raise NotImplementedError("stages after validate arrive with P7 and P8")
 
 
 def _full_text(ctx: RunContext, selected: SelectOutput, clusters: ClusterOutput) -> FullTextOutput:
