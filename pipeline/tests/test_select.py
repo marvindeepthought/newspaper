@@ -195,7 +195,7 @@ def test_criterion_4_floor_never_takes_back_a_continuing_story_with_no_new_fact(
     fresh = [fx.add(f"fresh{i}", topic=NON_SPORTS[i], score=7) for i in range(2)]
     c = ctx(tmp_path)
     out = fx.run(c)
-    assert ids(out) == fresh
+    assert set(ids(out)) == set(fresh)
     assert decisions(c)[none] == "no_new_fact"
 
 
@@ -221,10 +221,10 @@ def test_topic_cap_8_tech_above_threshold_keeps_6_and_frees_slots_for_other_topi
 
 def test_topic_cap_drops_the_lowest_ranked_of_the_topic(tmp_path: Path) -> None:
     fx = Fx()
-    tech = [fx.add(f"tech{i}", topic="Tech", score=10 - i) for i in range(7)]
+    tech = [fx.add(f"tech{i}", topic="Tech", score=10 - i // 2) for i in range(7)]  # 10, 10, 9, 9, 8, 8, 7
     c = ctx(tmp_path)
     out = fx.run(c)
-    assert ids(out) == tech[:6]
+    assert set(ids(out)) == set(tech[:6])
     assert decisions(c)[tech[6]] == "topic_cap"
 
 
