@@ -109,7 +109,10 @@ def test_cli_run_with_no_stories_exits_4_empty(tmp_path: Path) -> None:
     assert not (tmp_path / "editions").exists() or list((tmp_path / "editions").iterdir()) == []
 
 
-def test_cli_rerun_is_not_built_yet(tmp_path: Path) -> None:
+def test_cli_rerun_with_out_not_named_v_n_exits_1_writing_nothing(
+        tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    # P8 builds --rerun (was test_cli_rerun_is_not_built_yet): --out "out" isn't a v<n> folder, so
+    # planning the rerun fails with a RerunError before anything is written.
     argv = [
         "run",
         "--now", NOW.isoformat(),
@@ -120,3 +123,4 @@ def test_cli_rerun_is_not_built_yet(tmp_path: Path) -> None:
     ]
     assert main(argv) == 1
     assert not (tmp_path / "out").exists()
+    assert any(r.getMessage().startswith("error: RerunError: ") for r in caplog.records)
