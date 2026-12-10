@@ -1,4 +1,5 @@
-"""H4: each stage is a typed stub with pydantic models from pipeline.models, and the CLI is a stub."""
+"""H4: each stage is typed with pydantic models from pipeline.models; stages not built yet are stubs.
+P1 built fetch and the runner, so a CLI run now ends at the first stub with exit 1."""
 from __future__ import annotations
 
 import inspect
@@ -17,6 +18,8 @@ IST = timezone(timedelta(hours=5, minutes=30))
 NOW = datetime(2026, 12, 11, 5, 7, tzinfo=IST)
 
 STAGE_NAMES = ["fetch", "cluster", "score", "select", "full_text", "thin_check", "summarise", "validate", "publish"]
+BUILT = {"fetch"}  # P1
+STUBS = [name for name in STAGE_NAMES if name not in BUILT]
 
 
 def stage_functions() -> list[tuple[str, Callable[..., Any]]]:
@@ -80,7 +83,7 @@ def test_stage_is_typed_with_pipeline_models(name: str) -> None:
     assert is_models_model(hints["return"]), f"{name}: returns {hints['return']!r}"
 
 
-@pytest.mark.parametrize("name", STAGE_NAMES)
+@pytest.mark.parametrize("name", STUBS)
 def test_stage_raises_not_implemented(name: str, tmp_path: Path) -> None:
     fn = getattr(stages, name)
     hints = get_type_hints(fn)
@@ -89,7 +92,7 @@ def test_stage_raises_not_implemented(name: str, tmp_path: Path) -> None:
         fn(*args)
 
 
-def test_cli_run_raises_not_implemented(tmp_path: Path) -> None:
+def test_cli_run_stops_at_the_first_stub_with_exit_1(tmp_path: Path) -> None:
     argv = [
         "run",
         "--now", NOW.isoformat(),
@@ -97,11 +100,11 @@ def test_cli_run_raises_not_implemented(tmp_path: Path) -> None:
         "--replies", str(tmp_path / "replies"),
         "--out", str(tmp_path / "out"),
     ]
-    with pytest.raises(NotImplementedError):
-        main(argv)
+    assert main(argv) == 1
+    assert (tmp_path / "out" / "summary.txt").read_text().startswith("error: NotImplementedError")
 
 
-def test_cli_run_with_all_options_raises_not_implemented(tmp_path: Path) -> None:
+def test_cli_rerun_is_not_built_yet(tmp_path: Path) -> None:
     argv = [
         "run",
         "--now", NOW.isoformat(),
@@ -110,5 +113,5 @@ def test_cli_run_with_all_options_raises_not_implemented(tmp_path: Path) -> None
         "--out", str(tmp_path / "out"),
         "--rerun", "--from", "summarise", "--kill-after", "validate",
     ]
-    with pytest.raises(NotImplementedError):
-        main(argv)
+    assert main(argv) == 1
+    assert not (tmp_path / "out").exists()

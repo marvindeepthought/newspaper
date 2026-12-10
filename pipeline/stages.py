@@ -4,6 +4,7 @@ Order: fetch → cluster → score → select → full_text → thin_check → s
 """
 from __future__ import annotations
 
+from pipeline import fetch as fetch_stage
 from pipeline.models import (
     ClusterOutput,
     FetchOutput,
@@ -19,8 +20,10 @@ from pipeline.models import (
 
 
 def fetch(ctx: RunContext) -> FetchOutput:
-    """Items from config/sources.yaml feeds in the 24 hours before 05:07 IST on the edition date (P1)."""
-    raise NotImplementedError
+    """Items from config/sources.yaml feeds in the 24 hours before 05:07 IST on the edition date (P1).
+
+    Writes one `log.jsonl` line per item and, with `--health`, the per-feed failure counts."""
+    return fetch_stage.run(ctx)
 
 
 def cluster(ctx: RunContext, fetched: FetchOutput) -> ClusterOutput:
