@@ -1,1 +1,0 @@
-criterion_31 dismissed in Safari, then opened from the Home Screen: no install hint

@@ -1,1 +1,0 @@
-criterion_31 dismissed, the install hint never shows again
