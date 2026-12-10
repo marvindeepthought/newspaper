@@ -72,7 +72,7 @@
 ## Pipeline contract (`pipeline/README.md`, `pipeline/models.py`), added by H4 🆕
 
 - The CLI and stages are stubs that raise NotImplementedError until P1 to P9 land.
-- The watchdog counts a run as started when its `runs/<date>/v*/` folder is on the `data` branch, and the run commits that folder at its end. A run that starts after about 06:03 IST and is still going at 06:11 raises a false `missing-run`. Revisit in P9: check the Actions API for an in-progress `daily.yml` run instead.
+- The watchdog counts a run as started when its `runs/<date>/v*/` folder is on the `data` branch, and the run commits that folder at its end. A run that starts after about 06:03 IST and is still going at 06:11 raises a false `missing-run`. P9 kept it (see the P9 "Missing-run false alarm" note below); revisit with O3.
 - Recorded replies are keyed by stage and call position (chunk, batch or story id), not by prompt text, so a stale recording still replays after a prompt change. Evals (TDD §12) catch reply quality; acceptance tests check only the code around the model.
 - A "word" in the schema's word limits is a whitespace-separated token, and the schema doesn't check that stories are in score order; select is responsible for that order.
 - The canonical URL behind story ids drops the query string. A feed that tells articles apart only by query (`?id=...`) would make two stories collide. Revisit in P7 if a locked feed does that.
@@ -279,5 +279,5 @@
 - 🆕 **Missing-run wins over missing-edition.** At 07:11 with no run folder the line is `missing-run` only, so one email names the earlier cause; the missing edition is implied.
 - 🆕 **Any run folder counts, whatever its result.** A `v1/` with `summary.txt` `error: ...` is "started"; the daily run's own failure email covers that case, so the watchdog doesn't repeat it.
 - 🆕 **"Live" means the JSON at `<site>/editions/<date>.json` has today's `edition_date`.** It doesn't check the app shell, the schema or the story count, and a CDN serving a stale cached copy of yesterday's file reads as not live. One GET, 10 s, redirects followed, no retry: a single blip at 07:11 sends a false `missing-edition`.
-- 🆕 **`ops/watchdog.py` is not in this PR's builder commit.** It is a protected path (G4), so the 3-line shim that calls `pipeline.watchdog.main` lands only with his `approved-by-owner` label; until then the two criterion 35 watchdog acceptance tests stay on the pending list and `python -m pipeline.watchdog` runs the same CLI.
+- 🆕 **`ops/watchdog.py` is a 3-line shim** (his card 10 Dec, Locked line): it calls `pipeline.watchdog.main`, so the logic stays in reviewed, unprotected `pipeline/` code and `python -m pipeline.watchdog` runs the same CLI.
 - 🆕 **The watchdog imports the pipeline package** (`pipeline.fetch` for IST, the user agent and the httpx2 getter), so O3's `watchdog.yml` must install `requirements-ci.txt` (or the pipeline's runtime deps) before running it.
