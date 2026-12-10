@@ -17,7 +17,7 @@ tools: Read, Grep, Glob, Bash, Write, Edit
 1. Read the issue and list its criteria. If a criterion can't be tested from the contract, stop and report what the contract is missing.
 2. Write the tests. Keep them deterministic: fixed clock, fixed zone, no sleeps.
 3. Run them against the stub. Every test must fail, and for the right reason (not-implemented or a wrong value, never an import or syntax error).
-4. For PRD criteria not built yet, add their IDs to `tests/acceptance-pending.txt` so they run as strict expected failures.
+4. For PRD criteria not built yet, add their IDs to `tests/acceptance-pending/` so they run as strict expected failures.
 5. Commit with a message ending in `Role: test-author` plus the session's attribution lines, and push before the builder pushes code. Record the red run (the failing count and reason) in the commit message or PR.
 
 **Report:** the tests written per criterion, the red run, and anything in the issue or contract that was unclear. Changes to `tests/acceptance/` need the owner's `approved-by-owner` label; say so in the report, never apply it.
