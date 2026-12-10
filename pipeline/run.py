@@ -2,8 +2,9 @@
 
 Issue P1 builds the parts fetch needs: the edition date from `--now`, version 1 in `--out`,
 fetch's state file, `--kill-after`, and the exit-1 `error:` line in `summary.txt` for any
-failure. Later stages raise NotImplementedError until their issues land, so a full run
-ends `error: NotImplementedError: ...` (exit 1). `--rerun` and `--from` arrive with P8;
+failure. P2 adds cluster and its state file, and `--dump-requests`. Later stages raise
+NotImplementedError until their issues land, so a full run ends `error: NotImplementedError: ...`
+(exit 1). `--rerun` and `--from` arrive with P8;
 the other alerts (exits 2 to 6) with P7 and P9.
 """
 from __future__ import annotations
@@ -15,7 +16,7 @@ from pathlib import Path
 
 from pipeline import stages
 from pipeline.fetch import edition_date
-from pipeline.models import FetchOutput, RunContext
+from pipeline.models import ClusterOutput, FetchOutput, Model, RunContext
 
 log = logging.getLogger("pipeline.run")
 
@@ -51,6 +52,7 @@ def context(args: argparse.Namespace) -> RunContext:
         sources_file=Path(args.sources),
         pages_dir=path(args.pages),
         health_file=path(args.health),
+        dump_dir=path(args.dump_requests),
         out_dir=Path(args.out),
     )
 
@@ -59,7 +61,7 @@ def _state_path(ctx: RunContext, stage: str) -> Path:
     return ctx.out_dir / "state" / f"{stage}.json"
 
 
-def _write_state(ctx: RunContext, stage: str, model: FetchOutput) -> None:
+def _write_state(ctx: RunContext, stage: str, model: Model) -> None:
     path = _state_path(ctx, stage)
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".tmp")
@@ -73,7 +75,8 @@ def _checkpoint(stage: str, kill_after: str | None) -> None:
 
 
 def run_stages(ctx: RunContext, kill_after: str | None = None) -> int:
-    """Run the stages in order. Fetch's state file, once written, is final for this version (TDD §6)."""
+    """Run the stages in order. Fetch's and cluster's state files, once written, are final for this
+    version (TDD §6), so a restart makes no new cluster call."""
     state = _state_path(ctx, "fetch")
     if state.exists():
         fetched = FetchOutput.model_validate_json(state.read_text(encoding="utf-8"))
@@ -82,8 +85,16 @@ def run_stages(ctx: RunContext, kill_after: str | None = None) -> int:
         fetched = stages.fetch(ctx)
         _write_state(ctx, "fetch", fetched)
     _checkpoint("fetch", kill_after)
-    stages.cluster(ctx, fetched)  # raises NotImplementedError until P2
-    raise NotImplementedError("stages after cluster arrive with P2 to P8")
+    state = _state_path(ctx, "cluster")
+    if state.exists():
+        clusters = ClusterOutput.model_validate_json(state.read_text(encoding="utf-8"))
+        log.info("cluster: reusing %s", state)
+    else:
+        clusters = stages.cluster(ctx, fetched)
+        _write_state(ctx, "cluster", clusters)
+    _checkpoint("cluster", kill_after)
+    stages.score(ctx, clusters)  # raises NotImplementedError until P3
+    raise NotImplementedError("stages after score arrive with P3 to P8")
 
 
 def write_summary(out_dir: Path, line: str) -> None:
