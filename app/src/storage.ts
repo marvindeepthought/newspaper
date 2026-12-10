@@ -62,9 +62,14 @@ export async function getEvents(): Promise<EventRecord[]> {
   return db.getAllFromIndex(STORES.events, "ts");
 }
 
+/** Events as JSON Lines: one EventRecord per line, in the order given, with a trailing newline ("" for none). */
+export function toJsonl(events: readonly EventRecord[]): string {
+  return events.map((e) => JSON.stringify(e) + "\n").join("");
+}
+
 /** Every stored event as JSON Lines (one EventRecord per line, oldest first, trailing newline). */
-export function exportEventsJsonl(): Promise<string> {
-  throw new Error("not implemented");
+export async function exportEventsJsonl(): Promise<string> {
+  return toJsonl(await getEvents());
 }
 
 let persisting: Promise<boolean | undefined> | null = null;

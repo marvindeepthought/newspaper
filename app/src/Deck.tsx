@@ -1,11 +1,12 @@
 // The deck (PRD sections 4.1 and 4.2): the pinned edition's cards, swipe and tap
 // to step through them, tap the middle to flip, progress, the end card, and
 // reopening on the last card seen today. Every action logs its PRD 8.1 event.
-// Save on the card comes with A3; the end card's export line with A5.
+// Save on the card comes with A3. The end card's export line (A5) opens Stats.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { activeSeconds, cardsSeen, classifyGesture } from "./deck-logic";
 import type { Edition, Story } from "./edition";
 import { logEvent, type Method, type Side } from "./events";
+import { exportReminderDays, exportReminderText } from "./export";
 import { throwIfForcedRenderError } from "./states";
 import { getEvents } from "./storage";
 
@@ -43,7 +44,16 @@ export function recalledPosition(editionDate: string): number | null {
   }
 }
 
-export function Deck({ edition, startAt }: { edition: Edition; startAt: number }) {
+export interface DeckProps {
+  edition: Edition;
+  startAt: number;
+  /** Opens the stats screen (the end card's export line). */
+  onOpenStats?: () => void;
+  /** Exports made this session; a change hides the export line. */
+  exports?: number;
+}
+
+export function Deck({ edition, startAt, onOpenStats, exports = 0 }: DeckProps) {
   throwIfForcedRenderError();
   const total = edition.stories.length;
   /** 1 to total are cards; total + 1 is the end card. */
@@ -55,6 +65,8 @@ export function Deck({ edition, startAt }: { edition: Edition; startAt: number }
   const shownAt = useRef(Date.now());
   const flipped = useRef(false);
   const pointer = useRef<{ x: number; y: number; left: number; width: number } | null>(null);
+  /** Days since the last export while the end card shows the export line, else null. */
+  const [reminder, setReminder] = useState<number | null>(null);
   const story: Story | undefined = edition.stories[position - 1];
   const atEnd = position > total;
 
@@ -73,22 +85,42 @@ export function Deck({ edition, startAt }: { edition: Edition; startAt: number }
   }, [edition, position, story]);
 
   useEffect(() => {
+    setReminder(null);
     if (!atEnd) return;
     let live = true;
     void (async () => {
       const events = await getEvents();
       if (!live) return;
+      const days = exportReminderDays(events, new Date());
+      setReminder(days);
       await logEvent("end_card_shown", {
         edition_date: edition.edition_date,
         cards_seen: cardsSeen(events, edition.edition_date),
         active_seconds: activeSeconds(events, edition.edition_date, Date.now()),
-        export_prompt_shown: false,
+        export_prompt_shown: days !== null,
       });
     })();
     return () => {
       live = false;
     };
   }, [atEnd, edition]);
+
+  // An export made from Stats makes the last export today, so the line goes.
+  useEffect(() => {
+    if (exports > 0) setReminder(null);
+  }, [exports]);
+
+  const tapping = useRef(false);
+  async function openStatsFromReminder() {
+    if (reminder === null || tapping.current) return;
+    tapping.current = true;
+    try {
+      await logEvent("export_prompt_tap", { days_since_export: reminder }).catch(() => {});
+      onOpenStats?.();
+    } finally {
+      tapping.current = false;
+    }
+  }
 
   function advance(method: Method) {
     if (!story) return;
@@ -229,6 +261,11 @@ export function Deck({ edition, startAt }: { edition: Edition; startAt: number }
           <p class="end-card-count" data-testid="end-card-count">
             {total} of {total}
           </p>
+          {reminder !== null && (
+            <button type="button" class="export-reminder" data-testid="export-reminder" onClick={() => void openStatsFromReminder()}>
+              {exportReminderText(reminder)}
+            </button>
+          )}
         </article>
       )}
       {!atEnd && (

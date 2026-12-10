@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { Deck, recalledPosition } from "./Deck";
 import { openDb, STORES } from "./db";
 import type { Edition } from "./edition";
-import { logEvent, setEventEditionDate, type EditionState, type RetryTrigger } from "./events";
+import { logEvent, setEventEditionDate, type EditionState, type RetryTrigger, type Screen } from "./events";
 import { loadEdition } from "./load";
 import {
   BEFORE_7_TEXT,
@@ -20,6 +20,7 @@ import {
   retryResult,
   waitingState,
 } from "./states";
+import { StatsScreen } from "./Stats";
 import { getEvents, requestPersistenceOnFirstRun } from "./storage";
 import { inEditionWindow, istDate } from "./time";
 
@@ -91,6 +92,26 @@ export function App() {
   const lastState = useRef<EditionState | null>(null);
 
   const retryTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+  /** The screen in view; the deck (or its state) stays mounted, hidden, behind Saved and Stats. */
+  const [screen, setScreen] = useState<Screen>("deck");
+  const screenSince = useRef(Date.now());
+  /** Exports made this session, so the end card drops its export line. */
+  const [exports, setExports] = useState(0);
+
+  function openScreen(next: Screen) {
+    screenSince.current = Date.now();
+    setScreen(next);
+  }
+
+  /** Back to the deck; logs screen_view for the screen left, with the seconds spent on it. */
+  function closeScreen() {
+    if (screen === "deck") return;
+    void logEvent("screen_view", {
+      screen,
+      seconds: Math.max(0, Math.round((Date.now() - screenSince.current) / 1000)),
+    }).catch(() => {});
+    setScreen("deck");
+  }
 
   /** Shows a view. Delayed and Offline retry every 5 minutes while the app is open
    * (PRD section 4.1); every state shown (each retry included) restarts the timer.
@@ -225,27 +246,43 @@ export function App() {
 
   return (
     <main>
-      {view.kind === "deck" ? (
-        <RenderBoundary onError={(error) => void fail("render", error)}>
-          <Deck key={`${view.edition.edition_date}`} edition={view.edition} startAt={view.startAt} />
-        </RenderBoundary>
-      ) : (
-        <section
-          class="screen state-screen"
-          data-testid="screen-deck"
-          onPointerDown={onPointerDown}
-          onPointerUp={onPointerUp}
-          onPointerCancel={() => (pullStart.current = null)}
-        >
-          {view.kind === "loading" ? (
-            <div class="edition-state placeholder" data-testid="edition-state" data-state="loading" aria-hidden="true" />
-          ) : (
-            <p class="edition-state" data-testid="edition-state" data-state={view.kind}>
-              {STATE_TEXT[view.kind]}
-            </p>
-          )}
-        </section>
+      {screen === "deck" && (
+        <header class="app-header">
+          <button type="button" onClick={() => openScreen("stats")}>
+            Stats
+          </button>
+        </header>
       )}
+      <div class="view" hidden={screen !== "deck"}>
+        {view.kind === "deck" ? (
+          <RenderBoundary onError={(error) => void fail("render", error)}>
+            <Deck
+              key={`${view.edition.edition_date}`}
+              edition={view.edition}
+              startAt={view.startAt}
+              onOpenStats={() => openScreen("stats")}
+              exports={exports}
+            />
+          </RenderBoundary>
+        ) : (
+          <section
+            class="screen state-screen"
+            data-testid="screen-deck"
+            onPointerDown={onPointerDown}
+            onPointerUp={onPointerUp}
+            onPointerCancel={() => (pullStart.current = null)}
+          >
+            {view.kind === "loading" ? (
+              <div class="edition-state placeholder" data-testid="edition-state" data-state="loading" aria-hidden="true" />
+            ) : (
+              <p class="edition-state" data-testid="edition-state" data-state={view.kind}>
+                {STATE_TEXT[view.kind]}
+              </p>
+            )}
+          </section>
+        )}
+      </div>
+      {screen === "stats" && <StatsScreen onBack={closeScreen} onExported={() => setExports((n) => n + 1)} />}
     </main>
   );
 }
