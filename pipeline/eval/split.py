@@ -1,8 +1,5 @@
 """Freeze the held-out half of the scoring test set (issue E2; TDD section 12).
 
-Contract only (agent loop step 0): every body raises NotImplementedError until
-step 3.
-
 Source of truth
 ---------------
 `config/testset/labels.jsonl` keeps all of the owner's labels, held-out rows
@@ -63,6 +60,10 @@ Batches are not a stratification key.
 """
 from __future__ import annotations
 
+import hashlib
+import json
+import random
+import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -78,6 +79,8 @@ SEED = 20261210
 
 METHOD = "stratified-label-topic-v1"
 
+MANIFEST_VERSION = 1
+
 LABELS_PATH = Path("config/testset/labels.jsonl")
 """The owner's labels, repo-relative. Read only; E2 never writes it."""
 
@@ -87,6 +90,8 @@ HELDOUT_DIR = Path("pipeline/eval/heldout")
 MANIFEST_PATH = HELDOUT_DIR / "split.json"
 
 REQUIRED_FIELDS: tuple[str, ...] = ("id", "title", "source", "topic", "batch", "url", "label")
+
+_ID_RE = re.compile(r"[0-9a-f]{12}")
 
 
 class SplitError(ValueError):
@@ -113,7 +118,7 @@ class LabelRow:
     @property
     def stratum(self) -> tuple[Label, str]:
         """The stratification key, `(label, topic)`."""
-        raise NotImplementedError("E2: LabelRow.stratum")
+        return (self.label, self.topic)
 
 
 @dataclass(frozen=True)
@@ -147,7 +152,34 @@ def load_labels(path: Path = LABELS_PATH) -> list[LabelRow]:
     `REQUIRED_FIELDS`, a label outside `LABEL_ORDER`, an id that isn't 12
     lowercase hex characters, or a repeated id. Extra fields are ignored.
     """
-    raise NotImplementedError("E2: load_labels")
+    rows: list[LabelRow] = []
+    seen: dict[str, int] = {}
+    text = Path(path).read_text(encoding="utf-8")
+    for number, line in enumerate(text.splitlines(), start=1):
+        if not line.strip():
+            continue
+        try:
+            obj = json.loads(line)
+        except json.JSONDecodeError as exc:
+            raise SplitError(f"{path} line {number}: not valid JSON ({exc.msg})") from None
+        if not isinstance(obj, dict):
+            raise SplitError(f"{path} line {number}: not a JSON object")
+        for field in REQUIRED_FIELDS:
+            if field not in obj:
+                raise SplitError(f"{path} line {number}: missing field {field!r}")
+            if not isinstance(obj[field], str):
+                raise SplitError(f"{path} line {number}: field {field!r} is not a string")
+        label = obj["label"]
+        if label not in LABEL_ORDER:
+            raise SplitError(f"{path} line {number}: label {label!r} is not one of {', '.join(LABEL_ORDER)}")
+        row_id = obj["id"]
+        if not _ID_RE.fullmatch(row_id):
+            raise SplitError(f"{path} line {number}: id {row_id!r} is not 12 lowercase hex characters")
+        if row_id in seen:
+            raise SplitError(f"{path} line {number}: id {row_id} repeats line {seen[row_id]}")
+        seen[row_id] = number
+        rows.append(LabelRow(**{field: obj[field] for field in REQUIRED_FIELDS}))
+    return rows
 
 
 def split_labels(rows: Iterable[LabelRow], seed: int = SEED) -> Split:
@@ -165,7 +197,44 @@ def split_labels(rows: Iterable[LabelRow], seed: int = SEED) -> Split:
 
     Raises `SplitError` on an empty input or a repeated id.
     """
-    raise NotImplementedError("E2: split_labels")
+    ordered = sorted(rows, key=lambda r: r.id)
+    if not ordered:
+        raise SplitError("no label rows to split")
+    _refuse_repeats(r.id for r in ordered)
+
+    rng = random.Random(seed)
+    strata: dict[tuple[Label, str], list[LabelRow]] = {}
+    for row in ordered:
+        strata.setdefault(row.stratum, []).append(row)
+    rank = {label: i for i, label in enumerate(LABEL_ORDER)}
+    keys = sorted(strata, key=lambda k: (rank[k[0]], k[1]))
+
+    # Step 3: the per-label, seeded order of odd strata; leftovers alternate H, D, H, ...
+    odd: list[tuple[Label, str]] = []
+    for label in LABEL_ORDER:
+        per_label = [k for k in keys if k[0] == label and len(strata[k]) % 2 == 1]
+        rng.shuffle(per_label)
+        odd.extend(per_label)
+    extra = {k for i, k in enumerate(odd) if i % 2 == 0}
+
+    # Step 4: each stratum, in stratum order, sorted by id then shuffled.
+    held: list[LabelRow] = []
+    dev: list[LabelRow] = []
+    counts: dict[str, StratumCount] = {}
+    for key in keys:
+        members = list(strata[key])  # already sorted by id
+        rng.shuffle(members)
+        take = len(members) // 2 + (1 if key in extra else 0)
+        held.extend(members[:take])
+        dev.extend(members[take:])
+        counts[f"{key[0]}/{key[1]}"] = StratumCount(total=len(members), heldout=take, dev=len(members) - take)
+
+    return Split(
+        seed=seed,
+        dev=tuple(sorted(dev, key=lambda r: r.id)),
+        heldout=tuple(sorted(held, key=lambda r: r.id)),
+        strata=counts,
+    )
 
 
 def manifest(split: Split, source_sha256: str, source: Path = LABELS_PATH) -> dict[str, object]:
@@ -174,7 +243,21 @@ def manifest(split: Split, source_sha256: str, source: Path = LABELS_PATH) -> di
     Holds ids, counts, the seed and the source file's hash only; never a title,
     URL or any other text from a row.
     """
-    raise NotImplementedError("E2: manifest")
+    return {
+        "version": MANIFEST_VERSION,
+        "method": METHOD,
+        "seed": split.seed,
+        "source": Path(source).as_posix(),
+        "source_sha256": source_sha256,
+        "total": len(split.dev) + len(split.heldout),
+        "heldout_count": len(split.heldout),
+        "dev_count": len(split.dev),
+        "strata": {
+            key: {"total": count.total, "heldout": count.heldout, "dev": count.dev}
+            for key, count in split.strata.items()
+        },
+        "heldout_ids": sorted(row.id for row in split.heldout),
+    }
 
 
 def write_manifest(split: Split, labels_path: Path = LABELS_PATH, out: Path = MANIFEST_PATH) -> Path:
@@ -185,7 +268,18 @@ def write_manifest(split: Split, labels_path: Path = LABELS_PATH, out: Path = MA
     PR that deletes the old file first). Creates the parent folder if needed.
     Run once, in E2's step 3, under `approved-by-owner`.
     """
-    raise NotImplementedError("E2: write_manifest")
+    out = Path(out)
+    if out.exists() or out.is_symlink():
+        raise SplitError(f"{out} already exists: the held-out half is frozen; a re-split is the owner's call")
+    sha = hashlib.sha256(Path(labels_path).read_bytes()).hexdigest()
+    text = json.dumps(manifest(split, sha), indent=2, sort_keys=True) + "\n"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        with out.open("x", encoding="utf-8", newline="\n") as handle:
+            handle.write(text)
+    except FileExistsError:
+        raise SplitError(f"{out} already exists: the held-out half is frozen") from None
+    return out
 
 
 def load_heldout_ids(path: Path = MANIFEST_PATH) -> frozenset[str]:
@@ -195,7 +289,25 @@ def load_heldout_ids(path: Path = MANIFEST_PATH) -> frozenset[str]:
     if its `version` or `method` is unknown, `heldout_ids` holds a repeat, or
     `heldout_count` doesn't match it.
     """
-    raise NotImplementedError("E2: load_heldout_ids")
+    path = Path(path)
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise SplitError(f"{path}: not valid JSON ({exc.msg})") from None
+    if not isinstance(data, dict):
+        raise SplitError(f"{path}: not a JSON object")
+    if data.get("version") != MANIFEST_VERSION:
+        raise SplitError(f"{path}: unknown version {data.get('version')!r}")
+    if data.get("method") != METHOD:
+        raise SplitError(f"{path}: unknown method {data.get('method')!r}")
+    ids = data.get("heldout_ids")
+    if not isinstance(ids, list) or not all(isinstance(i, str) for i in ids):
+        raise SplitError(f"{path}: heldout_ids is not a list of strings")
+    _refuse_repeats(ids, where=f"{path}: heldout_ids")
+    count = data.get("heldout_count")
+    if count != len(ids):
+        raise SplitError(f"{path}: heldout_count {count!r} does not match {len(ids)} heldout_ids")
+    return frozenset(ids)
 
 
 def halves(
@@ -209,4 +321,18 @@ def halves(
     topic on a held-out row is allowed (the owner's relabel); the row stays
     held out.
     """
-    raise NotImplementedError("E2: halves")
+    present = {row.id for row in rows}
+    missing = sorted(heldout_ids - present)
+    if missing:
+        raise SplitError(f"held-out ids no longer in the labels: {', '.join(missing)}")
+    dev = tuple(sorted((r for r in rows if r.id not in heldout_ids), key=lambda r: r.id))
+    held = tuple(sorted((r for r in rows if r.id in heldout_ids), key=lambda r: r.id))
+    return dev, held
+
+
+def _refuse_repeats(ids: Iterable[str], where: str = "rows") -> None:
+    seen: set[str] = set()
+    for row_id in ids:
+        if row_id in seen:
+            raise SplitError(f"{where}: id {row_id} repeats")
+        seen.add(row_id)
