@@ -30,3 +30,10 @@ criterion_27
 criterion_28
 criterion_29
 criterion_34
+# T2c (app, tests/acceptance/app/): seeded 2026-12-09
+criterion_19
+criterion_20
+criterion_21
+criterion_31
+criterion_32
+criterion_36
