@@ -6,6 +6,7 @@
 # It reads only the test key and the job token. It never publishes, never writes to the repo,
 # and its edition goes only into the dev-run artifact. Its cost.jsonl goes into the dev-cost
 # artifact, which later dev runs and daily.yml fetch so the month cap ($15) counts it.
+# Before the data branch exists (P8b, O2) a probe step skips its checkout and the run counts dev costs only.
 name: dev-run
 on:
   workflow_dispatch:
@@ -34,7 +35,28 @@ jobs:
       - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
         with:
           persist-credentials: false
+      # The data branch first arrives with P8b and O2. git exits 2 when the head is missing; until it
+      # exists the run counts dev costs only. Any other git failure (network, auth) fails the job.
+      - name: Probe for the data branch
+        id: data
+        run: |
+          set +e
+          git ls-remote --exit-code --heads origin data > /dev/null
+          code=$?
+          set -e
+          case "$code" in
+            0) echo "present=true" >> "$GITHUB_OUTPUT" ;;
+            2)
+              echo "present=false" >> "$GITHUB_OUTPUT"
+              echo "::notice::no data branch yet: the month cap counts dev runs' costs only"
+              ;;
+            *)
+              echo "error: git ls-remote exited $code while probing for the data branch" >&2
+              exit "$code"
+              ;;
+          esac
       - name: Check out the data branch, read only
+        if: steps.data.outputs.present == 'true'
         uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
         with:
           ref: data
@@ -50,6 +72,7 @@ jobs:
         id: when
         env:
           NOW_INPUT: ${{ inputs.now }}
+          DATA_PRESENT: ${{ steps.data.outputs.present }}
         run: |
           now="$NOW_INPUT"
           if [ -z "$now" ]; then now=$(TZ=Asia/Kolkata date --iso-8601=seconds); fi
@@ -57,7 +80,7 @@ jobs:
           echo "now=$now" >> "$GITHUB_OUTPUT"
           echo "out=dev/runs/$day/v1/" >> "$GITHUB_OUTPUT"
           mkdir -p dev/feeds dev/editions dev/recordings
-          if [ -d data/editions ]; then cp -R data/editions/. dev/editions/; fi
+          if [ "$DATA_PRESENT" = true ] && [ -d data/editions ]; then cp -R data/editions/. dev/editions/; fi
       - name: Fetch earlier dev runs' costs for the month cap
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -70,11 +93,14 @@ jobs:
           TARGET: ${{ inputs.target }}
           NOW: ${{ steps.when.outputs.now }}
           OUT: ${{ steps.when.outputs.out }}
+          DATA_PRESENT: ${{ steps.data.outputs.present }}
         run: |
+          roots=(--month-costs dev-costs/)
+          if [ "$DATA_PRESENT" = true ]; then roots+=(--month-costs data/runs/); fi
           case "$TARGET" in
             pipeline)
               python -m pipeline run --now "$NOW" --out "$OUT" --feeds dev/feeds/ --editions dev/editions/ \
-                --month-costs dev-costs/ --month-costs data/runs/
+                "${roots[@]}"
               ;;
             eval)
               echo "error: the eval target needs E1a (pipeline/eval/), which is not built yet; no model call made" >&2

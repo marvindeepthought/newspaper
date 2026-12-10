@@ -28,8 +28,12 @@ The GitHub API calls (base `https://api.github.com`, `API_BASE`; headers
 ------------------------------------------------------------------------------------------------
 1. Runs of the dev workflow that may hold rows in the month:
    `GET /repos/{repo}/actions/workflows/dev-run.yml/runs?created=>=<D>&per_page=100&page=<n>`,
-   `<D>` = the UTC date `LOOKBACK` before the first day of `now`'s UTC month (a run started on the
-   last evening of the previous month can settle calls after midnight). Every status and conclusion
+   `<D>` = the UTC date `LOOKBACK` (31 days) before the first day of `now`'s UTC month. GitHub lists
+   runs by creation date, but a run created last month can be re-run this month (a re-run is allowed
+   up to 30 days after the run \[guess: GitHub's documented re-run window, not checked here; see
+   docs/known-limits.md]), and its new `dev-cost-<attempt>` artifact holds this month's rows; the 31st
+   day covers a re-run started late on the last allowed day that settles calls after midnight. Rows
+   outside the month are still dropped by their own `at` (`month_usd`). Every status and conclusion
    counts (success, failure, cancelled, timed out, in progress): a failed run may still have spent.
    Pages from 1 until a page has fewer than 100 runs; more than `MAX_PAGES` pages → DevCostError
    (fail closed rather than under-count). Runs are de-duplicated by `id`.
@@ -72,7 +76,9 @@ live only on the `data` branch and dev rows only in artifacts, since dev-run nev
 Known gaps (docs/known-limits.md, in the step-3 PR): a dev run still in progress when another job
 fetches has not uploaded its artifact yet, so its spend is missed until it ends (`dev-run.yml` uses one
 concurrency group, so dev runs never overlap each other; the Console's $5 dev limit is the backstop);
-artifacts need `retention-days` of at least 35 so a whole month is still readable.
+artifacts need `retention-days` of at least 62 (the 31-day lookback plus a 31-day month) so every
+artifact of a listed run is still readable, since an expired one fails the fetch; dev-run.yml keeps
+them 90 days.
 """
 from __future__ import annotations
 
@@ -100,7 +106,7 @@ API_VERSION = "2022-11-28"
 DEV_WORKFLOW_FILE = "dev-run.yml"
 COST_ARTIFACT_PREFIX = "dev-cost"  # the workflow uploads `dev-cost-<run_attempt>`
 COST_FILE = "cost.jsonl"
-LOOKBACK = timedelta(days=1)  # runs created this long before the month started are read too
+LOOKBACK = timedelta(days=31)  # a run created up to 30 days before the month can be re-run in it, plus a day
 PER_PAGE = 100
 MAX_PAGES = 10  # per listing; past it the fetch fails closed
 MAX_ARTIFACT_BYTES = 5_000_000  # a cost artifact is a few KB; a larger one is refused

@@ -381,7 +381,7 @@ Every limit the design leans on was fetched from its official page on 4 Dec 2026
 | Limit | Value | Our use | Source |
 | --- | --- | --- | --- |
 | Actions allowance, Free plan, private repo | $12 a month; Linux 2-core $0.006 a minute (about 2,000 minutes) | \~250 a month for the job, \~960 in the build phase (section 12) | [GitHub Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions) |
-| Actions artifact storage, Free | 500 MB | none; data goes in git | same |
+| Actions artifact storage, Free | 500 MB | 🆕 O5: dev runs' artifacts only (`dev-cost-*` 90 days, run folders and recordings 30 days; a few hundred KB a run \[guess]); prod data still goes in git. Was "none" | same |
 | Job time limit | 6 hours | 45-minute timeout | [Actions limits](https://docs.github.com/en/actions/reference/limits) |
 | Schedule | may be delayed under high load, most at the start of each hour; shortest interval 5 minutes; IANA timezone allowed; default branch only | runs at :07 and :11 | [Events that trigger workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows) |
 | Schedule auto-disable | after 60 days without activity, in public repos only | not our case: the repo is private | same |
