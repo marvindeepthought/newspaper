@@ -81,6 +81,7 @@ main {
 .screen-slot[hidden] {
   display: none;
 }
+/* Header, Stats and the export line (A5). */
 .app-header,
 .screen-header {
   display: flex;
@@ -211,4 +212,87 @@ main {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
+}
+.app-header h1 {
+  flex: 1;
+  margin: 0;
+  font-size: 1.2rem;
+}
+.app-header button,
+.export-button,
+.export-reminder {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  padding: 8px 14px;
+  min-height: 44px;
+}
+.stats .app-header {
+  padding: 0;
+  justify-content: flex-start;
+}
+.export-reminder {
+  margin: 16px auto 0;
+}
+.stats-numbers,
+.stats-dates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+.stats-numbers dd {
+  font-size: 1.8rem;
+  font-weight: 600;
+}
+.stats-numbers dt,
+.stats-dates dt {
+  font-size: 0.8rem;
+}
+.stats-numbers dd,
+.stats-dates dd {
+  margin: 0;
+}
+.stats-empty {
+  margin: 24px 0;
+}
+.stats-dots {
+  display: grid;
+  grid-template-columns: repeat(7, 24px);
+  gap: 10px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.stats-dot {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+}
+.dot-finished {
+  background: currentColor;
+}
+.dot-opened {
+  background: linear-gradient(90deg, currentColor 50%, transparent 50%);
+}
+.dot-upcoming {
+  border-style: dotted;
+  opacity: 0.5;
+}
+.export-button {
+  align-self: flex-start;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
 }
