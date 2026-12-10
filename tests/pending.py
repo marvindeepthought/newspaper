@@ -8,7 +8,9 @@ in the PR that makes it pass. The list only ever shrinks; the reviewer checks.
 
 A line may instead be one test's full title (`criterion_31 opened in a Safari
 tab, ...`), pending only that test, for a criterion some of whose tests pass
-before its issue is built (the app's Playwright titles). It matches exactly.
+before its issue is built (the app's Playwright titles). It matches exactly. For a
+pytest test the title is its name after the criterion id (`criterion_3 test_criterion_3_...`),
+for a criterion whose issue builds some of its tests while others wait on later issues.
 """
 from __future__ import annotations
 
@@ -37,12 +39,20 @@ def load_pending(path: Path | None = None) -> set[str]:
     return out
 
 
+def _has_token(name: str, criterion: str) -> bool:
+    return re.search(rf"(?<![A-Za-z0-9]){re.escape(criterion)}(?![A-Za-z0-9])", name) is not None
+
+
+def _title_matches(line: str, name: str) -> bool:
+    """A title line matches its test exactly: the Playwright title (the whole line), or a pytest
+    test's name written after the criterion id (`criterion_3 test_criterion_3_...`)."""
+    criterion, rest = line.split(" ", 1)
+    return line == name or (rest == name and _has_token(name, criterion))
+
+
 def is_pending(name: str, pending: set[str]) -> bool:
     """Whole-token match, so criterion_1 never matches criterion_10; a title line matches exactly."""
-    return any(
-        c == name if " " in c else re.search(rf"(?<![A-Za-z0-9]){re.escape(c)}(?![A-Za-z0-9])", name) is not None
-        for c in pending
-    )
+    return any(_title_matches(c, name) if " " in c else _has_token(name, c) for c in pending)
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
