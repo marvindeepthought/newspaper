@@ -8,7 +8,7 @@ import "fake-indexeddb/auto";
 import { IDBFactory } from "fake-indexeddb";
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { EventFields, EventName } from "../../src/events";
+import { canonicalZone, type EventFields, type EventName } from "../../src/events";
 
 type EventsModule = typeof import("../../src/events");
 
@@ -125,7 +125,7 @@ describe("H6 logEvent adds every PRD 8.2 field", () => {
     const abs = Math.abs(offsetMin);
     const offset = `${sign}${String(Math.floor(abs / 60)).padStart(2, "0")}:${String(abs % 60).padStart(2, "0")}`;
     expect(row.device_time.endsWith(offset)).toBe(true);
-    expect(row.time_zone).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone);
+    expect(row.time_zone).toBe(canonicalZone(Intl.DateTimeFormat().resolvedOptions().timeZone));
   });
 
   it("logEvent adds every PRD 8.2 field: Node fallbacks are online true, standalone false, theme light", async () => {
@@ -268,5 +268,13 @@ describe("H6 install id is a random UUID made once and kept", () => {
     const a = await logEvent("app_open", { first_run: true, standalone: false });
     const b = await logEvent("card_shown", CARD_SHOWN);
     expect([a.event_id, b.event_id]).not.toContain(a.install_id);
+  });
+});
+
+describe("canonicalZone", () => {
+  it("maps the Asia/Calcutta alias to Asia/Kolkata and leaves other zones alone", () => {
+    expect(canonicalZone("Asia/Calcutta")).toBe("Asia/Kolkata");
+    expect(canonicalZone("Asia/Kolkata")).toBe("Asia/Kolkata");
+    expect(canonicalZone("Europe/London")).toBe("Europe/London");
   });
 });

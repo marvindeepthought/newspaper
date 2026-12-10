@@ -25,9 +25,26 @@ criterion_15
 criterion_29
 criterion_34
 # T2c (app, tests/acceptance/app/): seeded 2026-12-09
-criterion_19
+criterion_19 swipe left and tap right each store one card_advance
+criterion_19 swipe right and tap left each store one card_back
+criterion_19 tapping the middle stores one card_flip per flip
+criterion_19 Save then Save again stores one save and one unsave from the card
+criterion_19 Read original on a card stores one read_original from the card
+criterion_19 the end card stores one end_card_shown
+criterion_19 Delayed stores edition_state_shown, then one edition_retry per pull, return and timer, and app_background
+criterion_19 a render error stores one client_error
+criterion_19 the install hint stores one install_hint_shown and, on Dismiss, one install_hint_dismissed
+criterion_19 Saved actions store screen_view, saved_open, unsave, save from undo and saved_clear_all once each
+criterion_19 Stats actions store one screen_view and, on Export, one export
+criterion_19 events are append-only: rows from earlier actions are unchanged after later ones
 criterion_20
 criterion_21
-criterion_31
+criterion_31 opened in a Safari tab, the install hint shows with its text and a Dismiss button
+criterion_31 not dismissed, the install hint shows on every Safari open
+criterion_31 dismissed, the install hint never shows again
+criterion_31 dismissed in Safari, then opened from the Home Screen: no install hint
 criterion_32
-criterion_36
+criterion_36 accessibility scan (light): no serious issues and every control labelled on the deck, end card, Saved and Stats
+criterion_36 accessibility scan (light): the Before 7 AM and Delayed states have no serious issues
+criterion_36 accessibility scan (dark): no serious issues and every control labelled on the deck, end card, Saved and Stats
+criterion_36 accessibility scan (dark): the Before 7 AM and Delayed states have no serious issues
