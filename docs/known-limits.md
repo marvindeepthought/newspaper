@@ -116,6 +116,15 @@
 - 🆕 **Pull-down works only on the state screens** (Delayed, Offline, Error). The state screen sets `touch-action: none` so iOS hands the drag to the app; it has nothing to scroll.
 - 🆕 **Four tests outside criteria 15, 29 and 34 passed once A1b built the states**, so their title lines left the pending list in A1b's PR: criterion 19's Delayed and render-error event tests, and criterion 36's Before 7 AM and Delayed accessibility scans (light and dark).
 
+## Deck, card and end card (`app/src/Deck.tsx`, `app/src/deck-logic.ts`), added by A2 🆕
+
+- 🆕 **Stepping back from the end card logs no `card_back`**: the end card has no story, and `card_back` needs a `story_id`. The last card's `card_shown` records the step.
+- 🆕 **The end card is not remembered as a position**: reopening after reaching it shows the last card, not the end card.
+- 🆕 **`cards_seen` is distinct positions with a `card_shown` for that edition date**, across sessions that day; `active_seconds` sums the gaps between that date's events from the first `card_shown`, each capped at 2 minutes, with time after `app_background` not counted (PRD §3).
+- 🆕 **`end_card_shown` is logged every time the end card shows** (step back, then forward again logs it again); `export_prompt_shown` is always false until A5 adds the export line.
+- 🆕 **Save on the card is A3's**: the card has no Save button until A3.
+- 🆕 **No keyboard gestures**: flip and stepping are pointer-only; A6's accessibility check may need keyboard controls.
+
 ## Pending list and test engines, added 10 Dec 🆕
 
 - 🆕 **Local e2e runs Chromium; CI runs WebKit.** Results can differ (criterion 19's early passes showed only on WebKit). CI is the authority; a builder must read the CI app log, not just the local run.
