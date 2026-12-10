@@ -39,6 +39,7 @@
 - 🆕 **Content checks read the API's patches.** A file with no patch (binary or too big) rates high.
 - 🆕 **Launch flag** is `config/launch.yaml` on main (`launched: false`). Missing or unreadable means launched, so everything rates high. Flip it at launch (a `config/` change, so high risk and his merge).
 - 🆕 **Rating only, no effect yet.** Nothing reads `risk` until M2's enforcer.
+- 🆕 `docs/known-limits.md` is exempt from the high-risk `docs/` folder (exact path, his 9 Dec card), so a builder PR's known-limits note doesn't force his merge. A PR could put something spec-like there and still auto-merge; the reviewer checks that notes there only describe limits.
 
 ## Reviewer status (`ops/review_status.py`), added by M5 🆕
 
@@ -85,6 +86,15 @@
 - End-to-end tests ran on Chromium only in the agents' cloud session; CI runs the configured browsers.
 - `npm audit` reports moderate advisories in build-time glob/minimatch pulled in by workbox-build; nothing ships to the phone. Revisit when vite-plugin-pwa updates.
 - TDD §5 logs the `persist()` answer, but PRD §8.1 has no event for it yet; A4 needs his call.
+
+## Usage analysis (`pipeline/analysis/`), added by P10 🆕
+
+- 🆕 **A test pins `interventions.md`'s 8 Dec rows** (3 counted). The log is append-only, so a new counted row dated 8 Dec, or an edit to one, needs that test updated by the test author.
+- 🆕 **Counts are not limited to the 21-day window**, as in the app's `computeStats`: an opened or finished morning after the 21st dot still counts toward `opened_mornings`, `finished_editions` and the median, so it feeds the verdict.
+- 🆕 **`interventions` counts rows, not the `N` in `counted: N`.** A row counts when its Stage cell holds `counted: <number>`; one with a Date cell that isn't YYYY-MM-DD is ignored.
+- 🆕 **IST is a fixed +05:30 offset** (Asia/Kolkata has no daylight saving), so no time-zone database is needed.
+- 🆕 **Ties on `ts` sort by `event_id` as plain strings**; the app uses `localeCompare`. They agree for the app's lowercase UUIDs only.
+- 🆕 **Duplicates are by `event_id`.** Two exports from different installs that reuse an id would raise `AnalysisError` rather than be merged.
 
 ## Cost meter (`pipeline/meter.py`), added by H5 🆕
 
