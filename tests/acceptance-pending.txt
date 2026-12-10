@@ -17,13 +17,8 @@ criterion_35
 criterion_17
 criterion_30
 # T2b (app states and time, tests/acceptance/app/states.spec.ts, time.spec.ts): seeded 2026-12-09
-criterion_15
-criterion_29
-criterion_34
 # T2c (app, tests/acceptance/app/): seeded 2026-12-09
 criterion_19 Save then Save again stores one save and one unsave from the card
-criterion_19 Delayed stores edition_state_shown, then one edition_retry per pull, return and timer, and app_background
-criterion_19 a render error stores one client_error
 criterion_19 the install hint stores one install_hint_shown and, on Dismiss, one install_hint_dismissed
 criterion_19 Saved actions store screen_view, saved_open, unsave, save from undo and saved_clear_all once each
 criterion_19 Stats actions store one screen_view and, on Export, one export
@@ -36,6 +31,4 @@ criterion_31 dismissed in Safari, then opened from the Home Screen: no install h
 criterion_32 last export 8 days ago: the end card shows the export line, it opens Stats, and after an export it is gone
 criterion_32 never exported, earliest event 7 days ago: the line counts from the earliest event
 criterion_36 accessibility scan (light): no serious issues and every control labelled on the deck, end card, Saved and Stats
-criterion_36 accessibility scan (light): the Before 7 AM and Delayed states have no serious issues
 criterion_36 accessibility scan (dark): no serious issues and every control labelled on the deck, end card, Saved and Stats
-criterion_36 accessibility scan (dark): the Before 7 AM and Delayed states have no serious issues

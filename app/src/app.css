@@ -70,3 +70,7 @@ main {
   justify-content: center;
   text-align: center;
 }
+/* Pull-down to retry on the state screens (app/tests/README.md gestures). */
+.state-screen {
+  touch-action: none;
+}

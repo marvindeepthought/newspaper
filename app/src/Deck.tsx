@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { activeSeconds, cardsSeen, classifyGesture } from "./deck-logic";
 import type { Edition, Story } from "./edition";
 import { logEvent, type Method, type Side } from "./events";
+import { throwIfForcedRenderError } from "./states";
 import { getEvents } from "./storage";
 
 export const END_CARD_TEXT = "That's today's edition. Next one at 7 AM.";
@@ -43,6 +44,7 @@ export function recalledPosition(editionDate: string): number | null {
 }
 
 export function Deck({ edition, startAt }: { edition: Edition; startAt: number }) {
+  throwIfForcedRenderError();
   const total = edition.stories.length;
   /** 1 to total are cards; total + 1 is the end card. */
   const [position, setPosition] = useState(Math.min(Math.max(startAt, 1), Math.max(total, 1)));
