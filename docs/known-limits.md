@@ -136,7 +136,7 @@
 ## Pending list and test engines, added 10 Dec 🆕
 
 - 🆕 **Local e2e runs Chromium; CI runs WebKit.** Results can differ (criterion 19's early passes showed only on WebKit). CI is the authority; a builder must read the CI app log, not just the local run.
-- 🆕 **Nothing checks that a title line in `tests/acceptance-pending.txt` names a real test.** A stale title pends nothing, so its test runs normally and a failing one turns CI red, which is the safe direction.
+- 🆕 **Nothing checks that a title line in `tests/acceptance-pending/` names a real test.** A stale title pends nothing, so its test runs normally and a failing one turns CI red, which is the safe direction.
 - 🆕 **The event `time_zone` is canonicalised** (`Asia/Calcutta` to `Asia/Kolkata`), because Chromium and WebKit report different IANA aliases. Other aliases pass through.
 
 ## Cost meter (`pipeline/meter.py`), added by H5 🆕
