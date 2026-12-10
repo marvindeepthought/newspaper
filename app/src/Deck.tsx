@@ -47,6 +47,9 @@ export function Deck({ edition, startAt }: { edition: Edition; startAt: number }
   /** 1 to total are cards; total + 1 is the end card. */
   const [position, setPosition] = useState(Math.min(Math.max(startAt, 1), Math.max(total, 1)));
   const [side, setSide] = useState<Side>("front");
+  // The deck shows once the opening card's card_shown is stored, so a visible
+  // card always has its event (criterion 19); later cards log as they show.
+  const [ready, setReady] = useState(false);
   const shownAt = useRef(Date.now());
   const flipped = useRef(false);
   const pointer = useRef<{ x: number; y: number; left: number; width: number } | null>(null);
@@ -64,7 +67,7 @@ export function Deck({ edition, startAt }: { edition: Edition; startAt: number }
       score: story.score,
       topic: story.topic,
       is_update: story.is_update,
-    });
+    }).finally(() => setReady(true));
   }, [edition, position, story]);
 
   useEffect(() => {
@@ -162,6 +165,8 @@ export function Deck({ edition, startAt }: { edition: Edition; startAt: number }
     onPointerUp,
     onPointerCancel: () => (pointer.current = null),
   };
+
+  if (!ready && story) return null;
 
   return (
     <section
