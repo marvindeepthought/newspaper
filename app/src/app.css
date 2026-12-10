@@ -46,3 +46,7 @@ main {
   border-radius: 12px;
   background: color-mix(in srgb, currentColor 8%, transparent);
 }
+/* Pull-down to retry on the state screens (app/tests/README.md gestures). */
+.state-screen {
+  touch-action: none;
+}

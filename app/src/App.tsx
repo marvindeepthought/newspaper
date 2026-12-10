@@ -1,25 +1,61 @@
 // The app shell: works out today's IST edition, loads it once per date, and
 // re-checks the edition window on every return to the app (PRD section 5.3).
+// While today's edition can't be shown it shows a state (PRD section 4.1):
+// Before 7 AM, Delayed and Offline retry on a 5-minute timer, on every return
+// and on pull-down; a render error shows Error, and pull-down retries.
+import { Component, type ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Deck, recalledPosition } from "./Deck";
 import { openDb, STORES } from "./db";
 import type { Edition } from "./edition";
-import { logEvent, setEventEditionDate } from "./events";
+import { logEvent, setEventEditionDate, type EditionState, type RetryTrigger } from "./events";
 import { loadEdition } from "./load";
+import {
+  BEFORE_7_TEXT,
+  DELAYED_TEXT,
+  ERROR_TEXT,
+  OFFLINE_TEXT,
+  RETRY_MS,
+  isPullDown,
+  retryResult,
+  waitingState,
+} from "./states";
 import { getEvents, requestPersistenceOnFirstRun } from "./storage";
 import { inEditionWindow, istDate } from "./time";
 
-export const BEFORE_7_TEXT = "Next edition at 7 AM.";
-export const OFFLINE_TEXT = "You're offline. Today's edition will load when you're back online.";
+export { BEFORE_7_TEXT, DELAYED_TEXT, ERROR_TEXT, OFFLINE_TEXT };
+
+const STATE_TEXT: Record<EditionState, string> = {
+  before_7: BEFORE_7_TEXT,
+  delayed: DELAYED_TEXT,
+  offline: OFFLINE_TEXT,
+  error: ERROR_TEXT,
+};
 
 type View =
   | { kind: "loading" }
-  | { kind: "before_7" }
-  /** No network and today's edition is not on the phone (PRD section 4.1, criterion 16). */
-  | { kind: "offline" }
-  /** Today's file is missing, invalid or unreachable. A1b turns this into Delayed and Offline with retries. */
-  | { kind: "waiting" }
+  | { kind: EditionState }
   | { kind: "deck"; edition: Edition; startAt: number };
+
+/** Why a check runs: the app opening, or one of the PRD 8.1 retry triggers. */
+type Reason = "open" | RetryTrigger;
+
+const retrying = (kind: View["kind"]) => kind === "delayed" || kind === "offline" || kind === "error";
+
+/** Catches an error thrown while the deck renders, so the app shows the Error state instead of a blank page. */
+class RenderBoundary extends Component<{ onError: (error: unknown) => void; children: ComponentChildren }, { failed: boolean }> {
+  state = { failed: false };
+  componentDidCatch(error: unknown) {
+    this.setState({ failed: true });
+    this.props.onError(error);
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
+const errorMessage = (error: unknown): string =>
+  (error instanceof Error ? error.message : String(error)).slice(0, 200);
 
 /** The position of the last card seen for this edition date, or 1. The
  * synchronous record from rememberPosition() wins, because a card_shown write
@@ -45,45 +81,91 @@ function isStandalone(): boolean {
 
 export function App() {
   const [view, setView] = useState<View>({ kind: "loading" });
-  const viewRef = useRef(view);
+  const viewRef = useRef<View>(view);
   const checking = useRef(false);
   const foregroundSince = useRef(Date.now());
+  /** Retries made for an IST date: edition_state_shown carries the count. */
+  const retries = useRef<{ date: string | null; count: number }>({ date: null, count: 0 });
+  const pullStart = useRef<{ x: number; y: number } | null>(null);
+  /** The last state shown (Loading between retries doesn't count), or null once a deck shows. */
+  const lastState = useRef<EditionState | null>(null);
 
+  const retryTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  /** Shows a view. Delayed and Offline retry every 5 minutes while the app is open
+   * (PRD section 4.1); every state shown (each retry included) restarts the timer.
+   * Set here, not in an effect, so the timer starts the moment the state shows. */
   const show = (v: View) => {
     viewRef.current = v;
     setView(v);
+    if (retryTimer.current !== null) clearInterval(retryTimer.current);
+    retryTimer.current = null;
+    if (v.kind === "delayed" || v.kind === "offline") {
+      retryTimer.current = setInterval(() => {
+        if (document.visibilityState !== "hidden") void check("timer");
+      }, RETRY_MS);
+    }
   };
 
-  /** Shows what the clock calls for now. A deck already open for today's IST date is kept. */
-  async function check() {
+  /** Shows a state; logs edition_state_shown when the state changes, and again on a return to the app. */
+  async function showState(state: EditionState, reason: Reason) {
+    const changed = lastState.current !== state;
+    lastState.current = state;
+    show({ kind: state });
+    if (changed || reason === "return") {
+      await logEvent("edition_state_shown", { state, retry_count: retries.current.count });
+    }
+  }
+
+  /** The Error state (PRD section 4.1): logs client_error, then shows it. */
+  async function fail(where: string, error: unknown) {
+    try {
+      await logEvent("client_error", { where, message: errorMessage(error) });
+      setEventEditionDate(null);
+      await showState("error", "open");
+    } catch {
+      // The event store itself failed; still show the Error text.
+      lastState.current = "error";
+      show({ kind: "error" });
+    }
+  }
+
+  /** Shows what the clock calls for now. A deck already open for today's IST date is kept.
+   * From Delayed, Offline or Error, a timer, return or pull check is a retry and logs edition_retry. */
+  async function check(reason: Reason) {
     if (checking.current) return;
     checking.current = true;
     try {
       const now = new Date();
       if (!inEditionWindow(now)) {
         setEventEditionDate(null);
-        show({ kind: "before_7" });
-        await logEvent("edition_state_shown", { state: "before_7", retry_count: 0 });
+        await showState("before_7", reason);
         return;
       }
       const date = istDate(now);
       const current = viewRef.current;
       if (current.kind === "deck" && current.edition.edition_date === date) return;
+      if (retries.current.date !== date) retries.current = { date, count: 0 };
+      const retry = reason !== "open" && retrying(current.kind) ? reason : null;
       setEventEditionDate(null);
+      // The Loading placeholder while fetching (PRD section 4.1), retries included,
+      // so the state shown afterwards always reflects the retry's answer.
       show({ kind: "loading" });
       const result = await loadEdition(date);
-      if (result.status === "unreachable" && navigator.onLine === false) {
-        show({ kind: "offline" });
-        await logEvent("edition_state_shown", { state: "offline", retry_count: 0 });
-        return;
+      if (retry) {
+        retries.current.count += 1;
+        await logEvent("edition_retry", { trigger: retry, result: retryResult(result) });
       }
       if (result.status !== "loaded") {
-        show({ kind: "waiting" });
+        await showState(waitingState(result, navigator.onLine !== false), reason);
         return;
       }
       const startAt = await lastPosition(date, result.edition.stories.length);
       setEventEditionDate(date);
+      lastState.current = null;
       show({ kind: "deck", edition: result.edition, startAt });
+    } catch (error) {
+      await fail("load", error);
     } finally {
       checking.current = false;
     }
@@ -91,13 +173,18 @@ export function App() {
 
   useEffect(() => {
     void (async () => {
-      const db = await openDb();
-      const firstRun = (await db.count(STORES.events)) === 0;
-      await logEvent("app_open", { first_run: firstRun, standalone: isStandalone() });
+      try {
+        const db = await openDb();
+        const firstRun = (await db.count(STORES.events)) === 0;
+        await logEvent("app_open", { first_run: firstRun, standalone: isStandalone() });
+      } catch (error) {
+        await fail("open", error);
+        return;
+      }
       // TDD 5: ask for persistent storage once, on first run, and log the answer.
       // Only after app_open, so its storage_persist row can't make first_run false.
       void requestPersistenceOnFirstRun().catch(() => {});
-      await check();
+      await check("open");
     })();
 
     // A deck open at midnight stays until the app goes to the background and returns.
@@ -108,29 +195,54 @@ export function App() {
         });
       } else {
         foregroundSince.current = Date.now();
-        void check();
+        void check("return");
       }
     };
     document.addEventListener("visibilitychange", onVisibility);
-    return () => document.removeEventListener("visibilitychange", onVisibility);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      if (retryTimer.current !== null) clearInterval(retryTimer.current);
+    };
   }, []);
+
+  function onPointerDown(e: PointerEvent) {
+    const box = (e.currentTarget as Element).getBoundingClientRect();
+    pullStart.current = { x: e.clientX - box.left, y: e.clientY - box.top };
+    try {
+      (e.currentTarget as Element).setPointerCapture(e.pointerId);
+    } catch {
+      // Capture is best effort; the pull still ends on pointerup.
+    }
+  }
+
+  function onPointerUp(e: PointerEvent) {
+    const start = pullStart.current;
+    pullStart.current = null;
+    if (!start || !retrying(viewRef.current.kind)) return;
+    const box = (e.currentTarget as Element).getBoundingClientRect();
+    if (isPullDown(start, { x: e.clientX - box.left, y: e.clientY - box.top })) void check("pull");
+  }
 
   return (
     <main>
       {view.kind === "deck" ? (
-        <Deck key={`${view.edition.edition_date}`} edition={view.edition} startAt={view.startAt} />
+        <RenderBoundary onError={(error) => void fail("render", error)}>
+          <Deck key={`${view.edition.edition_date}`} edition={view.edition} startAt={view.startAt} />
+        </RenderBoundary>
       ) : (
-        <section class="screen" data-testid="screen-deck">
-          {view.kind === "before_7" ? (
-            <p class="edition-state" data-testid="edition-state" data-state="before_7">
-              {BEFORE_7_TEXT}
-            </p>
-          ) : view.kind === "offline" ? (
-            <p class="edition-state" data-testid="edition-state" data-state="offline">
-              {OFFLINE_TEXT}
-            </p>
-          ) : (
+        <section
+          class="screen state-screen"
+          data-testid="screen-deck"
+          onPointerDown={onPointerDown}
+          onPointerUp={onPointerUp}
+          onPointerCancel={() => (pullStart.current = null)}
+        >
+          {view.kind === "loading" ? (
             <div class="edition-state placeholder" data-testid="edition-state" data-state="loading" aria-hidden="true" />
+          ) : (
+            <p class="edition-state" data-testid="edition-state" data-state={view.kind}>
+              {STATE_TEXT[view.kind]}
+            </p>
           )}
         </section>
       )}
