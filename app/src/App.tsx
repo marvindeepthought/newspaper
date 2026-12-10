@@ -20,7 +20,7 @@ import {
   retryResult,
   waitingState,
 } from "./states";
-import { getEvents } from "./storage";
+import { getEvents, requestPersistenceOnFirstRun } from "./storage";
 import { inEditionWindow, istDate } from "./time";
 
 export { BEFORE_7_TEXT, DELAYED_TEXT, ERROR_TEXT, OFFLINE_TEXT };
@@ -181,6 +181,9 @@ export function App() {
         await fail("open", error);
         return;
       }
+      // TDD 5: ask for persistent storage once, on first run, and log the answer.
+      // Only after app_open, so its storage_persist row can't make first_run false.
+      void requestPersistenceOnFirstRun().catch(() => {});
       await check("open");
     })();
 
