@@ -8,9 +8,11 @@ saved to the run's artifact folder (`artifacts/<date>/v1/full_text.json`, never 
 and reused on a restart, and the thin check. P6 adds summarise, whose `summary.jsonl` lines are
 its resume state. P7 adds validate and publish (pipeline/assemble.py): validate errors stop the
 run with exit 3 and `invalid: <first error>`, a valid edition with 0 stories with exit 4 and
-`empty: 0 stories`, both before publishing; otherwise publish writes the edition. The summary
-line and exit after publishing (exits 0, 5 and 6) arrive with P8 and P9; until then a run that
-publishes ends `error: NotImplementedError: ...` (exit 1) after the edition file is written.
+`empty: 0 stories`, both before publishing; otherwise publish writes the edition. P8 adds the
+summary line after publishing for 5 or more stories (`ok <n> stories`, exit 0), the cost-cap exit 2,
+and `--rerun`/`--from` (below). Thin editions and source-down (exits 6 and 5) arrive with P9; until
+then a run that publishes 1 to 4 stories ends `error: NotImplementedError: ...` (exit 1) after the
+edition file is written.
 
 P8 (run orchestration and resume; PRD sections 5.1 and 12 criteria 7 and 8; TDD sections 4 and 6;
 pipeline/README.md CLI, Run folder, Alert output). This is the contract P8's tests are written from:
@@ -64,7 +66,10 @@ pipeline/README.md CLI, Run folder, Alert output). This is the contract P8's tes
 from __future__ import annotations
 
 import argparse
+import json
 import logging
+import re
+import shutil
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, datetime
@@ -72,6 +77,7 @@ from pathlib import Path
 
 from pipeline import stages
 from pipeline.fetch import edition_date
+from pipeline.meter import CostCapError
 from pipeline.models import (
     ClusterOutput,
     FetchOutput,
@@ -113,6 +119,7 @@ REUSED_FILES: Mapping[str, tuple[str, ...]] = {
 }
 STATE_STAGES = ("fetch", "cluster", "select")  # final once written; required in v<n>/ when reused
 FULL_TEXT_FILE = "full_text.json"  # in the run's artifact folder
+_VERSION_NAME = re.compile(r"v([1-9][0-9]*)")  # a run folder's name: v1, v2, ... (never v0 or v01)
 
 
 class RerunError(ValueError):
@@ -146,14 +153,13 @@ def context(args: argparse.Namespace, rerun: Rerun | None = None) -> RunContext:
     """The RunContext for the CLI arguments. With a planned `rerun`, the version is `rerun.version`
     and the run folder `rerun.out_dir`, and the artifact folder is `ARTIFACTS/<date>/v<version>`;
     without, version 1 in `--out` (README: without `--rerun` the run is version 1)."""
-    if rerun is not None:
-        raise NotImplementedError("P8: a rerun's context (version n + 1 in v<n+1>/)")
     now = parse_now(args.now)
 
     def path(value: str | None) -> Path | None:
         return Path(value) if value else None
 
-    version = 1
+    version = rerun.version if rerun is not None else 1
+    out_dir = rerun.out_dir if rerun is not None else Path(args.out)
     return RunContext(
         now=now,
         edition_date=edition_date(now),
@@ -166,7 +172,7 @@ def context(args: argparse.Namespace, rerun: Rerun | None = None) -> RunContext:
         health_file=path(args.health),
         dump_dir=path(args.dump_requests),
         artifacts_dir=ARTIFACTS / edition_date(now).isoformat() / f"v{version}",
-        out_dir=Path(args.out),
+        out_dir=out_dir,
     )
 
 
@@ -241,13 +247,21 @@ def finish(ctx: RunContext, validated: ValidateOutput, published: PublishOutput)
     "The end of a run"). `validated` has no errors and at least one story; `<n>` is its story count.
     P8: n >= THIN_BELOW → `ok <n> stories`, EXIT_OK. P9 adds `thin <n> stories` (EXIT_THIN) and
     `source-down: <ids>` (EXIT_SOURCE_DOWN; with a thin edition `source-down: <ids>; thin <n> stories`)."""
-    raise NotImplementedError("P8: the summary line and exit after publishing")
+    stories = validated.edition.get("stories")
+    n = len(stories) if isinstance(stories, list) else 0
+    if n >= THIN_BELOW:
+        write_summary(ctx.out_dir, f"ok {n} stories")
+        return EXIT_OK
+    raise NotImplementedError(f"P9: thin edition ({n} stories) after publishing {published.path}")
 
 
 def version_of(folder: Path) -> int:
     """The version a run folder holds, from its name: `v1` → 1, `v12` → 12. Raises `RerunError` for
     any other name (`v0`, `v`, `v01`, `1`, `latest`), with or without a trailing slash."""
-    raise NotImplementedError("P8: version_of")
+    match = _VERSION_NAME.fullmatch(folder.name)
+    if match is None:
+        raise RerunError(f"--out must be a run folder named v<n> (n >= 1): {str(folder)!r}")
+    return int(match.group(1))
 
 
 def plan_rerun(previous: Path, from_stage: str | None = None) -> Rerun:
@@ -256,7 +270,28 @@ def plan_rerun(previous: Path, from_stage: str | None = None) -> Rerun:
     from_stage or DEFAULT_FROM, <the STAGES before it>)`. Raises `RerunError` when `previous` is not
     an existing folder named `v<n>`, when any `v<m>` with m > n is beside it, or when a reused stage
     in STATE_STAGES has no `state/<stage>.json` in `previous`; also for a `from_stage` not in STAGES."""
-    raise NotImplementedError("P8: plan_rerun")
+    stage = from_stage or DEFAULT_FROM
+    if stage not in STAGES:
+        raise RerunError(f"--from must be one of {', '.join(STAGES)}: {stage!r}")
+    n = version_of(previous)
+    if not previous.is_dir():
+        raise RerunError(f"--out is not an existing folder: {str(previous)!r}")
+    later = sorted(
+        m for m in (_version_or_none(p.name) for p in previous.parent.iterdir()) if m is not None and m > n
+    )
+    if later:
+        raise RerunError(f"--out is v{n}, but v{later[-1]} is beside it; rerun from the latest version")
+    reused = STAGES[: STAGES.index(stage)]
+    for name in reused:
+        if name in STATE_STAGES and not (previous / "state" / f"{name}.json").is_file():
+            raise RerunError(f"{name} is reused but {str(previous / 'state' / f'{name}.json')!r} is missing")
+    return Rerun(previous=previous, out_dir=previous.parent / f"v{n + 1}", version=n + 1,
+                 from_stage=stage, reused=reused)
+
+
+def _version_or_none(name: str) -> int | None:
+    match = _VERSION_NAME.fullmatch(name)
+    return int(match.group(1)) if match else None
 
 
 def copy_reused(rerun: Rerun, artifacts_root: Path) -> None:
@@ -266,7 +301,37 @@ def copy_reused(rerun: Rerun, artifacts_root: Path) -> None:
     full_text is reused, `artifacts_root/v<n>/FULL_TEXT_FILE` to `artifacts_root/v<n+1>/` if it
     exists. `artifacts_root` is `ARTIFACTS/<date>` (the edition date from `--now`). Never copies
     `cost.jsonl`, `summary.txt`, `edition.json` or anything else. Never writes in `rerun.previous`."""
-    raise NotImplementedError("P8: copy_reused")
+    previous, out_dir = rerun.previous, rerun.out_dir
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for name in rerun.reused:
+        for rel in REUSED_FILES.get(name, ()):
+            src = previous / rel
+            if src.is_file():
+                dst = out_dir / rel
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(src, dst)
+    log_stages = {name for name in rerun.reused if name in STATE_STAGES}
+    log_src = previous / "log.jsonl"
+    if log_stages and log_src.is_file():
+        kept = [line for line in log_src.read_text(encoding="utf-8").splitlines(keepends=True)
+                if line.strip() and _log_stage(line) in log_stages]
+        if kept:
+            (out_dir / "log.jsonl").write_text("".join(row if row.endswith("\n") else row + "\n" for row in kept),
+                                               encoding="utf-8")
+    if "full_text" in rerun.reused:
+        src = artifacts_root / previous.name / FULL_TEXT_FILE
+        if src.is_file():
+            dst = artifacts_root / out_dir.name / FULL_TEXT_FILE
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(src, dst)
+
+
+def _log_stage(line: str) -> object:
+    try:
+        row = json.loads(line)
+    except json.JSONDecodeError:
+        return None
+    return row.get("stage") if isinstance(row, dict) else None
 
 
 def _full_text(ctx: RunContext, selected: SelectOutput, clusters: ClusterOutput) -> FullTextOutput:
@@ -320,8 +385,10 @@ def main(args: argparse.Namespace) -> int:
     except Killed as k:
         log.warning("killed after %s (--kill-after)", k)
         return EXIT_KILLED
-    # P8: a CostCapError is caught here first: `write_summary(out_dir, str(e))`, EXIT_COST_CAP
-    # (module docstring, "Budget"). Until then it ends the run as below, `error: CostCapError: ...`.
+    except CostCapError as e:  # module docstring, "Budget": before publishing, so nothing is published
+        log.error("stopped: %s", e)
+        write_summary(out_dir, str(e))
+        return EXIT_COST_CAP
     except Exception as e:
         log.exception("run failed")
         write_summary(out_dir, f"error: {type(e).__name__}: {e}")
