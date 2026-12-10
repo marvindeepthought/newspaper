@@ -271,7 +271,7 @@
 - 🆕 **The 6:07 "already live" check is the workflow's.** The retry is the same command with the same `--out`; after publishing it makes no model call, leaves the published file as it is and writes the summary line again. Deciding not to run at all because today's edition is already live is left to the workflow issue (O-issues), not the CLI.
 - 🆕 **Source-down was not detected** until P9: `finish` wrote `ok <n> stories` for 5 or more stories whatever the feed health counts said. Closed by P9 (section below).
 - 🆕 **`log.jsonl` rows are copied as raw lines,** in order, chosen by their `stage` field; a line that isn't JSON is dropped. Version numbers are read only from folder names `v1`, `v2`, ... (no leading zeros); other names beside the folder are ignored.
-- 🆕 **The date check also covers a plain run into `v<n>` (pending his card).** His 10 Dec card named reruns only; the test author extended it to plain runs into `v<n>`, because resuming a crashed v2 is a plain run and would otherwise skip the check. Built and tested; it stays only if he confirms.
+- 🆕 **The date check also covers a plain run into `v<n>` (his second card, 10 Dec).** Resuming a crashed v2 is a plain run, so without it the check could be skipped exactly when it matters.
 
 ## Health step and watchdog (`pipeline/health.py`, `pipeline/watchdog.py`, `pipeline/run.py` `finish`), added by P9 🆕
 
