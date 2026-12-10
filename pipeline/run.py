@@ -16,8 +16,12 @@ editions (exit 6) and source-down (exit 5), after the edition file is written.
 P8 (run orchestration and resume; PRD sections 5.1 and 12 criteria 7 and 8; TDD sections 4 and 6;
 pipeline/README.md CLI, Run folder, Alert output). This is the contract P8's tests are written from:
 
-- **A run** is `python -m pipeline run ... --out <runs>/<date>/v1/`: version 1, `--out` is its folder.
-  Every stage runs in order through `run_stages`; state already in `--out` is reused (resume, below).
+- **A run** is `python -m pipeline run ... --out <runs>/<date>/v1/`: `--out` is its folder, and its
+  version comes from that folder's name (`version_from_out`, owner's card 10 Dec): `v<n>` (n >= 1) is
+  version n, with artifact folder `artifacts/<date>/v<n>/` and edition `<date>.v<n>.json`, so a crashed
+  rerun's `v2/` is resumed by running again without `--rerun` with `--out .../v2/`; any other name
+  (`latest`, `out`, `v0`, `v01`) is version 1. Every stage runs in order through `run_stages`; state
+  already in `--out` is reused (resume, below).
 - **Resume** (criterion 8; the 6:07 retry is the same command with the same `--out`). Fetch, cluster
   and select reuse `state/<stage>.json` once it exists (final for the version); score and summarise
   reuse their `score.jsonl` and `summary.jsonl` lines and send only clusters or stories with no line
@@ -56,7 +60,10 @@ pipeline/README.md CLI, Run folder, Alert output). This is the contract P8's tes
   fetch` reuses nothing. `--from validate` and `--from publish` reuse up to summarise.
 - **Rerun errors** (`RerunError`): `--out` not named `v<n>` (n >= 1) or not a folder; a later
   version `v<m>` (m > n) already beside it, including `v<n+1>`; a reused stage's state file
-  (`state/fetch.json`, `state/cluster.json`, `state/select.json`) missing in `v<n>/`. These are found
+  (`state/fetch.json`, `state/cluster.json`, `state/select.json`) missing in `v<n>/`; `--now`'s IST
+  date not the date the folder above `--out` is named for (`check_date_folder`, owner's card 10 Dec;
+  also checked for a plain run whose `--out` is named `v<n>`, and skipped when that folder is not named
+  as a real `YYYY-MM-DD` date). These are found
   before anything is written: exit 1, an `error: RerunError: <message>` console line, and no file
   written anywhere (no `summary.txt` in `v<n>/`, no `v<n+1>/`). A missing `score.jsonl`,
   `summary.jsonl` or full-text artifact is not an error: that stage then sends or fetches what it
@@ -119,6 +126,7 @@ REUSED_FILES: Mapping[str, tuple[str, ...]] = {
 STATE_STAGES = ("fetch", "cluster", "select")  # final once written; required in v<n>/ when reused
 FULL_TEXT_FILE = "full_text.json"  # in the run's artifact folder
 _VERSION_NAME = re.compile(r"v([1-9][0-9]*)")  # a run folder's name: v1, v2, ... (never v0 or v01)
+_DATE_NAME = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")  # a date folder's name: <runs>/<YYYY-MM-DD>/
 
 
 class RerunError(ValueError):
@@ -150,14 +158,16 @@ def parse_now(value: str) -> datetime:
 
 def context(args: argparse.Namespace, rerun: Rerun | None = None) -> RunContext:
     """The RunContext for the CLI arguments. With a planned `rerun`, the version is `rerun.version`
-    and the run folder `rerun.out_dir`, and the artifact folder is `ARTIFACTS/<date>/v<version>`;
-    without, version 1 in `--out` (README: without `--rerun` the run is version 1)."""
+    and the run folder `rerun.out_dir`; without, the run folder is `--out` and the version comes from
+    its name (`version_from_out`: `v<n>` → n, any other name → 1). Either way the artifact folder is
+    `ARTIFACTS/<date>/v<version>`, with the edition date from `--now`. The date-folder check
+    (`check_date_folder`) is `main`'s, before this is called."""
     now = parse_now(args.now)
 
     def path(value: str | None) -> Path | None:
         return Path(value) if value else None
 
-    version = rerun.version if rerun is not None else 1
+    version = rerun.version if rerun is not None else version_from_out(Path(args.out))
     out_dir = rerun.out_dir if rerun is not None else Path(args.out)
     return RunContext(
         now=now,
@@ -296,6 +306,35 @@ def _version_or_none(name: str) -> int | None:
     return int(match.group(1)) if match else None
 
 
+def version_from_out(out: Path) -> int:
+    """A plain run's version (no `--rerun`): n when `--out` is named `v<n>` (n >= 1, as `version_of`
+    reads it), so a crashed rerun's `v2/` resumes as version 2; 1 for any other name (`latest`, `out`,
+    `v0`, `v01`). Owner's card, 10 Dec."""
+    return _version_or_none(out.name) or 1
+
+
+def _date_folder(out: Path) -> date | None:
+    """The date the folder directly above `out` is named for (`<runs>/<YYYY-MM-DD>/v<n>/`), or None
+    when its name is not `YYYY-MM-DD` or not a real date (`2026-13-45`)."""
+    name = out.parent.name
+    if _DATE_NAME.fullmatch(name) is None:
+        return None
+    try:
+        return date.fromisoformat(name)
+    except ValueError:
+        return None
+
+
+def check_date_folder(out: Path, day: date) -> None:
+    """Raise `RerunError` when the folder above `out` is named for a date other than `day` (the IST
+    date of `--now`), so no run writes one day's edition into another day's folder. Nothing to compare,
+    and no error, when that folder is not named as a date. Owner's card, 10 Dec."""
+    folder_day = _date_folder(out)
+    if folder_day is not None and folder_day != day:
+        raise RerunError(f"--now is {day.isoformat()} in IST, but --out is under {folder_day.isoformat()}: "
+                         f"{str(out)!r}")
+
+
 def copy_reused(rerun: Rerun, artifacts_root: Path) -> None:
     """Create `rerun.out_dir` and copy into it what the reused stages saved in `rerun.previous`
     (module docstring, "`--rerun`"): each REUSED_FILES path that exists, byte for byte; the
@@ -365,7 +404,8 @@ def write_summary(out_dir: Path, line: str) -> None:
 def main(args: argparse.Namespace) -> int:
     """Run the CLI (module docstring): exit 0 ok, 2 cost cap, 3 invalid, 4 empty, 9 killed, 1 any
     other error (5 and 6 arrive with P9). `--from` without `--rerun`, and any error while planning a
-    rerun (before `v<n+1>/` exists), exit 1 with a console `error:` line and write no file."""
+    rerun (before `v<n+1>/` exists), or a date-folder mismatch (`check_date_folder`, for `--rerun` and
+    for a plain run whose `--out` is named `v<n>`), exit 1 with a console `error:` line and write no file."""
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     if args.from_stage and not args.rerun:
         log.error("error: --from needs --rerun")
@@ -375,9 +415,23 @@ def main(args: argparse.Namespace) -> int:
         try:
             rerun = plan_rerun(Path(args.out), args.from_stage)
             day: date = edition_date(parse_now(args.now))
+            check_date_folder(Path(args.out), day)
         except Exception as e:
             log.error("error: %s: %s", type(e).__name__, e)
             return EXIT_ERROR
+    elif _version_or_none(Path(args.out).name) is not None:
+        # A plain run into v<n> (a resume of that version): the same date check, before anything is
+        # written. A bad --now is left to `context`, which fails as before (summary.txt, exit 1).
+        try:
+            plain_day = edition_date(parse_now(args.now))
+        except ValueError:
+            pass
+        else:
+            try:
+                check_date_folder(Path(args.out), plain_day)
+            except RerunError as e:
+                log.error("error: %s: %s", type(e).__name__, e)
+                return EXIT_ERROR
     out_dir = rerun.out_dir if rerun is not None else Path(args.out)
     try:
         if rerun is not None:
