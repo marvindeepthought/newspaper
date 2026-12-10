@@ -141,7 +141,7 @@ export async function logEvent<N extends EventName>(name: N, fields: EventFields
     app_version: __APP_VERSION__,
     edition_date: editionDate,
     device_time: deviceTime(now),
-    time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    time_zone: canonicalZone(Intl.DateTimeFormat().resolvedOptions().timeZone),
     ...readContext(),
     name,
     ts: now.getTime(),
@@ -165,4 +165,10 @@ export async function getInstallId(): Promise<string> {
 /** Sets the edition date that later events carry (the deck's loaded edition, or null). */
 export function setEventEditionDate(date: string | null): void {
   editionDate = date;
+}
+
+/** Engines disagree on IANA aliases (Chromium says Asia/Calcutta, WebKit Asia/Kolkata);
+ * events store the canonical name so exports compare across devices. */
+export function canonicalZone(zone: string): string {
+  return zone === "Asia/Calcutta" ? "Asia/Kolkata" : zone;
 }

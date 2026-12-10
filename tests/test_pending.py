@@ -61,3 +61,14 @@ def test_bad_line_is_rejected(tmp_path: Path) -> None:
     f.write_text("criterion\n")
     with pytest.raises(ValueError):
         load_pending(f)
+
+
+def test_title_line_matches_only_that_test(tmp_path: Path) -> None:
+    from tests.pending import is_pending, load_pending
+
+    f = tmp_path / "p.txt"
+    f.write_text("criterion_31 dismissed, the install hint never shows again\n")
+    pending = load_pending(f)
+    assert is_pending("criterion_31 dismissed, the install hint never shows again", pending)
+    assert not is_pending("criterion_31 opened from the Home Screen, no install hint shows", pending)
+    assert not is_pending("test_criterion_31_anything", pending)
