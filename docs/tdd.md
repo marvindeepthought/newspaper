@@ -362,9 +362,11 @@ Approving this page approves four secrets, one access rule and the hosts below; 
 | `api.anthropic.com` | model calls |
 | `api.cloudflare.com` | deploys |
 | `github.com` | checkout and commits |
-| `pypi.org`, `files.pythonhosted.org`, `registry.npmjs.org` | installing locked packages at build time |
+| `pypi.org`, `files.pythonhosted.org`, `registry.npmjs.org` | installing locked packages at build time; 🆕 the deploy also fetches the pinned wrangler (`npx wrangler@<version>`) from `registry.npmjs.org` at deploy time |
 | The Hindu, Indian Express, Livemint; one of BBC World, Guardian World or Al Jazeera | feeds and article pages, per the 3 Dec decision |
 | Cricket, football, tech and science feeds | chosen in the spike; their domains come to you as one list before the first real run |
+
+🆕 Wrangler's usage metrics are turned off (`WRANGLER_SEND_METRICS=false` in its environment on every deploy), so `sparrow.cloudflare.com` is never contacted.
 
 **Hosts the phone reaches:** only `<project>.pages.dev`. Read original opens the article in Safari, outside the app.
 

@@ -67,6 +67,12 @@ How it works (the contract pipeline/tests/test_deploy.py is written from):
   address). A try that exits 0 without printing a URL counts as failed, since there is nothing for
   the PR to link. The Pages project name always comes from `--project` (workflow config), never
   from this module.
+  Review of PR 101 (10 Dec): the child's environment is an allowlist (`child_env`,
+  `CHILD_ENV_ALLOWLIST`), never a copy, with `WRANGLER_SEND_METRICS="false"` always set so wrangler
+  never contacts sparrow.cloudflare.com; the token and account id are replaced by `***` in every
+  logged line and in `UploadFailed`, which carries the last line of wrangler's output (stderr's
+  when it printed any; stdout and stderr are joined as separate lines); output that isn't valid
+  UTF-8 is decoded with replacement and the try counts like any other.
   The `Uploader` is passed in, so tests give a fake that records its arguments.
 - **Console** (logger `pipeline.deploy`): `deploy: site <n> files, <m> editions (newest
   <YYYY-MM-DD>)`, then `deploy: dry run, nothing uploaded` or `deploy: <url>`. The last stdout line
@@ -125,6 +131,24 @@ RETRY_WAIT_SECONDS = 30  # pause before each retry
 WRANGLER_VERSION = "4.173.1"
 TOKEN_ENV = "CLOUDFLARE_API_TOKEN"
 ACCOUNT_ENV = "CLOUDFLARE_ACCOUNT_ID"
+# The only names copied from the environment into wrangler's (`child_env`): the two credentials,
+# what npx needs to find node and its cache, and the runner's proxy and CA settings. Anything else
+# (ANTHROPIC_API_KEY, GITHUB_TOKEN, NODE_OPTIONS, npm_config_*) never reaches wrangler. If npx needs
+# another variable on the runner, it must be added here (docs/known-limits.md, O1).
+CHILD_ENV_ALLOWLIST = (
+    TOKEN_ENV,
+    ACCOUNT_ENV,
+    "PATH",
+    "HOME",
+    "HTTPS_PROXY",
+    "https_proxy",
+    "HTTP_PROXY",
+    "http_proxy",
+    "NO_PROXY",
+    "no_proxy",
+    "NODE_EXTRA_CA_CERTS",
+    "SSL_CERT_FILE",
+)
 
 EXIT_OK = 0
 EXIT_ERROR = 1
@@ -341,9 +365,10 @@ class WranglerUploader:
                 "--project-name", project, "--branch", branch]
 
     def upload(self, site: Site, project: str, branch: str) -> str | None:
-        env = dict(os.environ if self._env is None else self._env)
-        if not env.get(TOKEN_ENV) or not env.get(ACCOUNT_ENV):
+        source = os.environ if self._env is None else self._env
+        if not source.get(TOKEN_ENV) or not source.get(ACCOUNT_ENV):
             raise CredentialsMissing(f"a real upload needs {TOKEN_ENV} and {ACCOUNT_ENV} in the environment")
+        env = child_env(source)
         secrets = [env[TOKEN_ENV], env[ACCOUNT_ENV]]
         argv = self.command(site, project, branch)
         tries = 1 + UPLOAD_RETRIES
@@ -352,31 +377,56 @@ class WranglerUploader:
             if attempt > 1:
                 time.sleep(RETRY_WAIT_SECONDS)
             try:
-                proc = subprocess.run(argv, capture_output=True, text=True, env=env,
-                                      timeout=UPLOAD_TIMEOUT_SECONDS, check=False)
-            except subprocess.TimeoutExpired:
-                last = f"timed out after {UPLOAD_TIMEOUT_SECONDS} s"
+                # errors="replace": output that isn't valid UTF-8 is a normal try, never a crash.
+                proc = subprocess.run(argv, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                                      env=env, timeout=UPLOAD_TIMEOUT_SECONDS, check=False)
+            except subprocess.TimeoutExpired as e:
+                tail = _last_line(_text(e.stdout), _text(e.stderr), secrets)
+                last = f"timed out after {UPLOAD_TIMEOUT_SECONDS} s" + (f": {tail}" if tail else "")
             except OSError as e:
                 last = f"could not start npx: {type(e).__name__}"
             else:
-                stdout = proc.stdout or ""
+                stdout = _text(proc.stdout)
                 url = parse_deployment_url(stdout) if proc.returncode == 0 else None
                 if url is not None:
                     return url
-                tail = _redact(((proc.stderr or "") + stdout).strip().splitlines()[-1:], secrets)
+                tail = _last_line(stdout, _text(proc.stderr), secrets)
                 last = (f"exit {proc.returncode}" if proc.returncode else "exit 0 but no deployment URL printed") + \
-                    (f": {tail[0]}" if tail else "")
+                    (f": {tail}" if tail else "")
             log.warning("deploy: upload try %d of %d failed: %s", attempt, tries, last)
         raise UploadFailed(f"wrangler pages deploy failed {tries} times; last: {last}")
 
 
-def _redact(lines: list[str], secrets: list[str]) -> list[str]:
-    out = []
-    for line in lines:
-        for s in secrets:
-            line = line.replace(s, "***")
-        out.append(line)
-    return out
+def child_env(source: Mapping[str, str]) -> dict[str, str]:
+    """The environment wrangler runs with: exactly the names in `CHILD_ENV_ALLOWLIST` present in
+    `source` (never invented, `source` unchanged), plus `WRANGLER_SEND_METRICS="false"` always, so
+    wrangler never posts usage metrics to sparrow.cloudflare.com (a host TDD section 13 doesn't
+    list). Nothing else reaches it: not ANTHROPIC_API_KEY (O2), GITHUB_TOKEN or NODE_OPTIONS."""
+    env = {k: source[k] for k in CHILD_ENV_ALLOWLIST if k in source}
+    env["WRANGLER_SEND_METRICS"] = "false"
+    return env
+
+
+def _text(value: str | bytes | None) -> str:
+    """Process output as text; bytes (TimeoutExpired carries bytes) decoded with replacement."""
+    if value is None:
+        return ""
+    return value.decode("utf-8", "replace") if isinstance(value, bytes) else value
+
+
+def _mask(text: str, secrets: list[str]) -> str:
+    """Every secret value replaced by `***`, longest first so no part of one is left showing."""
+    for s in sorted((s for s in secrets if s), key=len, reverse=True):
+        text = text.replace(s, "***")
+    return text
+
+
+def _last_line(stdout: str, stderr: str, secrets: list[str]) -> str:
+    """The last non-blank line of wrangler's output, masked. stdout's lines come first, then
+    stderr's, each kept a separate line (never run together), so a non-empty stderr gives its own
+    last line: the one that says why."""
+    lines = [ln for ln in stdout.splitlines() + stderr.splitlines() if ln.strip()]
+    return _mask(lines[-1].strip(), secrets) if lines else ""
 
 
 def deploy(site: Site, project: str, branch: str, uploader: Uploader) -> DeployResult:
