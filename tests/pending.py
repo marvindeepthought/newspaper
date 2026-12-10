@@ -32,7 +32,7 @@ def load_pending(path: Path | None = None) -> set[str]:
         if not line:
             continue
         if not VALID.fullmatch(line):
-            raise ValueError(f"acceptance-pending.txt: not a criterion id: {line!r} (expected criterion_<n> or a test title)")
+            raise ValueError(f"acceptance-pending.txt: not a criterion id or test title: {line!r}")
         out.add(line)
     return out
 
