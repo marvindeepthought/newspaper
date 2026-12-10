@@ -95,3 +95,12 @@
 - 🆕 **IST is a fixed +05:30 offset** (Asia/Kolkata has no daylight saving), so no time-zone database is needed.
 - 🆕 **Ties on `ts` sort by `event_id` as plain strings**; the app uses `localeCompare`. They agree for the app's lowercase UUIDs only.
 - 🆕 **Duplicates are by `event_id`.** Two exports from different installs that reuse an id would raise `AnalysisError` rather than be merged.
+
+## Edition loading (`app/src/load.ts`, `app/src/validate.ts`, `app/src/App.tsx`), added by A1a 🆕
+
+- 🆕 **A1a absorbed criteria 14 and 16 from A1b**: A1a's loading code already met criterion 14 (Before 7 AM) and criterion 16's cached-offline test, so A1a also shows the Offline text for a fresh install with no network (his 9 Dec card; Locked line in docs/decisions.md). A1b keeps 15, 29 and 34.
+- 🆕 **Until A1b merges, a missing, invalid or unreachable edition (other than the browser reporting offline) leaves the Loading placeholder** with no Delayed text and no retry; reopening the app (or a return from the background) tries again. The Offline text does not reload on its own when the network returns (no `online` retry); a return from the background does.
+- 🆕 **Offline is `navigator.onLine === false`**: with nothing stored, no request is made then. A network that is up but not answering (a timeout) is not shown as Offline.
+- 🆕 **The schema is checked in hand-written code** (`validate.ts`), not from `pipeline/schemas/edition.schema.json` at run time, to ship no JSON Schema library. A schema change needs `validate.ts` changed too; only the generated types fail `npm run typecheck` on drift.
+- 🆕 **"Last card seen" is the newest `card_shown` by `ts`**; two in the same millisecond tie on `event_id`, so the reopen position could pick either.
+- 🆕 **The A1a deck is minimal**: swipe left to advance and progress only. Stepping back, taps, flip, the Update label, Save, Read original and the end card are A2's.

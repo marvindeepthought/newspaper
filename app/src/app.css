@@ -1,0 +1,48 @@
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, -apple-system, sans-serif;
+}
+body {
+  margin: 0;
+}
+main {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+.screen {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 16px;
+  gap: 12px;
+}
+.card {
+  flex: 1;
+  min-height: 60vh;
+  border: 1px solid currentColor;
+  border-radius: 12px;
+  padding: 20px;
+  touch-action: none;
+  user-select: none;
+}
+.card-topic {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  display: flex;
+  gap: 8px;
+}
+.progress progress {
+  width: 100%;
+  height: 4px;
+}
+.edition-state {
+  margin: auto;
+  text-align: center;
+}
+.placeholder {
+  width: 100%;
+  min-height: 60vh;
+  border-radius: 12px;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
