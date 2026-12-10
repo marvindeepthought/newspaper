@@ -12,8 +12,7 @@ rewritten by every run (README `--health`), the 6:07 retry and a resumed crashed
 built on the card's recommended option A (below, "Change rules"). If the owner picks another
 option, only `ALLOWED` and the change rules change; the rest stands.
 
-This is the contract P8b's tests are written from. Every body raises NotImplementedError until the
-build step.
+This is the contract P8b's tests are written from; the build follows it as written.
 
 - **Inputs.** `commit_and_push(checkout, artifacts, message, runner)`.
   - `checkout`: the top folder of a git work tree with the `data` branch checked out (`./data/` in
@@ -148,13 +147,20 @@ CLI:
 from __future__ import annotations
 
 import argparse
+import json
 import logging
+import os
 import re
+import stat
+import subprocess
 import sys
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence, Set
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 from typing import Literal, Protocol
+
+from pipeline.models import FetchOutput, FullTextOutput, SelectOutput
 
 log = logging.getLogger("pipeline.datawriter")
 
@@ -240,21 +246,134 @@ def subprocess_runner(args: Sequence[str], cwd: Path, stdin: bytes | None = None
     """The real `GitRunner`: `subprocess.run(["git", *args], cwd=cwd, input=stdin,
     capture_output=True)`, no shell, with `GIT_TERMINAL_PROMPT=0` added to the environment so a
     missing credential fails instead of waiting for input."""
-    raise NotImplementedError("P8b: subprocess_runner")
+    env = dict(os.environ)
+    env["GIT_TERMINAL_PROMPT"] = "0"
+    done = subprocess.run(
+        ["git", *args], cwd=cwd, input=stdin, capture_output=True, check=False, env=env
+    )
+    return GitResult(done.returncode, done.stdout, done.stderr)
+
+
+# --------------------------------------------------------------------------------------------------
+# Git helpers
+
+
+class _GitError(Exception):
+    """A git command the writer needs failed unexpectedly (exit 1, "anything else")."""
+
+
+def _last_line(data: bytes) -> str:
+    lines = [ln for ln in data.decode("utf-8", "replace").splitlines() if ln.strip()]
+    return lines[-1].strip() if lines else ""
+
+
+def _git(runner: GitRunner, cwd: Path, args: Sequence[str], stdin: bytes | None = None) -> GitResult:
+    """Run git and raise `_GitError` on a non-zero exit."""
+    result = runner(list(args), cwd, stdin)
+    if result.returncode != 0:
+        raise _GitError(f"git {args[0] if args else ''} failed: {_last_line(result.stderr)}")
+    return result
+
+
+def _decode_path(raw: bytes) -> str:
+    return raw.decode("utf-8", "surrogateescape")
+
+
+def _remote_ref() -> str:
+    return f"{REMOTE}/{BRANCH}"
+
+
+# --------------------------------------------------------------------------------------------------
+# Classify
+
+
+_PORCELAIN_KINDS: dict[str, ChangeKind] = {"??": "new", " M": "modified", " D": "deleted"}
 
 
 def classify(checkout: Path, runner: GitRunner) -> list[Change]:
     """Parse `git status --porcelain=v1 -z --untracked-files=all --no-renames` into changes, sorted
     by path, before anything is staged (module docstring, "Classify before staging"). Raises
     `RefusedChange` for anything staged already, a type change, an unmerged entry or a submodule."""
-    raise NotImplementedError("P8b: classify")
+    result = _git(
+        runner, checkout, ["status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames"]
+    )
+    changes: list[Change] = []
+    for entry in result.stdout.split(b"\0"):
+        if not entry:
+            continue
+        code = entry[:2].decode("ascii", "replace")
+        path = _decode_path(entry[3:])
+        kind = _PORCELAIN_KINDS.get(code)
+        if kind is None:
+            if code[0] not in (" ", "?"):
+                reason = "already staged before the writer ran"
+            else:
+                reason = f"unsupported change {code.strip() or code!r} (type change, unmerged or submodule)"
+            raise RefusedChange(f"{path}: {reason}")
+        changes.append(Change(path, kind))
+    return sorted(changes, key=lambda c: c.path)
+
+
+# --------------------------------------------------------------------------------------------------
+# Layer 1
+
+
+def _allowed_match(path: str) -> re.Match[str] | None:
+    for pattern in ALLOWED:
+        m = pattern.fullmatch(path)
+        if m is None:
+            continue
+        groups = m.groupdict()
+        if groups.get("date") is not None:
+            try:
+                date.fromisoformat(groups["date"])
+            except ValueError:
+                return None
+        return m
+    return None
+
+
+def _run_of(path: str) -> tuple[str, int] | None:
+    """The `(date, n)` a changed allowed path belongs to, or None (`runs/feed-health.json`)."""
+    m = _allowed_match(path)
+    if m is None or m.groupdict().get("date") is None:
+        return None
+    return m.group("date"), int(m.group("version"))
 
 
 def check_path(checkout: Path, change: Change) -> None:
     """Layer 1: the path allowlist, symlinks, regular files and `MAX_FILE_BYTES` (module docstring).
     Raises `RefusedChange` with the path and reason. A deleted path is checked against the
     allowlist only (it is refused by `check_change` anyway)."""
-    raise NotImplementedError("P8b: check_path")
+    path = change.path
+    parts = path.split("/")
+    if parts[0] == "artifacts" or parts[-1] == FULL_TEXT_FILE:
+        raise RefusedChange(f"{path}: article-text artifact")
+    if _allowed_match(path) is None:
+        raise RefusedChange(f"{path}: not an allowed path")
+    if change.kind == "deleted":
+        return
+    current = checkout
+    for i, part in enumerate(parts):
+        current = current / part
+        try:
+            st = os.lstat(current)
+        except OSError:
+            raise RefusedChange(f"{path}: missing from the work tree") from None
+        if stat.S_ISLNK(st.st_mode):
+            raise RefusedChange(f"{path}: symbolic link")
+        last = i == len(parts) - 1
+        if not last and not stat.S_ISDIR(st.st_mode):
+            raise RefusedChange(f"{path}: a folder on its path is not a folder")
+        if last:
+            if not stat.S_ISREG(st.st_mode):
+                raise RefusedChange(f"{path}: not a regular file")
+            if st.st_size > MAX_FILE_BYTES:
+                raise RefusedChange(f"{path}: over {MAX_FILE_BYTES} bytes")
+
+
+# --------------------------------------------------------------------------------------------------
+# Change rules (option A)
 
 
 def check_change(change: Change, committed: bytes | None, new: bytes | None) -> None:
@@ -262,7 +381,109 @@ def check_change(change: Change, committed: bytes | None, new: bytes | None) -> 
     at the base commit (None for a new file); `new` its bytes now (None for a deletion). Raises
     `RefusedChange` for a deletion, a modified new-only file, or a grow-only file whose committed
     bytes are not a strict prefix of its new bytes."""
-    raise NotImplementedError("P8b: check_change")
+    path = change.path
+    if change.kind == "deleted":
+        raise RefusedChange(f"{path}: deleting a committed file")
+    if not any(p.fullmatch(path) for p in ALLOWED):
+        raise RefusedChange(f"{path}: not an allowed path")
+    if change.kind == "new":
+        return
+    if any(p.fullmatch(path) for p in REPLACEABLE):
+        return
+    if any(p.fullmatch(path) for p in NEW_ONLY):
+        raise RefusedChange(f"{path}: state is final once written (new files only)")
+    if any(p.fullmatch(path) for p in GROW_ONLY):
+        if committed is None or new is None or len(new) <= len(committed) or not new.startswith(committed):
+            raise RefusedChange(f"{path}: not append-only")
+        return
+    raise RefusedChange(f"{path}: may not change once committed")
+
+
+# --------------------------------------------------------------------------------------------------
+# Layers 2 and 3
+
+
+def _read_capped(path: Path, what: str) -> bytes | None:
+    """A regular file's bytes, None when nothing is there; `ArticleTextFound` for a symlink, a
+    non-regular file, one over `MAX_FILE_BYTES`, or one that can't be read (fail closed)."""
+    try:
+        st = os.lstat(path)
+    except FileNotFoundError:
+        return None
+    except OSError:
+        raise ArticleTextFound(f"{what}: can't be read") from None
+    if stat.S_ISLNK(st.st_mode):
+        raise ArticleTextFound(f"{what}: symbolic link")
+    if not stat.S_ISREG(st.st_mode):
+        raise ArticleTextFound(f"{what}: not a regular file")
+    if st.st_size > MAX_FILE_BYTES:
+        raise ArticleTextFound(f"{what}: over {MAX_FILE_BYTES} bytes")
+    try:
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        with os.fdopen(fd, "rb") as f:
+            data = f.read(MAX_FILE_BYTES + 1)
+    except OSError:
+        raise ArticleTextFound(f"{what}: can't be read") from None
+    if len(data) > MAX_FILE_BYTES:
+        raise ArticleTextFound(f"{what}: over {MAX_FILE_BYTES} bytes")
+    return data
+
+
+def _windows_of(text: str) -> set[tuple[str, ...]]:
+    words = text.split()
+    return {tuple(words[i : i + WINDOW_WORDS]) for i in range(len(words) - WINDOW_WORDS + 1)}
+
+
+def _reached_full_text(checkout: Path, run_date: str, n: int) -> bool:
+    """Layer 3: False only when the run never reached full_text (module docstring)."""
+    folder = f"runs/{run_date}/v{n}"
+    label = f"{folder}/state/select.json"
+    raw = _read_capped(checkout / label, label)
+    if raw is not None:
+        try:
+            if SelectOutput.model_validate_json(raw).stories:
+                return True
+        except ValueError:
+            raise ArticleTextFound(f"{label}: doesn't parse, so the article-text check can't run") from None
+    later = (f"{folder}/summary.jsonl", f"{folder}/edition.json", f"editions/{run_date}.v{n}.json")
+    return any(os.path.lexists(checkout / rel) for rel in later)
+
+
+def _sourced_windows(
+    artifacts: Path, runs: Sequence[tuple[str, int]], checkout: Path
+) -> dict[tuple[str, ...], str]:
+    """Page windows (minus RSS windows), each mapped to the `name (url)` of the source it came from."""
+    page: dict[tuple[str, ...], str] = {}
+    rss: set[tuple[str, ...]] = set()
+    for run_date, n in sorted(set(runs)):
+        label = f"{run_date}/v{n}/{FULL_TEXT_FILE}"
+        raw = _read_capped(artifacts / run_date / f"v{n}" / FULL_TEXT_FILE, f"artifact {label}")
+        if raw is None:
+            if _reached_full_text(checkout, run_date, n):
+                raise ArticleTextFound(f"artifact {label}: artifact missing for a run that reached full_text")
+        else:
+            try:
+                full = FullTextOutput.model_validate_json(raw)
+            except ValueError:
+                raise ArticleTextFound(f"artifact {label}: doesn't parse as FullTextOutput") from None
+            for body in full.bodies:
+                for source in body.sources:
+                    if source.from_rss:
+                        rss |= _windows_of(source.text)
+                    else:
+                        for w in _windows_of(source.text):
+                            page.setdefault(w, f"{source.name} ({source.url})")
+        fetch_label = f"runs/{run_date}/v{n}/state/fetch.json"
+        fetch_raw = _read_capped(checkout / fetch_label, fetch_label)
+        if fetch_raw is not None:
+            try:
+                fetched = FetchOutput.model_validate_json(fetch_raw)
+            except ValueError:
+                raise ArticleTextFound(f"{fetch_label}: doesn't parse, so RSS text can't be read") from None
+            for item in fetched.items:
+                rss |= _windows_of(item.title)
+                rss |= _windows_of(item.description)
+    return {w: src for w, src in page.items() if w not in rss}
 
 
 def page_windows(artifacts: Path, runs: Sequence[tuple[str, int]], checkout: Path) -> set[tuple[str, ...]]:
@@ -270,14 +491,140 @@ def page_windows(artifacts: Path, runs: Sequence[tuple[str, int]], checkout: Pat
     false) in each run's `<artifacts>/<date>/v<n>/full_text.json`, minus every window that occurs in
     RSS text (module docstring, "RSS windows are exempt"). Raises `ArticleTextFound` for a missing
     artifact of a run that reached full_text, or any input that can't be read or parsed."""
-    raise NotImplementedError("P8b: page_windows")
+    return set(_sourced_windows(artifacts, runs, checkout))
+
+
+def _json_strings(value: object) -> list[str]:
+    """Every string in a decoded JSON value, keys and values, at any depth."""
+    out: list[str] = []
+    stack: list[object] = [value]
+    while stack:
+        v = stack.pop()
+        if isinstance(v, str):
+            out.append(v)
+        elif isinstance(v, dict):
+            for k, item in v.items():
+                out.append(str(k))
+                stack.append(item)
+        elif isinstance(v, list):
+            stack.extend(v)
+    return out
+
+
+def _searched_texts(path: str, data: bytes) -> list[str]:
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        raise ArticleTextFound(f"{path}: not valid UTF-8, so it can't be checked") from None
+    texts = [text]
+    try:
+        if path.endswith(".json"):
+            texts += _json_strings(json.loads(text))
+        elif path.endswith(".jsonl"):
+            for line in text.split("\n"):
+                if line.strip():
+                    texts += _json_strings(json.loads(line))
+    except ValueError:
+        raise ArticleTextFound(f"{path}: doesn't parse as JSON, so it can't be checked") from None
+    return texts
+
+
+def _find_window(path: str, data: bytes, windows: Set[tuple[str, ...]]) -> tuple[str, ...] | None:
+    """The first page window found in any searched text of the file, or None. Fails closed."""
+    texts = _searched_texts(path, data)
+    if not windows:
+        return None
+    firsts = {w[0] for w in windows}
+    for text in texts:
+        words = text.split()
+        for i in range(len(words) - WINDOW_WORDS + 1):
+            if words[i] in firsts:
+                candidate = tuple(words[i : i + WINDOW_WORDS])
+                if candidate in windows:
+                    return candidate
+    return None
+
+
+def _article_text_reason(source: str | None = None) -> str:
+    where = f" from {source}" if source else ""
+    return f"holds {WINDOW_WORDS} or more words copied verbatim from a fetched page{where}"
 
 
 def check_article_text(path: str, data: bytes, windows: set[tuple[str, ...]]) -> None:
     """Layer 2 on one file's full new bytes (module docstring, "What is searched in a file").
     Raises `ArticleTextFound` naming the file, never the words, when any searched text holds a
     window in `windows`, or when the file isn't UTF-8 or (for `.json`/`.jsonl`) doesn't parse."""
-    raise NotImplementedError("P8b: check_article_text")
+    if _find_window(path, data, windows) is not None:
+        raise ArticleTextFound(f"{path}: {_article_text_reason()}")
+
+
+# --------------------------------------------------------------------------------------------------
+# The whole check on one change set
+
+
+def _check_changes(
+    checkout: Path,
+    artifacts: Path,
+    changes: Sequence[Change],
+    committed_of: Callable[[str], bytes],
+    new_of: Callable[[str], bytes],
+) -> dict[str, bytes]:
+    """Layer 1 and the change rules (path order, first failure raises), then layers 2 and 3.
+    Returns the checked new bytes of every path."""
+    checked: dict[str, bytes] = {}
+    for change in sorted(changes, key=lambda c: c.path):
+        check_path(checkout, change)
+        new = None if change.kind == "deleted" else new_of(change.path)
+        if new is not None and len(new) > MAX_FILE_BYTES:
+            raise RefusedChange(f"{change.path}: over {MAX_FILE_BYTES} bytes")
+        committed = None if change.kind == "new" else committed_of(change.path)
+        check_change(change, committed, new)
+        if new is not None:
+            checked[change.path] = new
+    runs = sorted({r for r in (_run_of(p) for p in checked) if r is not None})
+    windows = _sourced_windows(artifacts, runs, checkout)
+    for path, data in checked.items():
+        found = _find_window(path, data, windows.keys())
+        if found is not None:
+            raise ArticleTextFound(f"{path}: {_article_text_reason(windows[found])}")
+    return checked
+
+
+def _work_tree_bytes(checkout: Path) -> Callable[[str], bytes]:
+    def read(rel: str) -> bytes:
+        try:
+            fd = os.open(checkout / rel, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+            with os.fdopen(fd, "rb") as f:
+                return f.read(MAX_FILE_BYTES + 1)
+        except OSError:
+            raise RefusedChange(f"{rel}: can't be read from the work tree") from None
+
+    return read
+
+
+def _blob_bytes(checkout: Path, runner: GitRunner, rev: str) -> Callable[[str], bytes]:
+    def read(rel: str) -> bytes:
+        return _git(runner, checkout, ["cat-file", "blob", f"{rev}:{rel}"]).stdout
+
+    return read
+
+
+_DIFF_KINDS: dict[str, ChangeKind] = {"A": "new", "M": "modified", "D": "deleted"}
+
+
+def _parse_name_status(out: bytes) -> list[tuple[str, str]]:
+    """`--name-status -z --no-renames` output as `(status letter, path)` pairs."""
+    fields = out.split(b"\0")
+    if fields and fields[-1] == b"":
+        fields.pop()
+    pairs: list[tuple[str, str]] = []
+    for i in range(0, len(fields) - 1, 2):
+        pairs.append((fields[i].decode("ascii", "replace"), _decode_path(fields[i + 1])))
+    return pairs
+
+
+# --------------------------------------------------------------------------------------------------
+# Push
 
 
 def push_with_retries(checkout: Path, artifacts: Path, runner: GitRunner) -> tuple[str, int]:
@@ -285,7 +632,101 @@ def push_with_retries(checkout: Path, artifacts: Path, runner: GitRunner) -> tup
     again, at most `PUSH_RETRIES` more times (module docstring, "Push"). Returns the pushed sha and
     the number of pushes. Raises `PushFailed`, or `RefusedChange` / `ArticleTextFound` when the
     rebase conflicts or the rebased commit fails a check."""
-    raise NotImplementedError("P8b: push_with_retries")
+    pushes = 0
+    last = ""
+    for attempt in range(PUSH_RETRIES + 1):
+        if attempt > 0:
+            fetched = runner(["fetch", "-q", REMOTE, BRANCH], checkout, None)
+            if fetched.returncode != 0:
+                last = _last_line(fetched.stderr) or "fetch failed"
+                continue
+            rebased = runner(["rebase", "-q", _remote_ref()], checkout, None)
+            if rebased.returncode != 0:
+                runner(["rebase", "--abort"], checkout, None)
+                raise RefusedChange(
+                    f"{BRANCH}: rebase onto {_remote_ref()} conflicted (another run changed the same file)"
+                )
+            _recheck(checkout, artifacts, runner)
+        pushes += 1
+        pushed = runner(["push", "-q", REMOTE, f"HEAD:refs/heads/{BRANCH}"], checkout, None)
+        if pushed.returncode == 0:
+            sha = _git(runner, checkout, ["rev-parse", "HEAD"]).stdout.decode().strip()
+            return sha, pushes
+        last = _last_line(pushed.stderr) or "push failed"
+    raise PushFailed(f"push failed after {pushes} pushes: {last}")
+
+
+def _recheck(checkout: Path, artifacts: Path, runner: GitRunner) -> None:
+    """After a rebase: the commit's change set against its new base goes through every check."""
+    diff = _git(runner, checkout, ["diff", "--name-status", "-z", "--no-renames", _remote_ref(), "HEAD"])
+    changes: list[Change] = []
+    for letter, path in _parse_name_status(diff.stdout):
+        kind = _DIFF_KINDS.get(letter)
+        if kind is None:
+            raise RefusedChange(f"{path}: unsupported change {letter} after the rebase")
+        changes.append(Change(path, kind))
+    _check_changes(
+        checkout,
+        artifacts,
+        changes,
+        _blob_bytes(checkout, runner, _remote_ref()),
+        _blob_bytes(checkout, runner, "HEAD"),
+    )
+
+
+# --------------------------------------------------------------------------------------------------
+# The whole write
+
+
+def _preconditions(checkout: Path, artifacts: Path, message: str, runner: GitRunner) -> list[Change]:
+    if not message.strip():
+        raise UsageError("--message: empty")
+    top = checkout.resolve()
+    if artifacts.exists() and not artifacts.is_dir():
+        raise UsageError(f"--artifacts {artifacts}: not a folder")
+    art = artifacts.resolve()
+    if art == top or top in art.parents:
+        raise UsageError(f"--artifacts {artifacts}: inside the data checkout")
+    shown = runner(["rev-parse", "--show-toplevel"], checkout, None)
+    if shown.returncode != 0:
+        raise UsageError(f"--data {checkout}: not a git work tree")
+    if Path(shown.stdout.decode("utf-8", "surrogateescape").strip()).resolve() != top:
+        raise UsageError(f"--data {checkout}: not the top folder of its work tree")
+    head = runner(["symbolic-ref", "--short", "-q", "HEAD"], checkout, None)
+    if head.returncode != 0 or head.stdout.decode("utf-8", "replace").strip() != BRANCH:
+        raise UsageError(f"--data {checkout}: the checked-out branch is not {BRANCH}")
+    changes = classify(checkout, runner)  # refuses anything already staged
+    fetched = runner(["fetch", "-q", REMOTE, BRANCH], checkout, None)
+    if fetched.returncode != 0:
+        raise PushFailed(f"push failed after 0 pushes: {_last_line(fetched.stderr) or 'fetch failed'}")
+    ancestor = runner(["merge-base", "--is-ancestor", "HEAD", _remote_ref()], checkout, None)
+    if ancestor.returncode == 1:
+        raise RefusedChange(f"HEAD: has local commits {_remote_ref()} lacks")
+    if ancestor.returncode != 0:
+        raise _GitError(f"git merge-base failed: {_last_line(ancestor.stderr)}")
+    return changes
+
+
+def _stage_and_commit(
+    checkout: Path, runner: GitRunner, changes: Sequence[Change], checked: dict[str, bytes], message: str
+) -> None:
+    paths = [c.path for c in changes]
+    _git(runner, checkout, ["add", "--", *paths])
+    try:
+        staged = _git(runner, checkout, ["diff", "--cached", "--name-status", "-z", "--no-renames", "HEAD"])
+        want = {c.path: "A" if c.kind == "new" else "M" for c in changes}
+        got = {path: letter for letter, path in _parse_name_status(staged.stdout)}
+        if got != want:
+            extra = sorted(set(got) ^ set(want)) or sorted(p for p in want if got.get(p) != want[p])
+            raise RefusedChange(f"{extra[0]}: the index changed under the writer")
+        for path in paths:
+            blob = _git(runner, checkout, ["cat-file", "blob", f":{path}"]).stdout
+            if blob != checked[path]:
+                raise RefusedChange(f"{path}: changed in the work tree after it was checked")
+        _git(runner, checkout, ["commit", "-q", "-F", "-"], stdin=message.encode("utf-8"))
+    except BaseException:
+        runner(["reset", "-q", "--", *paths], checkout, None)
+        raise
 
 
 def commit_and_push(checkout: Path, artifacts: Path, message: str, runner: GitRunner) -> WriteResult:
@@ -293,18 +734,63 @@ def commit_and_push(checkout: Path, artifacts: Path, message: str, runner: GitRu
     checked paths, commit and push (the whole module docstring). Raises `UsageError`,
     `RefusedChange`, `ArticleTextFound` or `PushFailed`; nothing is staged or committed when a
     check fails before the commit."""
-    raise NotImplementedError("P8b: commit_and_push")
+    changes = _preconditions(checkout, artifacts, message, runner)
+    if not changes:
+        return WriteResult(sha=None, paths=(), attempts=0)
+    checked = _check_changes(
+        checkout, artifacts, changes, _blob_bytes(checkout, runner, "HEAD"), _work_tree_bytes(checkout)
+    )
+    _stage_and_commit(checkout, runner, changes, checked, message)
+    sha, attempts = push_with_retries(checkout, artifacts, runner)
+    return WriteResult(sha=sha, paths=tuple(sorted(c.path for c in changes)), attempts=attempts)
+
+
+# --------------------------------------------------------------------------------------------------
+# CLI
 
 
 def parser() -> argparse.ArgumentParser:
     """`--data <checkout>`, `--artifacts <dir>`, `--message <msg>`, all required."""
-    raise NotImplementedError("P8b: parser")
+    p = argparse.ArgumentParser(
+        prog="python -m pipeline.datawriter",
+        description="Commit a run's files in the data checkout and push them to the data branch, never forced.",
+    )
+    p.add_argument("--data", type=Path, required=True, help="the data branch's work tree (./data/)")
+    p.add_argument("--artifacts", type=Path, required=True, help="the artifact root (artifacts/), read only")
+    p.add_argument("--message", required=True, help="the commit message")
+    return p
 
 
 def main(argv: list[str], runner: GitRunner | None = None) -> int:
     """Run the CLI and return an exit code (module docstring, "Exit codes", "Console"). `runner`
     defaults to `subprocess_runner`; tests may pass their own."""
-    raise NotImplementedError("P8b: main")
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    try:
+        args = parser().parse_args(argv)
+    except SystemExit as e:
+        return e.code if isinstance(e.code, int) else EXIT_USAGE
+    try:
+        result = commit_and_push(args.data, args.artifacts, args.message, runner or subprocess_runner)
+    except UsageError as e:
+        log.error("datawriter: usage: %s", e)
+        return EXIT_USAGE
+    except RefusedChange as e:
+        log.error("datawriter: refused: %s", e)
+        return EXIT_REFUSED
+    except ArticleTextFound as e:
+        log.error("datawriter: article text: %s", e)
+        return EXIT_ARTICLE_TEXT
+    except PushFailed as e:
+        log.error("datawriter: %s", e)
+        return EXIT_PUSH_FAILED
+    except Exception as e:  # the CLI's catch-all: exit 1
+        log.error("datawriter: error: %s: %s", type(e).__name__, e)
+        return EXIT_ERROR
+    if result.sha is None:
+        log.info("datawriter: nothing to commit")
+    else:
+        log.info("datawriter: pushed %s (%d files, %d pushes)", result.sha, len(result.paths), result.attempts)
+    return EXIT_OK
 
 
 if __name__ == "__main__":
