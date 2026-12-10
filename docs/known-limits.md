@@ -82,7 +82,7 @@
 
 - The `events-append-only` ESLint rule matches the store name in the code, not types, so it misses a store handle passed through a function parameter. Reviews still check event writes.
 - The install id lives only in stored events (there is no settings store). An id read before the first event is kept for that session, but a restart with no events yet may make a new one.
-- 🆕 `storage.ts` has persistence and the storage report since A4; saved-list and export functions arrive with A3 and A5.
+- 🆕 `storage.ts` has persistence and the storage report since A4 and the saved store since A3; export functions arrive with A5.
 - End-to-end tests ran on Chromium only in the agents' cloud session; CI runs the configured browsers.
 - `npm audit` reports moderate advisories in build-time glob/minimatch pulled in by workbox-build; nothing ships to the phone. Revisit when vite-plugin-pwa updates.
 - 🆕 The `persist()` answer is logged once as `storage_persist` {granted} (his 9 Dec card; A4). Two tabs opened at the same moment on first run could each log it once; harmless for stats. 🆕 It is asked only after `app_open` is logged, because `first_run` is decided by an empty events store and an early `storage_persist` row made it false (reviewer, 10 Dec; `app/tests/e2e/a4-persist-order.spec.ts`). A phone that already has the app is asked once, on its first open after A4 ships, because "first run" here means no `storage_persist` row yet.
@@ -124,6 +124,14 @@
 - 🆕 **`end_card_shown` is logged every time the end card shows** (step back, then forward again logs it again); `export_prompt_shown` is always false until A5 adds the export line.
 - 🆕 **Save on the card is A3's**: the card has no Save button until A3.
 - 🆕 **No keyboard gestures**: flip and stepping are pointer-only; A6's accessibility check may need keyboard controls.
+
+## Saved (`app/src/Saved.tsx`, Save on the card in `app/src/Deck.tsx`), added by A3 🆕
+
+- 🆕 Saved's `screen_view` is logged when you leave with Back, carrying the seconds spent there. A visit that ends with the app closed or killed on Saved logs none.
+- 🆕 The deck stays mounted (hidden) under Saved, so its card, side and timers survive the visit; the card's Save state is re-read on return.
+- 🆕 Undo covers the last removal only: a second Remove within 5 seconds makes the first final. Clear all can't be undone; its dialog says so.
+- 🆕 The header holds only the Saved button. The PRD's header date and the Stats button are not built here (Stats is A5's; `header-date` has no owning issue yet).
+- 🆕 `saved.spec.ts` (criteria 17 and 30) finds Save with a non-exact `getByRole("button", { name: "Save" })`, which also matches the header's Saved button, so both tests fail on strict mode and stay pending until the test author fixes them (owner label needed).
 
 ## Pending list and test engines, added 10 Dec 🆕
 

@@ -18,9 +18,7 @@ criterion_17
 criterion_30
 # T2b (app states and time, tests/acceptance/app/states.spec.ts, time.spec.ts): seeded 2026-12-09
 # T2c (app, tests/acceptance/app/): seeded 2026-12-09
-criterion_19 Save then Save again stores one save and one unsave from the card
 criterion_19 the install hint stores one install_hint_shown and, on Dismiss, one install_hint_dismissed
-criterion_19 Saved actions store screen_view, saved_open, unsave, save from undo and saved_clear_all once each
 criterion_19 Stats actions store one screen_view and, on Export, one export
 criterion_20
 criterion_21

@@ -5,11 +5,12 @@
 // and on pull-down; a render error shows Error, and pull-down retries.
 import { Component, type ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { Deck, recalledPosition } from "./Deck";
+import { BookmarkIcon, Deck, recalledPosition } from "./Deck";
 import { openDb, STORES } from "./db";
 import type { Edition } from "./edition";
 import { logEvent, setEventEditionDate, type EditionState, type RetryTrigger } from "./events";
 import { loadEdition } from "./load";
+import { Saved } from "./Saved";
 import {
   BEFORE_7_TEXT,
   DELAYED_TEXT,
@@ -79,8 +80,14 @@ function isStandalone(): boolean {
   return nav.standalone === true || matchMedia("(display-mode: standalone)").matches;
 }
 
+/** The screen on top (PRD section 4): the deck (home, with its states) or Saved. */
+type Screen = "deck" | "saved";
+
 export function App() {
   const [view, setView] = useState<View>({ kind: "loading" });
+  const [screen, setScreen] = useState<Screen>("deck");
+  /** Bumped on each return from Saved, so the deck's Save button re-reads its state. */
+  const [savedRev, setSavedRev] = useState(0);
   const viewRef = useRef<View>(view);
   const checking = useRef(false);
   const foregroundSince = useRef(Date.now());
@@ -225,27 +232,46 @@ export function App() {
 
   return (
     <main>
-      {view.kind === "deck" ? (
-        <RenderBoundary onError={(error) => void fail("render", error)}>
-          <Deck key={`${view.edition.edition_date}`} edition={view.edition} startAt={view.startAt} />
-        </RenderBoundary>
-      ) : (
-        <section
-          class="screen state-screen"
-          data-testid="screen-deck"
-          onPointerDown={onPointerDown}
-          onPointerUp={onPointerUp}
-          onPointerCancel={() => (pullStart.current = null)}
-        >
-          {view.kind === "loading" ? (
-            <div class="edition-state placeholder" data-testid="edition-state" data-state="loading" aria-hidden="true" />
-          ) : (
-            <p class="edition-state" data-testid="edition-state" data-state={view.kind}>
-              {STATE_TEXT[view.kind]}
-            </p>
-          )}
-        </section>
+      {screen === "deck" && (
+        <header class="app-header">
+          <button type="button" class="header-button icon-button" onClick={() => setScreen("saved")}>
+            <BookmarkIcon filled={false} />
+            Saved
+          </button>
+        </header>
       )}
+      {screen === "saved" && (
+        <Saved
+          onBack={() => {
+            setSavedRev((n) => n + 1);
+            setScreen("deck");
+          }}
+        />
+      )}
+      {/* The deck stays mounted under Saved, so its card, side and timers survive the visit. */}
+      <div class="screen-slot" hidden={screen !== "deck"}>
+        {view.kind === "deck" ? (
+          <RenderBoundary onError={(error) => void fail("render", error)}>
+            <Deck key={`${view.edition.edition_date}`} edition={view.edition} startAt={view.startAt} savedRev={savedRev} />
+          </RenderBoundary>
+        ) : (
+          <section
+            class="screen state-screen"
+            data-testid="screen-deck"
+            onPointerDown={onPointerDown}
+            onPointerUp={onPointerUp}
+            onPointerCancel={() => (pullStart.current = null)}
+          >
+            {view.kind === "loading" ? (
+              <div class="edition-state placeholder" data-testid="edition-state" data-state="loading" aria-hidden="true" />
+            ) : (
+              <p class="edition-state" data-testid="edition-state" data-state={view.kind}>
+                {STATE_TEXT[view.kind]}
+              </p>
+            )}
+          </section>
+        )}
+      </div>
     </main>
   );
 }
