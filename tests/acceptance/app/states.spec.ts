@@ -116,8 +116,10 @@ test("criterion_29 Delayed, then the file appears and the timer retries: the dec
 
   await expectDeckLoaded(page, TODAY, 6);
   await expect(state(page)).toHaveCount(0);
-  const retries = (await readEvents(page)).filter((e) => e.name === "edition_retry");
-  expect(retries.at(-1)?.fields).toMatchObject({ trigger: "timer", result: "loaded" });
+  // The timer's retry fetch and its event write are async: wait for the row.
+  await expect
+    .poll(async () => (await readEvents(page)).filter((e) => e.name === "edition_retry").at(-1)?.fields)
+    .toMatchObject({ trigger: "timer", result: "loaded" });
 });
 
 test("criterion_29 an unreadable edition file: the Delayed text, not a crash", async ({ page }) => {
@@ -137,8 +139,10 @@ test("criterion_29 an unreadable edition file: the Delayed text, not a crash", a
   await page.clock.runFor("05:00");
   await expect(state(page)).toHaveAttribute("data-state", "delayed");
   await expect(state(page)).toHaveText(DELAYED_TEXT);
-  const retries = (await readEvents(page)).filter((e) => e.name === "edition_retry");
-  expect(retries.at(-1)?.fields).toMatchObject({ trigger: "timer", result: "invalid" });
+  // The timer's retry fetch and its event write are async: wait for the row.
+  await expect
+    .poll(async () => (await readEvents(page)).filter((e) => e.name === "edition_retry").at(-1)?.fields)
+    .toMatchObject({ trigger: "timer", result: "invalid" });
 });
 
 test("criterion_29 an edition that parses but fails the schema: the Delayed text, not a crash", async ({ page }) => {
