@@ -28,6 +28,12 @@ criterion_34
 criterion_19
 criterion_20
 criterion_21
-criterion_31
+criterion_31 opened in a Safari tab, the install hint shows with its text and a Dismiss button
+criterion_31 not dismissed, the install hint shows on every Safari open
+criterion_31 dismissed, the install hint never shows again
+criterion_31 dismissed in Safari, then opened from the Home Screen: no install hint
 criterion_32
-criterion_36
+criterion_36 accessibility scan (light): no serious issues and every control labelled on the deck, end card, Saved and Stats
+criterion_36 accessibility scan (light): the Before 7 AM and Delayed states have no serious issues
+criterion_36 accessibility scan (dark): no serious issues and every control labelled on the deck, end card, Saved and Stats
+criterion_36 accessibility scan (dark): the Before 7 AM and Delayed states have no serious issues
