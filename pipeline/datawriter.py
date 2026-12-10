@@ -46,7 +46,9 @@ This is the contract P8b's tests are written from; the build follows it as writt
   first failure (changes in path order) raises `RefusedChange` naming the path and reason.
 - **Layer 1, path allowlist** (`check_path`, the article-text check's first layer; fail closed).
   A path is allowed only if it matches one `ALLOWED` pattern exactly (POSIX, relative to `checkout`,
-  `<date>` a real calendar date `YYYY-MM-DD`, `<n>` a whole number from 1 with no leading zero):
+  `<date>` a real calendar date `YYYY-MM-DD`, `<n>` a whole number from 1 with no leading zero;
+  every digit of both is ASCII `0`-`9`, never another script's digits, which `\\d` and `int()`
+  would accept):
   - `editions/<date>.v<n>.json`
   - `runs/feed-health.json`
   - `runs/<date>/v<n>/state/fetch.json`, `state/cluster.json`, `state/select.json`
@@ -70,9 +72,9 @@ This is the contract P8b's tests are written from; the build follows it as writt
   rules pass, on the full new bytes of every changed file (not only the appended part).
   - The **runs touched** are the `(date, n)` of every changed `runs/<date>/v<n>/...` path and every
     changed `editions/<date>.v<n>.json`. For each, `<artifacts>/<date>/v<n>/full_text.json` is read
-    (when layer 3 says it must exist) and parsed as `pipeline.models.FullTextOutput`; a file that
-    doesn't parse, or is a symlink, or is over `MAX_FILE_BYTES`, raises `ArticleTextFound` (it can't
-    be checked, so it fails closed).
+    (when it exists; a missing one adds no windows and layer 3 decides) and parsed as
+    `pipeline.models.FullTextOutput`; a file that doesn't parse, or is a symlink, or is over
+    `MAX_FILE_BYTES`, raises `ArticleTextFound` (it can't be checked, so it fails closed).
   - **Page windows**: every run of `WINDOW_WORDS` (20) consecutive words in the text of every
     `Body.sources[]` entry with `from_rss` false, across all runs touched. Words are the result of
     `str.split()` (whitespace normalisation only: runs of any Unicode whitespace become one break;
@@ -93,14 +95,27 @@ This is the contract P8b's tests are written from; the build follows it as writt
     checked against the page windows of every run touched.
   - The error message names the file and the source (`name`, `url`) the run came from, never the
     matching words: logs and the summary page are public.
-- **Layer 3, missing artifact** (fail closed). For each run touched, `full_text.json` must exist
-  unless the run **never reached full_text**, meaning all of: `runs/<date>/v<n>/state/select.json`
-  is absent from the work tree or parses as `SelectOutput` with no stories (pipeline/run.py
-  `_full_text` writes no file for 0 stories); and none of `summary.jsonl`, `edition.json` in the run
-  folder or `editions/<date>.v<n>.json` exists. Otherwise a missing file raises `ArticleTextFound`
-  (`artifact missing`). A `select.json` that doesn't parse raises it too. Consequence, on purpose:
-  a run that crashed during full text (select has stories, no artifact yet) can't commit its state
-  or `cost.jsonl` here; that spend is still in the Actions logs and the next run's meter.
+- **Layer 3, missing artifact** (fail closed). Pages are fetched only in full_text, and a run whose
+  `<artifacts>/<date>/v<n>/full_text.json` is missing has no saved page text to check against, so
+  it adds no page windows. Its `runs/<date>/v<n>/state/select.json`, if present, must parse as
+  `SelectOutput`, else `ArticleTextFound`. Then, for each such run touched:
+  - Its **pre-full_text files** may be committed: `state/fetch.json`, `state/cluster.json`,
+    `state/select.json`, `score.jsonl`, `cost.jsonl`, `log.jsonl` and `summary.txt` (and
+    `runs/feed-health.json`, which belongs to no run). They are still searched (layer 2) for the
+    page windows of every other run touched.
+  - If the run shows **any sign of having passed full_text**, every one of its changed files is
+    refused with `ArticleTextFound` (`artifact missing`, exit 4). A sign is its `summary.jsonl`,
+    `edition.json` or `editions/<date>.v<n>.json`, changed, in the work tree, or committed at the
+    base. Lines written after full_text (cost, log, summary.txt) could carry page text that can't be
+    checked without the artifact, so the run fails closed as a whole.
+  - In the re-check after a rebase, a path of such a run that another writer changed between the
+    base the commit was first checked on and its new base is refused too (the run's state moved
+    under the writer).
+  Consequence, on purpose: a run that crashed during full text (select has stories, no artifact
+  yet) commits its state, score, cost, log and `summary.txt`, so no spend goes unrecorded (TDD
+  section 6); its summaries and edition wait for a resume that has written the artifact. A run whose
+  artifact is gone (expired after 3 days) after its summaries were committed can't commit anything
+  more for that run.
 - **Staging and commit.** Only after every check passes: `git add -- <paths>` with exactly the
   classified paths (never `-A` or `.`); then `git diff --cached --name-status -z --no-renames HEAD`
   must list exactly those paths with matching kinds (`A` for new, `M` for modified), and each staged
@@ -117,9 +132,9 @@ This is the contract P8b's tests are written from; the build follows it as writt
   through layer 1, the change rules (committed bytes now from `REMOTE/BRANCH`) and layers 2 and 3
   (new bytes from `HEAD`). A rebase conflict runs `git rebase --abort` and raises `RefusedChange`
   (someone else changed the same file); a failed re-check raises `RefusedChange` or
-  `ArticleTextFound`, and nothing is pushed. A failed fetch counts as a failed try. After the last
-  failed push: `PushFailed`; the local commit is left as it is. No waiting between tries: the fetch
-  and rebase are what a retry needs.
+  `ArticleTextFound`, and nothing is pushed (the local commit is left as it is, unpushed). A
+  failed fetch counts as a failed try. After the last failed push: `PushFailed`; the local commit is
+  left as it is. No waiting between tries: the fetch and rebase are what a retry needs.
 - **Result.** `WriteResult(sha, paths, attempts)`: `sha` the pushed commit (after any rebase), or
   None when there was nothing to commit; `paths` the committed paths, sorted; `attempts` the
   number of pushes made (0 when nothing to commit).
@@ -131,7 +146,9 @@ This is the contract P8b's tests are written from; the build follows it as writt
   (argparse, or a `UsageError`); `EXIT_REFUSED` 3 a refused path or change (`RefusedChange`);
   `EXIT_ARTICLE_TEXT` 4 article text found, or the check couldn't run (`ArticleTextFound`);
   `EXIT_PUSH_FAILED` 5 push failed after its retries (`PushFailed`); `EXIT_ERROR` 1 anything else.
-  On 2, 3 and 4 nothing is committed; the index is left as it was found.
+  On 2, 3 and 4 nothing is pushed. When the refusal comes before the commit (every check on the
+  work tree), nothing is committed and the index is left as it was found; after a rebase conflict or
+  a failed re-check (3 or 4 during the push), the local commit exists but is not pushed.
 
 Choices made (reversible; logged in the PR): `WINDOW_WORDS` 20, long enough that shared phrases,
 names and short quotes in a summary don't trip it, short enough that one copied sentence does; RSS
@@ -171,8 +188,10 @@ WINDOW_WORDS = 20  # a verbatim run this long from a fetched page is article tex
 MAX_FILE_BYTES = 5 * 1024 * 1024  # per committed file, and per full_text.json read (choice)
 FULL_TEXT_FILE = "full_text.json"  # in <artifacts>/<date>/v<n>/ (pipeline/run.py)
 
-_DATE = r"(?P<date>\d{4}-\d{2}-\d{2})"
-_VERSION = r"(?P<version>[1-9]\d*)"
+# ASCII 0-9 only, never `\d`: `\d` also matches other Unicode digits and `int()` reads them, so
+# `v1\u0660` would pass as a v10 run (reviewer, PR 107).
+_DATE = r"(?P<date>[0-9]{4}-[0-9]{2}-[0-9]{2})"
+_VERSION = r"(?P<version>[1-9][0-9]*)"
 # Layer 1: every path the writer may commit, relative to the checkout (module docstring).
 ALLOWED: tuple[re.Pattern[str], ...] = (
     re.compile(rf"editions/{_DATE}\.v{_VERSION}\.json"),
@@ -201,11 +220,13 @@ class UsageError(Exception):
 
 
 class RefusedChange(Exception):
-    """A path outside the allowlist, or a change option A forbids; nothing was committed."""
+    """A path outside the allowlist, or a change option A forbids; nothing was pushed (and nothing
+    committed, unless it came from the re-check or a rebase conflict after the commit)."""
 
 
 class ArticleTextFound(Exception):
-    """A file holds article text, or the check couldn't run (layers 2 and 3); nothing was committed."""
+    """A file holds article text, or the check couldn't run (layers 2 and 3); nothing was pushed (and
+    nothing committed, unless it came from the re-check after the commit)."""
 
 
 class PushFailed(Exception):
@@ -434,33 +455,80 @@ def _windows_of(text: str) -> set[tuple[str, ...]]:
     return {tuple(words[i : i + WINDOW_WORDS]) for i in range(len(words) - WINDOW_WORDS + 1)}
 
 
-def _reached_full_text(checkout: Path, run_date: str, n: int) -> bool:
-    """Layer 3: False only when the run never reached full_text (module docstring)."""
+def _post_full_text_paths(run_date: str, n: int) -> tuple[str, ...]:
+    """The files a run writes only after full_text: summaries, its edition and the published edition."""
     folder = f"runs/{run_date}/v{n}"
-    label = f"{folder}/state/select.json"
+    return (f"{folder}/summary.jsonl", f"{folder}/edition.json", f"editions/{run_date}.v{n}.json")
+
+
+def _run_paths(run_date: str, n: int, paths: Sequence[str]) -> list[str]:
+    """The paths in `paths` that belong to run `(run_date, n)`, sorted."""
+    return sorted(p for p in paths if _run_of(p) == (run_date, n))
+
+
+def _check_select_parses(checkout: Path, run_date: str, n: int) -> None:
+    """A run without an artifact: its `state/select.json`, if present, must parse (fail closed)."""
+    label = f"runs/{run_date}/v{n}/state/select.json"
     raw = _read_capped(checkout / label, label)
-    if raw is not None:
-        try:
-            if SelectOutput.model_validate_json(raw).stories:
-                return True
-        except ValueError:
-            raise ArticleTextFound(f"{label}: doesn't parse, so the article-text check can't run") from None
-    later = (f"{folder}/summary.jsonl", f"{folder}/edition.json", f"editions/{run_date}.v{n}.json")
-    return any(os.path.lexists(checkout / rel) for rel in later)
+    if raw is None:
+        return
+    try:
+        SelectOutput.model_validate_json(raw)
+    except ValueError:
+        raise ArticleTextFound(f"{label}: doesn't parse, so the article-text check can't run") from None
+
+
+def _check_missing_artifacts(
+    checkout: Path,
+    missing: Sequence[tuple[str, int]],
+    changed: Sequence[str],
+    base_has: Callable[[str], bool],
+    moved: Set[str] = frozenset(),
+) -> None:
+    """Layer 3 (module docstring): for each touched run with no `full_text.json`, refuse every one of
+    its changed files when the run shows any sign of having passed full_text: its `summary.jsonl`,
+    `edition.json` or `editions/<date>.v<n>.json` in the work tree or committed at the base. A run
+    with no such sign never got past full_text, so its pre-full_text files are checked as usual. In a
+    re-check, `moved` holds the paths another writer changed between the base the commit was
+    checked on and its new base; any of them in such a run is refused too (fail closed: the run's
+    state moved under the writer, and the work tree no longer shows what the commit was checked on)."""
+    for run_date, n in sorted(set(missing)):
+        label = f"{run_date}/v{n}/{FULL_TEXT_FILE}"
+        theirs = _run_paths(run_date, n, sorted(moved))
+        if theirs:
+            raise ArticleTextFound(
+                f"{theirs[0]}: changed by another writer while artifact {label} is missing, "
+                "so the re-check can't trust the run's state"
+            )
+        signs = [
+            rel
+            for rel in _post_full_text_paths(run_date, n)
+            if rel in changed or os.path.lexists(checkout / rel) or base_has(rel)
+        ]
+        if not signs:
+            continue
+        mine = _run_paths(run_date, n, changed)
+        first = mine[0] if mine else signs[0]
+        raise ArticleTextFound(
+            f"{first}: artifact {label} missing for a run that passed full_text ({signs[0]} exists), "
+            "so its files can't be checked"
+        )
 
 
 def _sourced_windows(
     artifacts: Path, runs: Sequence[tuple[str, int]], checkout: Path
-) -> dict[tuple[str, ...], str]:
-    """Page windows (minus RSS windows), each mapped to the `name (url)` of the source it came from."""
+) -> tuple[dict[tuple[str, ...], str], list[tuple[str, int]]]:
+    """Page windows (minus RSS windows), each mapped to the `name (url)` of the source it came from,
+    and the runs whose `full_text.json` is missing (they add no page windows; layer 3 decides)."""
     page: dict[tuple[str, ...], str] = {}
     rss: set[tuple[str, ...]] = set()
+    missing: list[tuple[str, int]] = []
     for run_date, n in sorted(set(runs)):
         label = f"{run_date}/v{n}/{FULL_TEXT_FILE}"
         raw = _read_capped(artifacts / run_date / f"v{n}" / FULL_TEXT_FILE, f"artifact {label}")
         if raw is None:
-            if _reached_full_text(checkout, run_date, n):
-                raise ArticleTextFound(f"artifact {label}: artifact missing for a run that reached full_text")
+            _check_select_parses(checkout, run_date, n)
+            missing.append((run_date, n))
         else:
             try:
                 full = FullTextOutput.model_validate_json(raw)
@@ -483,15 +551,18 @@ def _sourced_windows(
             for item in fetched.items:
                 rss |= _windows_of(item.title)
                 rss |= _windows_of(item.description)
-    return {w: src for w, src in page.items() if w not in rss}
+    return {w: src for w, src in page.items() if w not in rss}, missing
 
 
 def page_windows(artifacts: Path, runs: Sequence[tuple[str, int]], checkout: Path) -> set[tuple[str, ...]]:
     """Layers 2 and 3 inputs: every `WINDOW_WORDS`-word window of fetched-page text (`from_rss`
     false) in each run's `<artifacts>/<date>/v<n>/full_text.json`, minus every window that occurs in
-    RSS text (module docstring, "RSS windows are exempt"). Raises `ArticleTextFound` for a missing
-    artifact of a run that reached full_text, or any input that can't be read or parsed."""
-    return set(_sourced_windows(artifacts, runs, checkout))
+    RSS text (module docstring, "RSS windows are exempt"). A run whose `full_text.json` is missing
+    has no saved page text, so it adds no windows; refusing its post-full_text files is layer 3's job
+    (`commit_and_push`), not this function's. Raises `ArticleTextFound` for any input that exists
+    and can't be read or parsed (an artifact, a `fetch.json`, or a missing-artifact run's
+    `select.json`)."""
+    return set(_sourced_windows(artifacts, runs, checkout)[0])
 
 
 def _json_strings(value: object) -> list[str]:
@@ -568,9 +639,13 @@ def _check_changes(
     changes: Sequence[Change],
     committed_of: Callable[[str], bytes],
     new_of: Callable[[str], bytes],
+    base_has: Callable[[str], bool],
+    moved: Set[str] = frozenset(),
 ) -> dict[str, bytes]:
-    """Layer 1 and the change rules (path order, first failure raises), then layers 2 and 3.
-    Returns the checked new bytes of every path."""
+    """Layer 1 and the change rules (path order, first failure raises), then layers 3 and 2.
+    `base_has(path)` says whether the path is committed at the base; `moved` (re-check only) the
+    paths another writer changed since the first check. Returns the checked new bytes
+    of every path."""
     checked: dict[str, bytes] = {}
     for change in sorted(changes, key=lambda c: c.path):
         check_path(checkout, change)
@@ -582,7 +657,8 @@ def _check_changes(
         if new is not None:
             checked[change.path] = new
     runs = sorted({r for r in (_run_of(p) for p in checked) if r is not None})
-    windows = _sourced_windows(artifacts, runs, checkout)
+    windows, missing = _sourced_windows(artifacts, runs, checkout)
+    _check_missing_artifacts(checkout, missing, list(checked), base_has, moved)
     for path, data in checked.items():
         found = _find_window(path, data, windows.keys())
         if found is not None:
@@ -607,6 +683,13 @@ def _blob_bytes(checkout: Path, runner: GitRunner, rev: str) -> Callable[[str], 
         return _git(runner, checkout, ["cat-file", "blob", f"{rev}:{rel}"]).stdout
 
     return read
+
+
+def _blob_exists(checkout: Path, runner: GitRunner, rev: str) -> Callable[[str], bool]:
+    def has(rel: str) -> bool:
+        return runner(["cat-file", "-e", f"{rev}:{rel}"], checkout, None).returncode == 0
+
+    return has
 
 
 _DIFF_KINDS: dict[str, ChangeKind] = {"A": "new", "M": "modified", "D": "deleted"}
@@ -634,6 +717,7 @@ def push_with_retries(checkout: Path, artifacts: Path, runner: GitRunner) -> tup
     rebase conflicts or the rebased commit fails a check."""
     pushes = 0
     last = ""
+    checked_base = _git(runner, checkout, ["rev-parse", "HEAD^"]).stdout.decode().strip()
     for attempt in range(PUSH_RETRIES + 1):
         if attempt > 0:
             fetched = runner(["fetch", "-q", REMOTE, BRANCH], checkout, None)
@@ -646,7 +730,7 @@ def push_with_retries(checkout: Path, artifacts: Path, runner: GitRunner) -> tup
                 raise RefusedChange(
                     f"{BRANCH}: rebase onto {_remote_ref()} conflicted (another run changed the same file)"
                 )
-            _recheck(checkout, artifacts, runner)
+            _recheck(checkout, artifacts, runner, checked_base)
         pushes += 1
         pushed = runner(["push", "-q", REMOTE, f"HEAD:refs/heads/{BRANCH}"], checkout, None)
         if pushed.returncode == 0:
@@ -656,8 +740,13 @@ def push_with_retries(checkout: Path, artifacts: Path, runner: GitRunner) -> tup
     raise PushFailed(f"push failed after {pushes} pushes: {last}")
 
 
-def _recheck(checkout: Path, artifacts: Path, runner: GitRunner) -> None:
-    """After a rebase: the commit's change set against its new base goes through every check."""
+def _recheck(checkout: Path, artifacts: Path, runner: GitRunner, checked_base: str) -> None:
+    """After a rebase: the commit's change set against its new base goes through every check.
+    `checked_base` is the base the commit was first checked on (layer 3's `moved`)."""
+    between = _git(
+        runner, checkout, ["diff", "--name-status", "-z", "--no-renames", checked_base, _remote_ref()]
+    )
+    moved = frozenset(path for _, path in _parse_name_status(between.stdout))
     diff = _git(runner, checkout, ["diff", "--name-status", "-z", "--no-renames", _remote_ref(), "HEAD"])
     changes: list[Change] = []
     for letter, path in _parse_name_status(diff.stdout):
@@ -671,6 +760,8 @@ def _recheck(checkout: Path, artifacts: Path, runner: GitRunner) -> None:
         changes,
         _blob_bytes(checkout, runner, _remote_ref()),
         _blob_bytes(checkout, runner, "HEAD"),
+        _blob_exists(checkout, runner, _remote_ref()),
+        moved,
     )
 
 
@@ -738,7 +829,12 @@ def commit_and_push(checkout: Path, artifacts: Path, message: str, runner: GitRu
     if not changes:
         return WriteResult(sha=None, paths=(), attempts=0)
     checked = _check_changes(
-        checkout, artifacts, changes, _blob_bytes(checkout, runner, "HEAD"), _work_tree_bytes(checkout)
+        checkout,
+        artifacts,
+        changes,
+        _blob_bytes(checkout, runner, "HEAD"),
+        _work_tree_bytes(checkout),
+        _blob_exists(checkout, runner, "HEAD"),
     )
     _stage_and_commit(checkout, runner, changes, checked, message)
     sha, attempts = push_with_retries(checkout, artifacts, runner)

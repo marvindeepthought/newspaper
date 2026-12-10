@@ -111,16 +111,16 @@ The workflow copies `summary.txt` to the run's summary page, which GitHub's fail
 🆕 `python -m pipeline.datawriter --data <checkout> --artifacts <dir> --message <msg>` (issue P8b; contract in `pipeline/datawriter.py`, **pending the owner's card, 10-11 Dec**): the daily job's last step commits the run's files in the `data` checkout and pushes them to `data`, never with `--force` and never rewriting history.
 
 - `--data <checkout>`: the `data` branch's work tree (`./data/`); the branch must be `data`. `--artifacts <dir>`: the artifact root (`artifacts/`, laid out `<date>/v<n>/full_text.json`), read only.
-- Paths it may commit (fail closed): `editions/<date>.v<n>.json`, `runs/feed-health.json`, and under `runs/<date>/v<n>/` only `state/{fetch,cluster,select}.json`, `score.jsonl`, `summary.jsonl`, `log.jsonl`, `cost.jsonl`, `edition.json` and `summary.txt`. Never `artifacts/`, `full_text.json`, symlinks, or a file over 5 MiB.
+- Paths it may commit (fail closed): `editions/<date>.v<n>.json`, `runs/feed-health.json`, and under `runs/<date>/v<n>/` only `state/{fetch,cluster,select}.json`, `score.jsonl`, `summary.jsonl`, `log.jsonl`, `cost.jsonl`, `edition.json` and `summary.txt`. Dates and versions use ASCII digits 0-9 only. Never `artifacts/`, `full_text.json`, symlinks, or a file over 5 MiB.
 - Option A change rules: editions and state files are new files only; the four `.jsonl` files only grow (the committed bytes are an exact prefix of the new ones); exactly `runs/feed-health.json` and a run's `summary.txt` and `edition.json` may be replaced. Every other change to a committed file, and every deletion, is refused.
-- Article text: a file holding a verbatim run of 20 or more words (whitespace normalised) from a fetched page in the run's `full_text.json` (`from_rss` false) is refused; runs also found in RSS text are not. A run that reached full text but has no `full_text.json` is refused.
+- Article text: a file holding a verbatim run of 20 or more words (whitespace normalised) from a fetched page in the run's `full_text.json` (`from_rss` false) is refused; runs also found in RSS text are not. When a run has no `full_text.json`, its pre-full_text files (`state/{fetch,cluster,select}.json`, `score.jsonl`, `cost.jsonl`, `log.jsonl`, `summary.txt`) and `runs/feed-health.json` are still committed, so a crash in full text keeps its state and spend; but if the run shows any sign of having passed full text (its `summary.jsonl`, `edition.json` or `editions/<date>.v<n>.json`, changed, in the work tree or committed), every changed file of that run is refused (exit 4).
 - Push races: fetch, rebase the local commit, re-check, push again; 3 retries.
 
 | Exit | When |
 | --- | --- |
 | 0 | pushed, or nothing to commit |
 | 2 | bad arguments, or not a `data` checkout |
-| 3 | a refused path or change; nothing committed |
-| 4 | article text found, or the check couldn't run; nothing committed |
+| 3 | a refused path or change, or a rebase conflict; nothing pushed (a local commit exists only after a rebase conflict) |
+| 4 | article text found, or the check couldn't run; nothing pushed (a local commit exists only when the re-check after a rebase failed) |
 | 5 | push failed after 3 retries |
 | 1 | anything else |
