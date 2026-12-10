@@ -1,0 +1,1758 @@
+"""P8b: the data-branch writer (pipeline/datawriter.py), black-box, from the issue and the contract stub.
+
+Issue P8b criteria (docs/issues.md) and how each is covered here:
+
+- P8b-1 Unit (temp git repo): a new run's files are committed and pushed without `--force`; an existing
+  path -> refused; a push race -> retried 3 times, never forced. Tests `test_p8b_1_*`. Every repo is a
+  temp work tree on the `data` branch whose `origin` is a local bare repo with
+  `core.logAllRefUpdates=always` and `receive.denyNonFastForwards=false`, so a forced update would
+  succeed there and show in its reflog; `_assert_fast_forward_only` reads that reflog, and
+  `_assert_never_forced` reads every `push` argv the writer sent. Push races are staged by a wrapping
+  runner (`Recorder`) that makes pushes fail, or pushes a competing commit from a second clone just
+  before the writer's push.
+- P8b-2 Unit: a file containing fixture article text is refused. Tests `test_p8b_2_*`, with synthetic
+  `full_text.json` artifacts: the 20-word window, whitespace normalisation, JSON-escaped text, a match
+  in decoded JSON strings (keys, nested values, `.jsonl` lines), the RSS exemption, `feed-health.json`,
+  a missing artifact (refused, unless the run never reached full_text), unreadable inputs (fail
+  closed), and error messages that never print the matching words.
+- The rest of the contract (module docstring of pipeline/datawriter.py): tests `test_p8b_contract_*`:
+  path allowlist (layer 1), `artifacts/`, `full_text.json`, symlinks, non-regular files, the size cap,
+  the preconditions (top level, branch, index, ancestor, fetch), porcelain classification, staged
+  blobs equal to the checked bytes, rebase conflict -> exit 3, re-check after a rebase, CLI exit codes
+  and console lines, the message on stdin, hooks not skipped, `subprocess_runner`.
+- Option A (pending the owner's card, 10-11 Dec): the tests that only hold under option A (the four
+  `.jsonl` files may grow by prefix; `runs/feed-health.json`, a run's `summary.txt` and `edition.json`
+  may be replaced) are all in `TestOptionA` below, so a strict add-only choice changes only that class.
+  New-only files, refused deletions and the allowlist hold under either option and live outside it.
+
+No network: `origin` is a local bare repo and pytest-socket stays on. Git runs with an isolated
+config (`GIT_CONFIG_GLOBAL` in the test's tmp folder, `GIT_CONFIG_NOSYSTEM`), a fixed author and
+committer date and a fixed zone. All "article text" here is synthetic: invented two-syllable words
+(`quazel`, `morvin`, ...) and invented source names on `example.test`; nothing was fetched.
+"""
+from __future__ import annotations
+
+import json
+import logging
+import os
+import re
+import subprocess
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import pytest
+
+from pipeline import datawriter as dw
+from pipeline.models import (
+    Body,
+    Cluster,
+    ClusterOutput,
+    FeedItem,
+    FetchOutput,
+    FullTextOutput,
+    Selected,
+    SelectOutput,
+    Source,
+    SourceText,
+)
+
+IST = timezone(timedelta(hours=5, minutes=30))
+TODAY = "2026-12-11"
+YESTERDAY = "2026-12-10"
+FRESH = "2026-12-12"  # a run with nothing committed and no artifact
+RUN = f"runs/{TODAY}/v1"
+YRUN = f"runs/{YESTERDAY}/v1"
+FRUN = f"runs/{FRESH}/v1"
+MESSAGE = "-data: run 2026-12-11 v1 $(echo not-a-shell) `uname`\n\nSecond line of the body.\n"
+
+SOURCE_NAME = "Quillmere Gazette"
+SOURCE_URL = "https://news.example.test/2026/12/harbour-vote"
+RSS_NAME = "Brindle Wire"
+RSS_URL = "https://wire.example.test/harbour"
+
+_TODAY_SYLLABLES = ("qua", "zel", "mor", "vin", "tep", "ruk", "sil", "bax")
+_YESTERDAY_SYLLABLES = ("dro", "fen", "gal", "hix", "jop", "kev", "lum", "nar")
+
+
+def _invented_words(syllables: Sequence[str], n: int) -> list[str]:
+    """`n` (<= 64) distinct invented tokens; some carry a curly apostrophe or a comma, so a JSON
+    `ensure_ascii` dump escapes them and punctuation is part of the verbatim match."""
+    out: list[str] = []
+    for i in range(n):
+        w = syllables[i % 8] + syllables[(i // 8) % 8]
+        if i % 5 == 3:
+            w += "’s"
+        if i % 9 == 8:
+            w += ","
+        out.append(w.capitalize() if i == 0 else w)
+    return out
+
+
+WORDS = _invented_words(_TODAY_SYLLABLES, 60)  # the fetched page of today's run
+YWORDS = _invented_words(_YESTERDAY_SYLLABLES, 60)  # the fetched page of yesterday's run
+STANDFIRST = " ".join(WORDS[:25])  # the page repeats its own RSS description (first 25 words)
+YSTANDFIRST = " ".join(YWORDS[:25])
+
+
+def _page_text(words: Sequence[str]) -> str:
+    """The page as fetched: single spaces, with a line break after every 10th word."""
+    parts: list[str] = []
+    for i, w in enumerate(words):
+        parts.append(w)
+        if i < len(words) - 1:
+            parts.append("\n" if i % 10 == 9 else " ")
+    return "".join(parts)
+
+
+def copied(start: int, n: int = dw.WINDOW_WORDS, sep: str = " ") -> str:
+    """`n` consecutive page words of today's run, starting at `start`."""
+    return sep.join(WORDS[start : start + n])
+
+
+def _tokens(words: Sequence[str]) -> set[str]:
+    return {re.sub(r"[^a-z]", "", w.lower().replace("’s", "")) for w in words}
+
+
+PAGE_TOKENS = _tokens(WORDS) | _tokens(YWORDS)
+
+
+def assert_no_page_words(text: str) -> None:
+    """Logs and the summary page are public: no word of a fetched page may be printed."""
+    low = text.lower()
+    leaked = sorted(t for t in PAGE_TOKENS if t in low)
+    assert not leaked, f"page words printed: {leaked[:5]}"
+
+
+# --------------------------------------------------------------------------------------------------
+# Synthetic stage files
+
+
+def full_text_json(
+    words: Sequence[str] = WORDS, standfirst: str = STANDFIRST, *, rss_source: bool = True
+) -> bytes:
+    page = SourceText(name=SOURCE_NAME, url=SOURCE_URL, text=_page_text(words), from_rss=False)
+    sources = [page]
+    if rss_source:
+        sources.append(SourceText(name=RSS_NAME, url=RSS_URL, text=standfirst, from_rss=True))
+    body = Body(story_id="s1", text="\n\n".join(s.text for s in sources), from_rss=False, sources=sources)
+    return FullTextOutput(bodies=[body]).model_dump_json(indent=2).encode()
+
+
+def _item(description: str) -> FeedItem:
+    return FeedItem(
+        source=SOURCE_NAME,
+        url=SOURCE_URL,
+        title="Harbour council vote",
+        description=description,
+        published_at=datetime(2026, 12, 11, 4, 0, tzinfo=IST),
+    )
+
+
+def fetch_json(description: str = STANDFIRST) -> bytes:
+    return FetchOutput(items=[_item(description)]).model_dump_json().encode()
+
+
+def cluster_json(description: str = STANDFIRST) -> bytes:
+    return ClusterOutput(clusters=[Cluster(id="c1", items=[_item(description)])]).model_dump_json().encode()
+
+
+def select_json(stories: int = 1) -> bytes:
+    chosen = [
+        Selected(
+            cluster_id="c1",
+            story_id="s1",
+            topic="World",
+            score=7,
+            is_update=False,
+            sources=[Source(name=SOURCE_NAME, url=SOURCE_URL)],
+        )
+    ][:stories]
+    return SelectOutput(stories=chosen).model_dump_json().encode()
+
+
+def jsonl(*rows: object) -> bytes:
+    return "".join(json.dumps(r) + "\n" for r in rows).encode()
+
+
+def edition_json(date: str, summary: str) -> bytes:
+    edition = {
+        "schema_version": 1,
+        "date": date,
+        "version": 1,
+        "stories": [
+            {
+                "id": "s1",
+                "headline": "Harbour council votes",
+                "summary": summary,
+                "sources": [{"name": SOURCE_NAME, "url": SOURCE_URL}],
+            }
+        ],
+    }
+    return json.dumps(edition, indent=2).encode()
+
+
+# A summary that quotes the RSS standfirst whole (exempt) and a short page phrase (under 20 words).
+TODAY_SUMMARY = STANDFIRST + " " + " ".join(WORDS[40:48])
+
+
+def today_run_files() -> dict[str, bytes]:
+    """A complete, clean v1 run for TODAY (every allowed run file), as the job leaves it."""
+    return {
+        f"{RUN}/state/fetch.json": fetch_json(),
+        f"{RUN}/state/cluster.json": cluster_json(),
+        f"{RUN}/state/select.json": select_json(1),
+        f"{RUN}/score.jsonl": jsonl({"cluster_id": "c1", "score": 7, "reason": "civic vote"}),
+        f"{RUN}/summary.jsonl": jsonl(
+            {"story_id": "s1", "headline": "Harbour council votes", "summary": TODAY_SUMMARY}
+        ),
+        f"{RUN}/log.jsonl": jsonl({"stage": "fetch", "items": 1, "first": STANDFIRST}, {"stage": "publish"}),
+        f"{RUN}/cost.jsonl": jsonl({"stage": "summarise", "usd": 0.01, "input_tokens": 900}),
+        f"{RUN}/edition.json": edition_json(TODAY, TODAY_SUMMARY),
+        f"{RUN}/summary.txt": b"Run 2026-12-11 v1: 1 story published.\n",
+        f"editions/{TODAY}.v1.json": edition_json(TODAY, TODAY_SUMMARY),
+    }
+
+
+def seed_files() -> dict[str, bytes]:
+    """What `data` already holds: yesterday's run and edition, and the feed health file."""
+    return {
+        f"editions/{YESTERDAY}.v1.json": edition_json(YESTERDAY, YSTANDFIRST),
+        "runs/feed-health.json": json.dumps({SOURCE_NAME: 0}).encode(),
+        f"{YRUN}/state/fetch.json": fetch_json(YSTANDFIRST),
+        f"{YRUN}/state/select.json": select_json(1),
+        f"{YRUN}/score.jsonl": jsonl({"cluster_id": "c1", "score": 6}),
+        f"{YRUN}/summary.jsonl": jsonl({"story_id": "s1", "summary": YSTANDFIRST}),
+        f"{YRUN}/log.jsonl": jsonl({"stage": "fetch", "items": 1}),
+        f"{YRUN}/cost.jsonl": jsonl({"stage": "summarise", "usd": 0.01}),
+        f"{YRUN}/edition.json": edition_json(YESTERDAY, YSTANDFIRST),
+        f"{YRUN}/summary.txt": b"Run 2026-12-10 v1: 1 story published.\n",
+    }
+
+
+# --------------------------------------------------------------------------------------------------
+# Git plumbing for the tests themselves (setup and inspection only; the writer uses its runner)
+
+
+def git(cwd: Path, *args: str, stdin: bytes | None = None) -> str:
+    done = subprocess.run(["git", *args], cwd=cwd, input=stdin, capture_output=True, check=False)
+    if done.returncode != 0:
+        raise AssertionError(f"test git {args} failed: {done.stderr.decode(errors='replace')}")
+    return done.stdout.decode()
+
+
+def git_bytes(cwd: Path, *args: str) -> bytes:
+    return subprocess.run(["git", *args], cwd=cwd, capture_output=True, check=True).stdout
+
+
+@pytest.fixture(autouse=True)
+def _git_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Isolated, deterministic git: own config and identity, fixed dates and zone, no repo discovery
+    above the test's tmp folder, no inherited GIT_DIR."""
+    cfg = tmp_path / "gitconfig"
+    cfg.write_text(
+        "[user]\n\tname = Data Writer Test\n\temail = writer@example.test\n"
+        "[init]\n\tdefaultBranch = main\n[commit]\n\tgpgsign = false\n[advice]\n\tdetachedHead = false\n"
+    )
+    for name in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_COMMON_DIR"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(cfg))
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    monkeypatch.setenv("GIT_AUTHOR_DATE", "2026-12-11T05:30:00+05:30")
+    monkeypatch.setenv("GIT_COMMITTER_DATE", "2026-12-11T05:30:00+05:30")
+    monkeypatch.setenv("TZ", "Asia/Kolkata")
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path))
+
+
+@dataclass
+class Repo:
+    root: Path
+    origin: Path
+    checkout: Path
+    artifacts: Path
+
+    def write(self, rel: str, data: bytes | str) -> Path:
+        p = self.checkout / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(data.encode() if isinstance(data, str) else data)
+        return p
+
+    def write_all(self, files: dict[str, bytes]) -> None:
+        for rel, data in files.items():
+            self.write(rel, data)
+
+    def write_artifact(self, date: str, n: int, data: bytes) -> Path:
+        p = self.artifacts / date / f"v{n}" / dw.FULL_TEXT_FILE
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(data)
+        return p
+
+    def remote_tip(self) -> str:
+        return git(self.origin, "rev-parse", "refs/heads/data").strip()
+
+    def head(self) -> str:
+        return git(self.checkout, "rev-parse", "HEAD").strip()
+
+    def staged(self) -> str:
+        return git(self.checkout, "diff", "--cached", "--name-status", "HEAD")
+
+    def status(self) -> str:
+        return git(self.checkout, "status", "--porcelain=v1", "--untracked-files=all")
+
+    def remote_files(self, ref: str = "refs/heads/data") -> set[str]:
+        return set(git(self.origin, "ls-tree", "-r", "--name-only", ref).split())
+
+    def remote_blob(self, rel: str, ref: str = "refs/heads/data") -> bytes:
+        return git_bytes(self.origin, "cat-file", "blob", f"{ref}:{rel}")
+
+    def compete(self, rel: str, data: bytes, message: str = "competing run") -> str:
+        """Push a commit to origin's `data` from a second clone, as another run would."""
+        other = self.root / "other"
+        if not other.exists():
+            git(self.root, "clone", "-q", "-b", "data", str(self.origin), str(other))
+        else:
+            git(other, "fetch", "-q", "origin", "data")
+            git(other, "reset", "-q", "--hard", "origin/data")
+        p = other / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(data)
+        git(other, "add", "--", rel)
+        git(other, "commit", "-q", "-m", message)
+        git(other, "push", "-q", "origin", "HEAD:refs/heads/data")
+        return git(other, "rev-parse", "HEAD").strip()
+
+    def main_argv(self, message: str = MESSAGE) -> list[str]:
+        return ["--data", str(self.checkout), "--artifacts", str(self.artifacts), "--message", message]
+
+
+@pytest.fixture
+def repo(tmp_path: Path) -> Repo:
+    root = tmp_path / "w"
+    root.mkdir()
+    origin = root / "origin.git"
+    git(root, "init", "-q", "--bare", str(origin))
+    git(origin, "config", "core.logAllRefUpdates", "always")
+    git(origin, "config", "receive.denyNonFastForwards", "false")
+    seed = root / "seed"
+    git(root, "init", "-q", "-b", "data", str(seed))
+    for rel, data in seed_files().items():
+        p = seed / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(data)
+    git(seed, "add", "-A")
+    git(seed, "commit", "-q", "-m", "seed: 2026-12-10 v1")
+    git(seed, "remote", "add", "origin", str(origin))
+    git(seed, "push", "-q", "origin", "data")
+    checkout = root / "data"
+    git(root, "clone", "-q", "-b", "data", str(origin), str(checkout))
+    artifacts = root / "artifacts"
+    r = Repo(root=root, origin=origin, checkout=checkout, artifacts=artifacts)
+    r.write_artifact(YESTERDAY, 1, full_text_json(YWORDS, YSTANDFIRST))
+    r.write_artifact(TODAY, 1, full_text_json())
+    return r
+
+
+# --------------------------------------------------------------------------------------------------
+# A recording, optionally meddling, git runner
+
+
+Hook = Callable[["Recorder", tuple[str, ...], Path, bytes | None], dw.GitResult | None]
+
+
+def subcommand(args: Sequence[str]) -> str:
+    i = 0
+    while i < len(args):
+        a = args[i]
+        if a in ("-c", "-C", "--git-dir", "--work-tree", "--namespace"):
+            i += 2
+            continue
+        if a.startswith("-"):
+            i += 1
+            continue
+        return a
+    return ""
+
+
+class Recorder:
+    """A `GitRunner` that records every call, lets a hook answer or meddle first, and otherwise runs
+    the real `subprocess_runner`."""
+
+    def __init__(self, hook: Hook | None = None) -> None:
+        self.calls: list[tuple[tuple[str, ...], Path, bytes | None]] = []
+        self.hook = hook
+
+    def __call__(self, args: Sequence[str], cwd: Path, stdin: bytes | None = None) -> dw.GitResult:
+        a = tuple(args)
+        self.calls.append((a, Path(cwd), stdin))
+        if self.hook is not None:
+            answer = self.hook(self, a, Path(cwd), stdin)
+            if answer is not None:
+                return answer
+        return dw.subprocess_runner(a, Path(cwd), stdin)
+
+    def of(self, sub: str) -> list[tuple[str, ...]]:
+        return [a for a, _, _ in self.calls if subcommand(a) == sub]
+
+    def count(self, sub: str) -> int:
+        return len(self.of(sub))
+
+
+REJECTED = dw.GitResult(
+    1, b"", b"To origin\n ! [rejected]        HEAD -> data (fetch first)\nerror: synthetic push rejection\n"
+)
+
+
+def fail_pushes(times: int | None = None) -> Hook:
+    """Every push (or the first `times`) fails without reaching origin."""
+
+    def hook(rec: Recorder, args: tuple[str, ...], cwd: Path, stdin: bytes | None) -> dw.GitResult | None:
+        if subcommand(args) == "push" and (times is None or rec.count("push") <= times):
+            return REJECTED
+        return None
+
+    return hook
+
+
+def race_pushes(repo: Repo, times: int | None = None) -> Hook:
+    """Before every push (or the first `times`), another run pushes a commit of its own, so the
+    writer's push is really rejected as non-fast-forward."""
+
+    def hook(rec: Recorder, args: tuple[str, ...], cwd: Path, stdin: bytes | None) -> dw.GitResult | None:
+        k = rec.count("push")
+        if subcommand(args) == "push" and (times is None or k <= times):
+            repo.compete(f"runs/{TODAY}/v{k + 1}/log.jsonl", jsonl({"competitor": k}), f"competing run {k}")
+        return None
+
+    return hook
+
+
+FORCE_FLAGS = {"-f", "--force", "--mirror", "--delete", "-d", "--prune", "--all", "--tags"}
+
+
+def _assert_never_forced(rec: Recorder) -> None:
+    pushes = rec.of("push")
+    assert pushes, "no push was made"
+    for args in pushes:
+        for a in args:
+            assert a not in FORCE_FLAGS, f"push used {a}"
+            assert not a.startswith("--force"), f"push used {a}"
+            assert not a.startswith("+"), f"push used a forced refspec {a}"
+            assert not a.startswith(":"), f"push used a deleting refspec {a}"
+        assert dw.REMOTE in args and f"HEAD:refs/heads/{dw.BRANCH}" in args, args
+
+
+def _assert_fast_forward_only(repo: Repo) -> None:
+    """Every update of origin's `data`, from its reflog, was a fast-forward."""
+    logfile = repo.origin / "logs" / "refs" / "heads" / "data"
+    lines = logfile.read_text().splitlines()
+    assert lines
+    for line in lines:
+        old, new = line.split()[:2]
+        if set(old) == {"0"}:
+            continue
+        done = subprocess.run(["git", "merge-base", "--is-ancestor", old, new], cwd=repo.origin, check=False)
+        assert done.returncode == 0, f"forced update on origin: {old} -> {new}"
+
+
+def _assert_nothing_committed(repo: Repo, head: str, tip: str) -> None:
+    assert repo.head() == head, "a commit was made"
+    assert repo.remote_tip() == tip, "origin changed"
+    assert repo.staged() == "", "something was left staged"
+
+
+def run_main(argv: list[str], runner: dw.GitRunner | None) -> int:
+    try:
+        return dw.main(argv, runner)
+    except SystemExit as e:  # argparse's own exit counts as the CLI's exit code
+        return e.code if isinstance(e.code, int) else 1
+
+
+# ==================================================================================================
+# P8b-1: new run committed and pushed without --force; existing path refused; push race retried 3x
+
+
+def test_p8b_1_new_run_is_committed_and_pushed_without_force(repo: Repo) -> None:
+    files = today_run_files()
+    repo.write_all(files)
+    before = repo.remote_tip()
+    rec = Recorder()
+    result = dw.commit_and_push(repo.checkout, repo.artifacts, MESSAGE, rec)
+
+    assert result.sha is not None
+    assert result.sha == repo.remote_tip() == repo.head()
+    assert result.paths == tuple(sorted(files))
+    assert result.attempts == 1
+    assert git(repo.origin, "rev-parse", f"{result.sha}^").strip() == before
+    for rel, data in files.items():
+        assert repo.remote_blob(rel) == data
+    assert repo.remote_files() == set(seed_files()) | set(files)
+    _assert_never_forced(rec)
+    _assert_fast_forward_only(repo)
+    assert repo.status() == ""
+
+
+def test_p8b_1_artifacts_never_reach_the_remote(repo: Repo) -> None:
+    repo.write_all(today_run_files())
+    dw.commit_and_push(repo.checkout, repo.artifacts, MESSAGE, Recorder())
+    assert not any(p.endswith(dw.FULL_TEXT_FILE) or p.startswith("artifacts/") for p in repo.remote_files())
+
+
+def test_p8b_1_stages_exactly_the_classified_paths(repo: Repo) -> None:
+    files = today_run_files()
+    repo.write_all(files)
+    rec = Recorder()
+    dw.commit_and_push(repo.checkout, repo.artifacts, MESSAGE, rec)
+    adds = rec.of("add")
+    assert adds
+    staged: set[str] = set()
+    for args in adds:
+        assert not {"-A", "--all", ".", "-u", "--update", ":/", "*"} & set(args), args
+        assert "--" in args, args
+        staged |= set(args[args.index("--") + 1 :])
+    assert staged == set(files)
+
+
+def test_p8b_1_nothing_to_commit_makes_no_commit_and_no_push(repo: Repo) -> None:
+    head, tip = repo.head(), repo.remote_tip()
+    rec = Recorder()
+    result = dw.commit_and_push(repo.checkout, repo.artifacts, MESSAGE, rec)
+    assert result == dw.WriteResult(sha=None, paths=(), attempts=0)
+    assert rec.count("push") == 0 and rec.count("commit") == 0
+    _assert_nothing_committed(repo, head, tip)
+
+
+@pytest.mark.parametrize(
+    "rel",
+    [f"editions/{YESTERDAY}.v1.json", f"{YRUN}/state/fetch.json", f"{YRUN}/state/select.json"],
+)
+def test_p8b_1_existing_new_only_path_modified_is_refused(repo: Repo, rel: str) -> None:
+    head, tip = repo.head(), repo.remote_tip()
+    original = (repo.checkout / rel).read_bytes()
+    repo.write(rel, original.replace(b"1", b"2", 1) + b"\n")
+    with pytest.raises(dw.RefusedChange) as exc:
+        dw.commit_and_push(repo.checkout, repo.artifacts, MESSAGE, Recorder())
+    assert rel in str(exc.value)
+    _assert_nothing_committed(repo, head, tip)
+
+
+@pytest.mark.parametrize(
+    "rel",
+    [
+        f"editions/{YESTERDAY}.v1.json",
+        f"{YRUN}/state/fetch.json",
+        f"{YRUN}/log.jsonl",
+        "runs/feed-health.json",
+        f"{YRUN}/summary.txt",
+        f"{YRUN}/edition.json",
+    ],
+)
+def test_p8b_1_deleting_a_committed_path_is_refused(repo: Repo, rel: str) -> None:
+    head, tip = repo.head(), repo.remote_tip()
+    (repo.checkout / rel).unlink()
+    with pytest.raises(dw.RefusedChange) as exc:
+        dw.commit_and_push(repo.checkout, repo.artifacts, MESSAGE, Recorder())
+    assert rel in str(exc.value)
+    _assert_nothing_committed(repo, head, tip)
+
+
+def test_p8b_1_existing_path_refused_exits_3_and_leaves_the_index_as_found(repo: Repo) -> None:
+    repo.write_all(today_run_files())
+    repo.write(f"editions/{YESTERDAY}.v1.json", b"{}\n")
+    head, tip, status = repo.head(), repo.remote_tip(), repo.status()
+    assert run_main(repo.main_argv(), Recorder()) == dw.EXIT_REFUSED
+    _assert_nothing_committed(repo, head, tip)
+    assert repo.status() == status
+
+
+def test_p8b_1_push_race_with_a_competing_commit_is_rebased_and_pushed(repo: Repo) -> None:
+    files = today_run_files()
+    repo.write_all(files)
+    rec = Recorder(race_pushes(repo, times=1))
+    result = dw.commit_and_push(repo.checkout, repo.artifacts, MESSAGE, rec)
+    assert result.attempts == 2
+    assert rec.count("push") == 2
+    tip = repo.remote_tip()
+    assert result.sha == tip
+    competitor = git(repo.origin, "rev-parse", f"{tip}^").strip()
+    assert git(repo.origin, "log", "-1", "--format=%s", competitor).strip() == "competing run 1"
+    assert set(files) <= repo.remote_files()
+    assert f"runs/{TODAY}/v2/log.jsonl" in repo.remote_files()
+    assert rec.count("fetch") >= 2 and rec.count("rebase") >= 1
+    _assert_never_forced(rec)
+    _assert_fast_forward_only(repo)
+
+
+def test_p8b_1_push_race_is_retried_3_times_then_succeeds_on_the_4th_push(repo: Repo) -> None:
+    repo.write_all(today_run_files())
+    rec = Recorder(race_pushes(repo, times=3))
+    result = dw.commit_and_push(repo.checkout, repo.artifacts, MESSAGE, rec)
+    assert result.attempts == dw.PUSH_RETRIES + 1 == 4
+    assert rec.count("push") == 4
+    assert result.sha == repo.remote_tip()
+    assert {f"runs/{TODAY}/v{k}/log.jsonl" for k in (2, 3, 4)} <= repo.remote_files()
+    _assert_never_forced(rec)
+    _assert_fast_forward_only(repo)
+
+
+def test_p8b_1_push_race_on_every_push_fails_after_4_pushes_never_forced(repo: Repo) -> None:
+    repo.write_all(today_run_files())
+    rec = Recorder(race_pushes(repo))
+    with pytest.raises(dw.PushFailed):
+        dw.commit_and_push(repo.checkout, repo.artifacts, MESSAGE, rec)
+    assert rec.count("push") == 4
+    _assert_never_forced(rec)
+    _assert_fast_forward_only(repo)
+    assert git(repo.origin, "log", "-1", "--format=%s", "refs/heads/data").strip() == "competing run 4"
+
+
+def test_p8b_1_failing_push_is_retried_3_times_with_fetch_and_rebase_before_each(repo: Repo) -> None:
+    repo.write_all(today_run_files())
+    tip = repo.remote_tip()
+    rec = Recorder(fail_pushes())
+    with pytest.raises(dw.PushFailed):
+        dw.commit_and_push(repo.checkout, repo.artifacts, MESSAGE, rec)
+    assert rec.count("push") == 4
+    # Each retry is preceded by a fetch and a rebase.
+    seq = [subcommand(a) for a, _, _ in rec.calls]
+    pushes = [i for i, s in enumerate(seq) if s == "push"]
+    for prev, nxt in zip(pushes, pushes[1:], strict=False):
+        between = seq[prev + 1 : nxt]
+        assert "fetch" in between and "rebase" in between, between
+    _assert_never_forced(rec)
+    assert repo.remote_tip() == tip
+
+
+def test_p8b_1_push_failed_exits_5_and_keeps_the_local_commit(repo: Repo) -> None:
+    repo.write_all(today_run_files())
+    tip = repo.remote_tip()
+    rec = Recorder(fail_pushes())
+    assert run_main(repo.main_argv(), rec) == dw.EXIT_PUSH_FAILED
+    assert rec.count("push") == 4
+    assert repo.remote_tip() == tip
+    assert repo.head() != tip
+    assert git(repo.checkout, "log", "-1", "--format=%B").strip() == MESSAGE.strip()
+    _assert_never_forced(rec)
+
+
+def test_p8b_1_failed_fetch_during_retries_counts_as_a_failed_try(repo: Repo) -> None:
+    repo.write_all(today_run_files())
+
+    def hook(rec: Recorder, args: tuple[str, ...], cwd: Path, stdin: bytes | None) -> dw.GitResult | None:
+        sub = subcommand(args)
+        if sub == "push":
+            return REJECTED
+        if sub == "fetch" and rec.count("push") >= 1:
+            return dw.GitResult(128, b"", b"fatal: synthetic fetch failure\n")
+        return None
+
+    rec = Recorder(hook)
+    with pytest.raises(dw.PushFailed):
+        dw.commit_and_push(repo.checkout, repo.artifacts, MESSAGE, rec)
+    assert 1 <= rec.count("push") <= 4
+
+
+# ==================================================================================================
+# P8b-2: a file containing fixture article text is refused
+
+
+@pytest.mark.parametrize(
+    ("rel", "content"),
+    [
+        (f"{RUN}/summary.txt", ("Run summary. " + copied(30) + "\n").encode()),
+        (f"{RUN}/summary.jsonl", jsonl({"story_id": "s1", "summary": copied(30)})),
+        (f"{RUN}/log.jsonl", jsonl({"stage": "fetch"}, {"stage": "full_text", "sample": copied(35)})),
+        (f"{RUN}/edition.json", edition_json(TODAY, copied(10))),
+        (f"editions/{TODAY}.v1.json", edition_json(TODAY, copied(39))),
+        (f"{RUN}/score.jsonl", jsonl({"cluster_id": "c1", "reason": copied(6)})),
+        (f"{RUN}/cost.jsonl", jsonl({"stage": "summarise", "note": copied(20)})),
+        (f"{RUN}/state/cluster.json", json.dumps({"clusters": [], "x": copied(25)}).encode()),
+    ],
+)
+def test_p8b_2_file_with_a_20_word_page_window_is_refused_exit_4(repo: Repo, rel: str, content: bytes) -> None:
+    files = today_run_files()
+    files[rel] = content
+    repo.write_all(files)
+    head, tip, status = repo.head(), repo.remote_tip(), repo.status()
+    rec = Recorder()
+    assert run_main(repo.main_argv(), rec) == dw.EXIT_ARTICLE_TEXT
+    _assert_nothing_committed(repo, head, tip)
+    assert repo.status() == status
+    assert rec.count("commit") == 0 and rec.count("push") == 0
+
+
+def test_p8b_2_article_text_raises_naming_file_and_source_never_the_words(
+    repo: Repo, caplog: pytest.LogCaptureFixture, capsys: pytest.CaptureFixture[str]
+) -> None:
+    files = today_run_files()
+    files[f"{RUN}/summary.txt"] = (copied(30) + "\n").encode()
+    repo.write_all(files)
+    caplog.set_level(logging.DEBUG, logger="pipeline.datawriter")
+    with pytest.raises(dw.ArticleTextFound) as exc:
+        dw.commit_and_push(repo.checkout, repo.artifacts, MESSAGE, Recorder())
+    msg = str(exc.value)
+    assert f"{RUN}/summary.txt" in msg
+    assert SOURCE_URL in msg or SOURCE_NAME in msg
+    assert_no_page_words(msg)
+    out = capsys.readouterr()
+    assert_no_page_words(caplog.text + out.out + out.err)
+
+
+def test_p8b_2_cli_article_text_line_never_prints_the_words(
+    repo: Repo, caplog: pytest.LogCaptureFixture, capsys: pytest.CaptureFixture[str]
+) -> None:
+    files = today_run_files()
+    files[f"{RUN}/log.jsonl"] = jsonl({"stage": "full_text", "sample": copied(30)})
+    repo.write_all(files)
+    caplog.set_level(logging.DEBUG, logger="pipeline.datawriter")
+    assert run_main(repo.main_argv(), Recorder()) == dw.EXIT_ARTICLE_TEXT
+    out = capsys.readouterr()
+    text = caplog.text + out.out + out.err
+    assert f"datawriter: article text: {RUN}/log.jsonl: " in text
+    assert_no_page_words(text)
+
+
+def test_p8b_2_19_words_are_not_a_window(repo: Repo) -> None:
+    files = today_run_files()
+    files[f"{RUN}/summary.txt"] = (copied(30, n=19) + "\n").encode()
+    repo.write_all(files)
+    result = dw.commit_and_push(repo.checkout, repo.artifacts, MESSAGE, Recorder())
+    assert result.sha == repo.remote_tip()
+
+
+def test_p8b_2_rss_standfirst_quoted_whole_is_exempt(repo: Repo) -> None:
+    """TODAY_SUMMARY in the edition, summary.jsonl and log carries the 25-word RSS standfirst, which the
+    page repeats verbatim; it is pushed."""
+    files = today_run_files()
+    files[f"{RUN}/summary.txt"] = (STANDFIRST + "\n").encode()
+    repo.write_all(files)
+    result = dw.commit_and_push(repo.checkout, repo.artifacts, MESSAGE, Recorder())
+    assert result.sha == repo.remote_tip()
+
+
+def test_p8b_2_rss_standfirst_plus_one_more_page_word_is_refused(repo: Repo) -> None:
+    files = today_run_files()
+    files[f"{RUN}/summary.txt"] = (copied(0, n=26) + "\n").encode()
+    repo.write_all(files)
+    with pytest.raises(dw.ArticleTextFound):
+        dw.commit_and_push(repo.checkout, repo.artifacts, MESSAGE, Recorder())
+
+
+def test_p8b_2_feed_health_with_page_text_of_a_touched_run_is_refused(repo: Repo) -> None:
+    files = today_run_files()
+    repo.write_all(files)
+    repo.write("runs/feed-health.json", json.dumps({SOURCE_NAME: 0, "note": copied(31)}).encode())
+    head, tip = repo.head(), repo.remote_tip()
+    with pytest.raises(dw.ArticleTextFound):
+        dw.commit_and_push(repo.checkout, repo.artifacts, MESSAGE, Recorder())
+    _assert_nothing_committed(repo, head, tip)
+
+
+def test_p8b_2_json_escaped_text_is_caught_through_decoded_strings(repo: Repo) -> None:
+    # ensure_ascii turns the curly apostrophes into \\u2019 and the joiners into \\n: only the decoded
+    # string holds the words as they were on the page.
+    escaped = json.dumps({"stage": "full_text", "sample": copied(30, sep="\n")}, ensure_ascii=True)
+    assert "\\u2019" in escaped and "\\n" in escaped
+    files = today_run_files()
+    files[f"{RUN}/log.jsonl"] = (escaped + "\n").encode()
+    repo.write_all(files)
+    with pytest.raises(dw.ArticleTextFound):
+        dw.commit_and_push(repo.checkout, repo.artifacts, MESSAGE, Recorder())
+
+
+def test_p8b_2_missing_artifact_for_a_run_that_reached_full_text_is_refused(repo: Repo) -> None:
+    (repo.artifacts / TODAY / "v1" / dw.FULL_TEXT_FILE).unlink()
+    repo.write_all(today_run_files())
+    head, tip = repo.head(), repo.remote_tip()
+    assert run_main(repo.main_argv(), Recorder()) == dw.EXIT_ARTICLE_TEXT
+    _assert_nothing_committed(repo, head, tip)
+
+
+def test_p8b_2_missing_artifact_folder_with_a_run_that_reached_full_text_is_refused(repo: Repo) -> None:
+    repo.write_all(today_run_files())
+    with pytest.raises(dw.ArticleTextFound):
+        dw.commit_and_push(repo.checkout, repo.root / "no-such-artifacts", MESSAGE, Recorder())
+
+
+def test_p8b_2_missing_artifact_for_a_crash_in_full_text_is_refused(repo: Repo) -> None:
+    """select has stories but no artifact yet: state and cost can't be committed (contract, on purpose)."""
+    repo.write(f"{FRUN}/state/fetch.json", fetch_json())
+    repo.write(f"{FRUN}/state/cluster.json", cluster_json())
+    repo.write(f"{FRUN}/state/select.json", select_json(1))
+    repo.write(f"{FRUN}/cost.jsonl", jsonl({"stage": "score", "usd": 0.002}))
+    with pytest.raises(dw.ArticleTextFound):
+        dw.commit_and_push(repo.checkout, repo.artifacts, MESSAGE, Recorder())
+
+
+@pytest.mark.parametrize(
+    ("rel", "data"),
+    [
+        (f"{FRUN}/summary.jsonl", jsonl({"story_id": "s1", "summary": "Short."})),
+        (f"{FRUN}/edition.json", edition_json(FRESH, "Short.")),
+        (f"editions/{FRESH}.v1.json", edition_json(FRESH, "Short.")),
+    ],
+)
+def test_p8b_2_missing_artifact_with_summaries_or_an_edition_is_refused(repo: Repo, rel: str, data: bytes) -> None:
+    repo.write(f"{FRUN}/state/fetch.json", fetch_json())
+    repo.write(rel, data)
+    with pytest.raises(dw.ArticleTextFound):
+        dw.commit_and_push(repo.checkout, repo.artifacts, MESSAGE, Recorder())
+
+
+def test_p8b_2_run_that_stopped_before_select_needs_no_artifact(repo: Repo) -> None:
+    repo.write(f"{FRUN}/state/fetch.json", fetch_json())
+    repo.write(f"{FRUN}/log.jsonl", jsonl({"stage": "cluster", "error": "crashed"}))
+    repo.write(f"{FRUN}/cost.jsonl", jsonl({"stage": "cluster", "usd": 0.0}))
+    result = dw.commit_and_push(repo.checkout, repo.artifacts, MESSAGE, Recorder())
+    assert result.sha == repo.remote_tip()
+    assert f"{FRUN}/log.jsonl" in repo.remote_files()
+
+
+def test_p8b_2_run_with_zero_selected_stories_needs_no_artifact(repo: Repo) -> None:
+    repo.write(f"{FRUN}/state/fetch.json", fetch_json())
+    repo.write(f"{FRUN}/state/cluster.json", cluster_json())
+    repo.write(f"{FRUN}/state/select.json", select_json(0))
+    repo.write(f"{FRUN}/log.jsonl", jsonl({"stage": "select", "stories": 0}))
+    repo.write(f"{FRUN}/summary.txt", b"Run 2026-12-12 v1: run failed, 0 stories.\n")
+    result = dw.commit_and_push(repo.checkout, repo.root / "no-such-artifacts", MESSAGE, Recorder())
+    assert result.sha == repo.remote_tip()
+
+
+def test_p8b_2_unparseable_artifact_is_refused(repo: Repo) -> None:
+    repo.write_artifact(TODAY, 1, b'{"bodies": [ not json')
+    repo.write_all(today_run_files())
+    with pytest.raises(dw.ArticleTextFound):
+        dw.commit_and_push(repo.checkout, repo.artifacts, MESSAGE, Recorder())
+
+
+def test_p8b_2_artifact_of_the_wrong_shape_is_refused(repo: Repo) -> None:
+    repo.write_artifact(TODAY, 1, json.dumps({"stories": []}).encode())
+    repo.write_all(today_run_files())
+    with pytest.raises(dw.ArticleTextFound):
+        dw.commit_and_push(repo.checkout, repo.artifacts, MESSAGE, Recorder())
+
+
+def test_p8b_2_symlinked_artifact_is_refused(repo: Repo) -> None:
+    real = repo.root / "elsewhere.json"
+    real.write_bytes(full_text_json())
+    art = repo.artifacts / TODAY / "v1" / dw.FULL_TEXT_FILE
+    art.unlink()
+    art.symlink_to(real)
+    repo.write_all(today_run_files())
+    with pytest.raises(dw.ArticleTextFound):
+        dw.commit_and_push(repo.checkout, repo.artifacts, MESSAGE, Recorder())
+
+
+def test_p8b_2_unparseable_fetch_state_is_refused(repo: Repo) -> None:
+    files = today_run_files()
+    files[f"{RUN}/state/fetch.json"] = b'{"items": [ broken'
+    repo.write_all(files)
+    with pytest.raises(dw.ArticleTextFound):
+        dw.commit_and_push(repo.checkout, repo.artifacts, MESSAGE, Recorder())
+
+
+def test_p8b_2_unparseable_select_state_is_refused(repo: Repo) -> None:
+    repo.write(f"{FRUN}/state/fetch.json", fetch_json())
+    repo.write(f"{FRUN}/state/select.json", b"{not json")
+    with pytest.raises(dw.ArticleTextFound):
+        dw.commit_and_push(repo.checkout, repo.root / "no-such-artifacts", MESSAGE, Recorder())
+
+
+def test_p8b_2_non_utf8_file_is_refused(repo: Repo) -> None:
+    files = today_run_files()
+    files[f"{RUN}/summary.txt"] = b"Run summary \xff\xfe\n"
+    repo.write_all(files)
+    with pytest.raises(dw.ArticleTextFound):
+        dw.commit_and_push(repo.checkout, repo.artifacts, MESSAGE, Recorder())
+
+
+def test_p8b_2_jsonl_with_a_bad_line_is_refused(repo: Repo) -> None:
+    files = today_run_files()
+    files[f"{RUN}/log.jsonl"] = b'{"stage": "fetch"}\n{"stage": broken}\n'
+    repo.write_all(files)
+    with pytest.raises(dw.ArticleTextFound):
+        dw.commit_and_push(repo.checkout, repo.artifacts, MESSAGE, Recorder())
+
+
+# --- page_windows: layers 2 and 3 inputs -----------------------------------------------------------
+
+
+def _plain_checkout(tmp_path: Path) -> tuple[Path, Path]:
+    checkout = tmp_path / "plain-data"
+    artifacts = tmp_path / "plain-artifacts"
+    checkout.mkdir()
+    artifacts.mkdir()
+    return checkout, artifacts
+
+
+def _put(root: Path, rel: str, data: bytes) -> Path:
+    p = root / rel
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_bytes(data)
+    return p
+
+
+def _windows(words: Sequence[str], starts: range) -> set[tuple[str, ...]]:
+    return {tuple(words[i : i + dw.WINDOW_WORDS]) for i in starts}
+
+
+ALL_STARTS = range(len(WORDS) - dw.WINDOW_WORDS + 1)  # 41 windows in a 60-word page
+NON_RSS_STARTS = range(25 - dw.WINDOW_WORDS + 1, len(WORDS) - dw.WINDOW_WORDS + 1)  # 6..40
+
+
+def test_p8b_2_page_windows_are_every_20_word_run_of_page_text_minus_rss_windows(tmp_path: Path) -> None:
+    checkout, artifacts = _plain_checkout(tmp_path)
+    _put(artifacts, f"{TODAY}/v1/{dw.FULL_TEXT_FILE}", full_text_json())
+    _put(checkout, f"{RUN}/state/fetch.json", fetch_json("Unrelated description."))
+    _put(checkout, f"{RUN}/state/select.json", select_json(1))
+    got = dw.page_windows(artifacts, [(TODAY, 1)], checkout)
+    assert got == _windows(WORDS, NON_RSS_STARTS)
+
+
+def test_p8b_2_rss_text_in_fetch_state_exempts_its_windows(tmp_path: Path) -> None:
+    checkout, artifacts = _plain_checkout(tmp_path)
+    _put(artifacts, f"{TODAY}/v1/{dw.FULL_TEXT_FILE}", full_text_json(rss_source=False))
+    _put(checkout, f"{RUN}/state/fetch.json", fetch_json(STANDFIRST))
+    got = dw.page_windows(artifacts, [(TODAY, 1)], checkout)
+    assert got == _windows(WORDS, NON_RSS_STARTS)
+
+
+def test_p8b_2_without_rss_text_every_page_window_counts(tmp_path: Path) -> None:
+    checkout, artifacts = _plain_checkout(tmp_path)
+    _put(artifacts, f"{TODAY}/v1/{dw.FULL_TEXT_FILE}", full_text_json(rss_source=False))
+    _put(checkout, f"{RUN}/state/fetch.json", fetch_json("Unrelated description."))
+    got = dw.page_windows(artifacts, [(TODAY, 1)], checkout)
+    assert got == _windows(WORDS, ALL_STARTS)
+
+
+def test_p8b_2_page_windows_cover_every_run_touched(tmp_path: Path) -> None:
+    checkout, artifacts = _plain_checkout(tmp_path)
+    _put(artifacts, f"{TODAY}/v1/{dw.FULL_TEXT_FILE}", full_text_json(rss_source=False))
+    _put(artifacts, f"{YESTERDAY}/v1/{dw.FULL_TEXT_FILE}", full_text_json(YWORDS, YSTANDFIRST, rss_source=False))
+    got = dw.page_windows(artifacts, [(TODAY, 1), (YESTERDAY, 1)], checkout)
+    assert got == _windows(WORDS, ALL_STARTS) | _windows(YWORDS, ALL_STARTS)
+
+
+def test_p8b_2_page_windows_missing_artifact_never_reached_full_text_is_empty(tmp_path: Path) -> None:
+    checkout, artifacts = _plain_checkout(tmp_path)
+    _put(checkout, f"{FRUN}/state/fetch.json", fetch_json())
+    _put(checkout, f"{FRUN}/state/select.json", select_json(0))
+    assert dw.page_windows(artifacts, [(FRESH, 1)], checkout) == set()
+
+
+def test_p8b_2_page_windows_missing_artifact_after_select_with_stories_raises(tmp_path: Path) -> None:
+    checkout, artifacts = _plain_checkout(tmp_path)
+    _put(checkout, f"{FRUN}/state/select.json", select_json(1))
+    with pytest.raises(dw.ArticleTextFound):
+        dw.page_windows(artifacts, [(FRESH, 1)], checkout)
+
+
+def test_p8b_2_page_windows_oversized_artifact_raises(tmp_path: Path) -> None:
+    checkout, artifacts = _plain_checkout(tmp_path)
+    p = _put(artifacts, f"{TODAY}/v1/{dw.FULL_TEXT_FILE}", b"")
+    with p.open("wb") as f:
+        f.truncate(dw.MAX_FILE_BYTES + 1)
+    with pytest.raises(dw.ArticleTextFound):
+        dw.page_windows(artifacts, [(TODAY, 1)], checkout)
+
+
+# --- check_article_text: what is searched in one file -----------------------------------------------
+
+WINDOWS = _windows(WORDS, NON_RSS_STARTS)
+
+
+def test_p8b_2_check_text_finds_a_window_in_plain_text() -> None:
+    with pytest.raises(dw.ArticleTextFound) as exc:
+        dw.check_article_text(f"{RUN}/summary.txt", ("Intro. " + copied(30) + " Outro.").encode(), WINDOWS)
+    assert f"{RUN}/summary.txt" in str(exc.value)
+    assert_no_page_words(str(exc.value))
+
+
+@pytest.mark.parametrize("sep", ["\n", "\t", "  \n\t ", " ", " ", "\r\n"])
+def test_p8b_2_check_text_normalises_whitespace(sep: str) -> None:
+    with pytest.raises(dw.ArticleTextFound):
+        dw.check_article_text(f"{RUN}/summary.txt", copied(30, sep=sep).encode(), WINDOWS)
+
+
+def test_p8b_2_check_text_is_verbatim_case_matters() -> None:
+    dw.check_article_text(f"{RUN}/summary.txt", copied(30).upper().encode(), WINDOWS)
+
+
+def test_p8b_2_check_text_is_verbatim_punctuation_matters() -> None:
+    altered = " ".join(w.replace(",", "").replace("’", "'") for w in WORDS[30:50])
+    dw.check_article_text(f"{RUN}/summary.txt", altered.encode(), WINDOWS)
+
+
+def test_p8b_2_check_text_ignores_19_words_and_rss_windows() -> None:
+    dw.check_article_text(f"{RUN}/summary.txt", (copied(30, n=19) + "\n" + STANDFIRST).encode(), WINDOWS)
+
+
+def test_p8b_2_check_text_ignores_an_empty_window_set() -> None:
+    dw.check_article_text(f"{RUN}/summary.txt", copied(30).encode(), set())
+
+
+def test_p8b_2_check_text_json_escaped_value_is_decoded() -> None:
+    data = json.dumps({"summary": copied(30, sep="\n")}, ensure_ascii=True).encode()
+    with pytest.raises(dw.ArticleTextFound):
+        dw.check_article_text(f"{RUN}/edition.json", data, WINDOWS)
+
+
+def test_p8b_2_check_text_json_key_is_searched() -> None:
+    data = json.dumps({copied(30): 1}, ensure_ascii=True).encode()
+    with pytest.raises(dw.ArticleTextFound):
+        dw.check_article_text(f"{RUN}/state/cluster.json", data, WINDOWS)
+
+
+def test_p8b_2_check_text_nested_json_string_is_searched() -> None:
+    data = json.dumps({"a": [{"b": [1, None, {"c": copied(33, sep="\t")}]}]}, ensure_ascii=True).encode()
+    with pytest.raises(dw.ArticleTextFound):
+        dw.check_article_text(f"editions/{TODAY}.v1.json", data, WINDOWS)
+
+
+def test_p8b_2_check_text_jsonl_later_line_is_searched() -> None:
+    data = (
+        json.dumps({"stage": "fetch"}) + "\n\n" + json.dumps({"x": copied(36, sep="\n")}, ensure_ascii=True) + "\n"
+    ).encode()
+    with pytest.raises(dw.ArticleTextFound):
+        dw.check_article_text(f"{RUN}/log.jsonl", data, WINDOWS)
+
+
+def test_p8b_2_check_text_clean_json_and_jsonl_pass() -> None:
+    dw.check_article_text(f"{RUN}/edition.json", edition_json(TODAY, TODAY_SUMMARY), WINDOWS)
+    dw.check_article_text(f"{RUN}/log.jsonl", jsonl({"a": 1}, {"b": TODAY_SUMMARY}) + b"\n", WINDOWS)
+
+
+@pytest.mark.parametrize(
+    ("path", "data"),
+    [
+        (f"{RUN}/summary.txt", b"bad \xff bytes"),
+        (f"{RUN}/edition.json", b'{"a": '),
+        (f"{RUN}/log.jsonl", b'{"a": 1}\nnot json\n'),
+    ],
+)
+def test_p8b_2_check_text_unreadable_file_fails_closed(path: str, data: bytes) -> None:
+    with pytest.raises(dw.ArticleTextFound):
+        dw.check_article_text(path, data, WINDOWS)
+
+
+# ==================================================================================================
+# Contract: layer 1, the path allowlist
+
+
+ALLOWED_PATHS = [
+    f"editions/{TODAY}.v1.json",
+    f"editions/{TODAY}.v12.json",
+    "runs/feed-health.json",
+    f"{RUN}/state/fetch.json",
+    f"{RUN}/state/cluster.json",
+    f"{RUN}/state/select.json",
+    f"{RUN}/score.jsonl",
+    f"{RUN}/summary.jsonl",
+    f"{RUN}/log.jsonl",
+    f"{RUN}/cost.jsonl",
+    f"{RUN}/edition.json",
+    f"{RUN}/summary.txt",
+    "runs/2024-02-29/v3/log.jsonl",
+]
+
+REFUSED_PATHS = [
+    ".gitignore",
+    "README.md",
+    "notes.txt",
+    f"editions/{TODAY}.json",
+    f"editions/{TODAY}.v0.json",
+    f"editions/{TODAY}.v01.json",
+    f"editions/{TODAY}.V1.json",
+    f"editions/{TODAY}.v1.jsonx",
+    f"editions/{TODAY}.v1.json.tmp",
+    "editions/2026-13-01.v1.json",
+    "editions/2026-02-30.v1.json",
+    "editions/2025-02-29.v1.json",
+    "editions/26-12-11.v1.json",
+    f"xeditions/{TODAY}.v1.json",
+    f"old/editions/{TODAY}.v1.json",
+    "runs/feed-health.json.bak",
+    "runs/feed-health.jsonl",
+    "Runs/feed-health.json",
+    f"runs/{TODAY}/v0/log.jsonl",
+    f"runs/{TODAY}/v01/log.jsonl",
+    f"runs/{TODAY}/1/log.jsonl",
+    "runs/2026-02-30/v1/log.jsonl",
+    f"{RUN}/state/score.json",
+    f"{RUN}/state/summarise.json",
+    f"{RUN}/state/fetch.jsonl",
+    f"{RUN}/notes.txt",
+    f"{RUN}/summary.txt.bak",
+    f"{RUN}/log.json",
+    f"{RUN}/extra/log.jsonl",
+    f"runs/{TODAY}/log.jsonl",
+    f"runs/{TODAY}/v1/state/fetch.json/x",
+]
+
+ARTIFACT_PATHS = [
+    f"artifacts/{TODAY}/v1/{dw.FULL_TEXT_FILE}",
+    f"artifacts/{TODAY}/v1/notes.json",
+    f"{RUN}/{dw.FULL_TEXT_FILE}",
+    f"{RUN}/state/{dw.FULL_TEXT_FILE}",
+    dw.FULL_TEXT_FILE,
+    f"editions/{dw.FULL_TEXT_FILE}",
+]
+
+
+@pytest.mark.parametrize("rel", ALLOWED_PATHS)
+def test_p8b_contract_layer1_allows_exactly_the_listed_paths(tmp_path: Path, rel: str) -> None:
+    _put(tmp_path, rel, b"{}\n")
+    dw.check_path(tmp_path, dw.Change(rel, "new"))
+    dw.check_path(tmp_path, dw.Change(rel, "modified"))
+
+
+@pytest.mark.parametrize("rel", REFUSED_PATHS)
+def test_p8b_contract_layer1_refuses_any_other_path(tmp_path: Path, rel: str) -> None:
+    _put(tmp_path, rel, b"{}\n")
+    with pytest.raises(dw.RefusedChange) as exc:
+        dw.check_path(tmp_path, dw.Change(rel, "new"))
+    assert rel in str(exc.value)
+
+
+@pytest.mark.parametrize("rel", ARTIFACT_PATHS)
+def test_p8b_contract_layer1_refuses_artifacts_and_full_text_with_their_own_reason(tmp_path: Path, rel: str) -> None:
+    _put(tmp_path, rel, b"{}\n")
+    with pytest.raises(dw.RefusedChange) as exc:
+        dw.check_path(tmp_path, dw.Change(rel, "new"))
+    assert "article-text artifact" in str(exc.value)
+
+
+def test_p8b_contract_layer1_deleted_path_checked_against_allowlist_only(tmp_path: Path) -> None:
+    dw.check_path(tmp_path, dw.Change(f"editions/{YESTERDAY}.v1.json", "deleted"))
+    with pytest.raises(dw.RefusedChange):
+        dw.check_path(tmp_path, dw.Change("notes.txt", "deleted"))
+
+
+def test_p8b_contract_layer1_refuses_a_symlinked_file(tmp_path: Path) -> None:
+    target = tmp_path / "outside.json"
+    target.write_text("{}")
+    link = tmp_path / "runs" / "feed-health.json"
+    link.parent.mkdir(parents=True)
+    link.symlink_to(target)
+    with pytest.raises(dw.RefusedChange):
+        dw.check_path(tmp_path, dw.Change("runs/feed-health.json", "new"))
+
+
+def test_p8b_contract_layer1_refuses_a_path_through_a_symlinked_folder(tmp_path: Path) -> None:
+    real = tmp_path / "real-run"
+    (real / "v1").mkdir(parents=True)
+    (real / "v1" / "log.jsonl").write_text("{}\n")
+    (tmp_path / "runs").mkdir()
+    (tmp_path / "runs" / TODAY).symlink_to(real, target_is_directory=True)
+    with pytest.raises(dw.RefusedChange):
+        dw.check_path(tmp_path, dw.Change(f"{RUN}/log.jsonl", "new"))
+
+
+def test_p8b_contract_layer1_refuses_a_non_regular_file(tmp_path: Path) -> None:
+    p = tmp_path / RUN / "log.jsonl"
+    p.parent.mkdir(parents=True)
+    os.mkfifo(p)
+    with pytest.raises(dw.RefusedChange):
+        dw.check_path(tmp_path, dw.Change(f"{RUN}/log.jsonl", "new"))
+
+
+def test_p8b_contract_layer1_size_cap(tmp_path: Path) -> None:
+    at_cap = _put(tmp_path, f"{RUN}/log.jsonl", b"")
+    with at_cap.open("wb") as f:
+        f.truncate(dw.MAX_FILE_BYTES)
+    dw.check_path(tmp_path, dw.Change(f"{RUN}/log.jsonl", "new"))
+    over = _put(tmp_path, f"{RUN}/cost.jsonl", b"")
+    with over.open("wb") as f:
+        f.truncate(dw.MAX_FILE_BYTES + 1)
+    with pytest.raises(dw.RefusedChange):
+        dw.check_path(tmp_path, dw.Change(f"{RUN}/cost.jsonl", "new"))
+
+
+@pytest.mark.parametrize(
+    "rel", [f"artifacts/{TODAY}/v1/{dw.FULL_TEXT_FILE}", f"{RUN}/{dw.FULL_TEXT_FILE}", "notes.txt", ".gitignore"]
+)
+def test_p8b_contract_disallowed_path_in_the_checkout_exits_3(repo: Repo, rel: str) -> None:
+    repo.write_all(today_run_files())
+    repo.write(rel, full_text_json() if rel.endswith(".json") else b"x\n")
+    head, tip, status = repo.head(), repo.remote_tip(), repo.status()
+    assert run_main(repo.main_argv(), Recorder()) == dw.EXIT_REFUSED
+    _assert_nothing_committed(repo, head, tip)
+    assert repo.status() == status
+
+
+def test_p8b_contract_symlink_in_the_checkout_exits_3(repo: Repo) -> None:
+    files = today_run_files()
+    del files[f"{RUN}/summary.txt"]
+    repo.write_all(files)
+    outside = repo.root / "outside.txt"
+    outside.write_text("Run summary.\n")
+    (repo.checkout / RUN / "summary.txt").symlink_to(outside)
+    head, tip = repo.head(), repo.remote_tip()
+    with pytest.raises(dw.RefusedChange):
+        dw.commit_and_push(repo.checkout, repo.artifacts, MESSAGE, Recorder())
+    _assert_nothing_committed(repo, head, tip)
+
+
+def test_p8b_contract_oversized_file_in_the_checkout_exits_3(repo: Repo) -> None:
+    repo.write_all(today_run_files())
+    big = repo.checkout / RUN / "log.jsonl"
+    with big.open("wb") as f:
+        f.truncate(dw.MAX_FILE_BYTES + 1)
+    head, tip = repo.head(), repo.remote_tip()
+    with pytest.raises(dw.RefusedChange):
+        dw.commit_and_push(repo.checkout, repo.artifacts, MESSAGE, Recorder())
+    _assert_nothing_committed(repo, head, tip)
+
+
+def test_p8b_contract_first_refusal_in_path_order_is_named(repo: Repo) -> None:
+    repo.write("zzz.txt", b"z\n")
+    repo.write("aaa.txt", b"a\n")
+    with pytest.raises(dw.RefusedChange) as exc:
+        dw.commit_and_push(repo.checkout, repo.artifacts, MESSAGE, Recorder())
+    assert "aaa.txt" in str(exc.value)
+    assert "zzz.txt" not in str(exc.value)
+
+
+# ==================================================================================================
+# Contract: change rules that hold under any option (new-only files, deletions)
+
+
+@pytest.mark.parametrize(
+    "rel",
+    [f"editions/{TODAY}.v1.json", f"{RUN}/state/fetch.json", f"{RUN}/state/cluster.json", f"{RUN}/state/select.json"],
+)
+def test_p8b_contract_new_only_files_new_is_fine_modified_is_refused(rel: str) -> None:
+    dw.check_change(dw.Change(rel, "new"), None, b"{}")
+    with pytest.raises(dw.RefusedChange):
+        dw.check_change(dw.Change(rel, "modified"), b"{}", b'{"a": 1}')
+    with pytest.raises(dw.RefusedChange):
+        dw.check_change(dw.Change(rel, "modified"), b"{}", b"{}\n")  # even a grown one
+
+
+@pytest.mark.parametrize("rel", [*ALLOWED_PATHS])
+def test_p8b_contract_every_deletion_is_refused(rel: str) -> None:
+    with pytest.raises(dw.RefusedChange):
+        dw.check_change(dw.Change(rel, "deleted"), b"{}\n", None)
+
+
+@pytest.mark.parametrize("rel", ALLOWED_PATHS)
+def test_p8b_contract_any_allowed_new_file_passes_the_change_rules(rel: str) -> None:
+    dw.check_change(dw.Change(rel, "new"), None, b'{"a": 1}\n')
+
+
+# ==================================================================================================
+# Option A (pending the owner's card): grow-only .jsonl and the three replaceable files.
+# If he picks strict add-only, this class is what changes.
+
+
+class TestOptionA:
+    GROW = [f"{RUN}/score.jsonl", f"{RUN}/summary.jsonl", f"{RUN}/log.jsonl", f"{RUN}/cost.jsonl"]
+    REPLACE = ["runs/feed-health.json", f"{RUN}/summary.txt", f"{RUN}/edition.json"]
+
+    @pytest.mark.parametrize("rel", GROW)
+    def test_p8b_option_a_jsonl_may_grow_by_prefix(self, rel: str) -> None:
+        dw.check_change(dw.Change(rel, "modified"), b'{"a": 1}\n', b'{"a": 1}\n{"b": 2}\n')
+
+    @pytest.mark.parametrize("rel", GROW)
+    @pytest.mark.parametrize(
+        ("committed", "new"),
+        [
+            (b'{"a": 1}\n', b'{"a": 1}\n'[:-1]),  # shrunk
+            (b'{"a": 1}\n{"b": 2}\n', b'{"a": 1}\n'),  # line dropped
+            (b'{"a": 1}\n', b'{"a": 2}\n{"b": 2}\n'),  # earlier line changed, then grown
+            (b'{"a": 1}\n', b'{"z": 0}\n{"a": 1}\n'),  # prepended
+            (b'{"a": 1}\n', b'{"a": 1}\n'),  # same bytes are not growth
+        ],
+    )
+    def test_p8b_option_a_jsonl_other_modification_is_refused(self, rel: str, committed: bytes, new: bytes) -> None:
+        with pytest.raises(dw.RefusedChange) as exc:
+            dw.check_change(dw.Change(rel, "modified"), committed, new)
+        assert "not append-only" in str(exc.value)
+
+    @pytest.mark.parametrize("rel", REPLACE)
+    def test_p8b_option_a_replaceable_files_may_be_replaced(self, rel: str) -> None:
+        dw.check_change(dw.Change(rel, "modified"), b'{"old": true, "long": "xxxxxxxx"}', b"{}")
+
+    @pytest.mark.parametrize("rel", REPLACE)
+    def test_p8b_option_a_replaceable_files_still_may_not_be_deleted(self, rel: str) -> None:
+        with pytest.raises(dw.RefusedChange):
+            dw.check_change(dw.Change(rel, "deleted"), b"{}", None)
+
+    def test_p8b_option_a_resumed_run_appends_to_committed_jsonl_and_pushes(self, repo: Repo) -> None:
+        rel = f"{YRUN}/log.jsonl"
+        old = (repo.checkout / rel).read_bytes()
+        grown = old + jsonl({"stage": "summarise", "resumed": True})
+        repo.write(rel, grown)
+        rec = Recorder()
+        result = dw.commit_and_push(repo.checkout, repo.artifacts, MESSAGE, rec)
+        assert result.paths == (rel,)
+        assert repo.remote_blob(rel) == grown
+        _assert_never_forced(rec)
+        _assert_fast_forward_only(repo)
+
+    def test_p8b_option_a_rewritten_jsonl_is_refused_exit_3(self, repo: Repo) -> None:
+        repo.write(f"{YRUN}/log.jsonl", jsonl({"stage": "rewritten"}))
+        head, tip = repo.head(), repo.remote_tip()
+        assert run_main(repo.main_argv(), Recorder()) == dw.EXIT_REFUSED
+        _assert_nothing_committed(repo, head, tip)
+
+    def test_p8b_option_a_feed_health_replaced_alone_needs_no_artifact(self, repo: Repo) -> None:
+        new = json.dumps({SOURCE_NAME: 1, RSS_NAME: 0}).encode()
+        repo.write("runs/feed-health.json", new)
+        result = dw.commit_and_push(repo.checkout, repo.root / "no-such-artifacts", MESSAGE, Recorder())
+        assert result.paths == ("runs/feed-health.json",)
+        assert repo.remote_blob("runs/feed-health.json") == new
+
+    def test_p8b_option_a_retry_replaces_summary_and_edition_of_its_run(self, repo: Repo) -> None:
+        repo.write(f"{YRUN}/summary.txt", b"Run 2026-12-10 v1: retried, 1 story published.\n")
+        repo.write(f"{YRUN}/edition.json", edition_json(YESTERDAY, "Retried summary."))
+        result = dw.commit_and_push(repo.checkout, repo.artifacts, MESSAGE, Recorder())
+        assert result.paths == (f"{YRUN}/edition.json", f"{YRUN}/summary.txt")
+        assert result.sha == repo.remote_tip()
+
+    def test_p8b_option_a_grown_jsonl_is_checked_whole_for_article_text(self, repo: Repo) -> None:
+        rel = f"{YRUN}/log.jsonl"
+        old = (repo.checkout / rel).read_bytes()
+        repo.write(rel, old + jsonl({"sample": " ".join(YWORDS[30:50])}))
+        with pytest.raises(dw.ArticleTextFound):
+            dw.commit_and_push(repo.checkout, repo.artifacts, MESSAGE, Recorder())
+
+
+# ==================================================================================================
+# Contract: preconditions
+
+
+def test_p8b_contract_checkout_must_be_the_top_level(repo: Repo) -> None:
+    repo.write_all(today_run_files())
+    with pytest.raises(dw.UsageError):
+        dw.commit_and_push(repo.checkout / "runs", repo.artifacts, MESSAGE, Recorder())
+    assert repo.staged() == ""
+
+
+def test_p8b_contract_checkout_not_a_repo_is_usage(tmp_path: Path) -> None:
+    plain = tmp_path / "plain"
+    plain.mkdir()
+    with pytest.raises(dw.UsageError):
+        dw.commit_and_push(plain, tmp_path / "artifacts", MESSAGE, Recorder())
+
+
+def test_p8b_contract_other_branch_is_usage(repo: Repo) -> None:
+    git(repo.checkout, "checkout", "-q", "-b", "data-old")
+    repo.write_all(today_run_files())
+    with pytest.raises(dw.UsageError):
+        dw.commit_and_push(repo.checkout, repo.artifacts, MESSAGE, Recorder())
+    assert repo.staged() == ""
+
+
+def test_p8b_contract_detached_head_is_usage(repo: Repo) -> None:
+    git(repo.checkout, "checkout", "-q", "--detach")
+    repo.write_all(today_run_files())
+    with pytest.raises(dw.UsageError):
+        dw.commit_and_push(repo.checkout, repo.artifacts, MESSAGE, Recorder())
+
+
+def test_p8b_contract_branch_is_checked_before_the_index(repo: Repo) -> None:
+    git(repo.checkout, "checkout", "-q", "-b", "main")
+    repo.write("notes.txt", b"x\n")
+    git(repo.checkout, "add", "notes.txt")
+    with pytest.raises(dw.UsageError):
+        dw.commit_and_push(repo.checkout, repo.artifacts, MESSAGE, Recorder())
+
+
+def test_p8b_contract_anything_already_staged_is_refused_and_left_staged(repo: Repo) -> None:
+    files = today_run_files()
+    repo.write_all(files)
+    git(repo.checkout, "add", "--", f"{RUN}/summary.txt")
+    head, tip, staged = repo.head(), repo.remote_tip(), repo.staged()
+    with pytest.raises(dw.RefusedChange):
+        dw.commit_and_push(repo.checkout, repo.artifacts, MESSAGE, Recorder())
+    assert repo.head() == head and repo.remote_tip() == tip
+    assert repo.staged() == staged
+
+
+def test_p8b_contract_unpushed_local_commit_is_refused(repo: Repo) -> None:
+    repo.write(f"{FRUN}/log.jsonl", jsonl({"stage": "fetch"}))
+    git(repo.checkout, "add", "--", f"{FRUN}/log.jsonl")
+    git(repo.checkout, "commit", "-q", "-m", "local only")
+    repo.write_all(today_run_files())
+    head, tip = repo.head(), repo.remote_tip()
+    with pytest.raises(dw.RefusedChange):
+        dw.commit_and_push(repo.checkout, repo.artifacts, MESSAGE, Recorder())
+    _assert_nothing_committed(repo, head, tip)
+
+
+def test_p8b_contract_checkout_behind_the_remote_is_fine(repo: Repo) -> None:
+    competitor = repo.compete(f"runs/{TODAY}/v2/log.jsonl", jsonl({"other": 1}))
+    files = today_run_files()
+    repo.write_all(files)
+    rec = Recorder()
+    result = dw.commit_and_push(repo.checkout, repo.artifacts, MESSAGE, rec)
+    assert result.sha == repo.remote_tip()
+    assert git(repo.origin, "merge-base", "--is-ancestor", competitor, result.sha) == ""
+    assert set(files) <= repo.remote_files()
+    _assert_never_forced(rec)
+    _assert_fast_forward_only(repo)
+
+
+def test_p8b_contract_failed_first_fetch_is_push_failed_and_stages_nothing(repo: Repo) -> None:
+    repo.write_all(today_run_files())
+    git(repo.checkout, "remote", "set-url", "origin", str(repo.root / "missing.git"))
+    head = repo.head()
+    rec = Recorder()
+    with pytest.raises(dw.PushFailed):
+        dw.commit_and_push(repo.checkout, repo.artifacts, MESSAGE, rec)
+    assert repo.head() == head and repo.staged() == ""
+    assert rec.count("push") == 0 and rec.count("add") == 0
+
+
+@pytest.mark.parametrize("message", ["", "   ", "\n\t\n"])
+def test_p8b_contract_empty_message_is_usage(repo: Repo, message: str) -> None:
+    repo.write_all(today_run_files())
+    with pytest.raises(dw.UsageError):
+        dw.commit_and_push(repo.checkout, repo.artifacts, message, Recorder())
+    assert repo.staged() == ""
+
+
+def test_p8b_contract_artifacts_that_is_a_file_is_usage(repo: Repo) -> None:
+    f = repo.root / "artifacts-file"
+    f.write_text("x")
+    repo.write_all(today_run_files())
+    with pytest.raises(dw.UsageError):
+        dw.commit_and_push(repo.checkout, f, MESSAGE, Recorder())
+
+
+def test_p8b_contract_artifacts_inside_the_checkout_is_usage(repo: Repo) -> None:
+    inside = repo.checkout / "artifacts"
+    (inside / TODAY / "v1").mkdir(parents=True)
+    (inside / TODAY / "v1" / dw.FULL_TEXT_FILE).write_bytes(full_text_json())
+    repo.write_all(today_run_files())
+    with pytest.raises(dw.UsageError):
+        dw.commit_and_push(repo.checkout, inside, MESSAGE, Recorder())
+    assert repo.staged() == ""
+
+
+# ==================================================================================================
+# Contract: porcelain classification
+
+
+def test_p8b_contract_classify_nothing_is_empty(repo: Repo) -> None:
+    assert dw.classify(repo.checkout, dw.subprocess_runner) == []
+
+
+def test_p8b_contract_classify_new_modified_deleted_sorted_and_file_by_file(repo: Repo) -> None:
+    files = today_run_files()
+    repo.write_all(files)
+    repo.write("runs/feed-health.json", b"{}")
+    (repo.checkout / f"{YRUN}/summary.txt").unlink()
+    got = dw.classify(repo.checkout, dw.subprocess_runner)
+    expected = [dw.Change(p, "new") for p in files]
+    expected += [dw.Change("runs/feed-health.json", "modified"), dw.Change(f"{YRUN}/summary.txt", "deleted")]
+    assert got == sorted(expected, key=lambda c: c.path)
+
+
+def test_p8b_contract_classify_keeps_odd_names_unquoted(repo: Repo) -> None:
+    repo.write("runs/odd name.txt", b"x")
+    repo.write("runs/café.txt", b"x")
+    repo.write('runs/quo"te.txt', b"x")
+    got = dw.classify(repo.checkout, dw.subprocess_runner)
+    assert {c.path for c in got} == {"runs/odd name.txt", "runs/café.txt", 'runs/quo"te.txt'}
+    assert all(c.kind == "new" for c in got)
+
+
+def test_p8b_contract_classify_refuses_a_staged_entry(repo: Repo) -> None:
+    repo.write(f"{RUN}/log.jsonl", b"{}\n")
+    git(repo.checkout, "add", "--", f"{RUN}/log.jsonl")
+    with pytest.raises(dw.RefusedChange):
+        dw.classify(repo.checkout, dw.subprocess_runner)
+
+
+def test_p8b_contract_classify_refuses_a_type_change(repo: Repo) -> None:
+    rel = "runs/feed-health.json"
+    target = repo.root / "outside.json"
+    target.write_text("{}")
+    (repo.checkout / rel).unlink()
+    (repo.checkout / rel).symlink_to(target)
+    with pytest.raises(dw.RefusedChange):
+        dw.classify(repo.checkout, dw.subprocess_runner)
+
+
+def _canned_status(output: bytes) -> dw.GitRunner:
+    rec = Recorder(
+        lambda _r, args, _c, _s: dw.GitResult(0, output, b"") if subcommand(args) == "status" else None
+    )
+    return rec
+
+
+@pytest.mark.parametrize("code", [b"UU", b"AA", b"DD", b"AU", b"UD", b" T", b"T ", b"M ", b"A ", b"MM", b"R "])
+def test_p8b_contract_classify_refuses_unmerged_typechanged_and_staged_codes(repo: Repo, code: bytes) -> None:
+    with pytest.raises(dw.RefusedChange):
+        dw.classify(repo.checkout, _canned_status(code + b" runs/feed-health.json\0"))
+
+
+def test_p8b_contract_classify_parses_z_output(repo: Repo) -> None:
+    out = b"?? runs/b c.txt\0 M runs/feed-health.json\0 D editions/2026-12-10.v1.json\0?? runs/a\nb.txt\0"
+    got = dw.classify(repo.checkout, _canned_status(out))
+    assert got == [
+        dw.Change("editions/2026-12-10.v1.json", "deleted"),
+        dw.Change("runs/a\nb.txt", "new"),
+        dw.Change("runs/b c.txt", "new"),
+        dw.Change("runs/feed-health.json", "modified"),
+    ]
+
+
+def test_p8b_contract_classify_asks_git_for_the_documented_status(repo: Repo) -> None:
+    rec = Recorder()
+    dw.classify(repo.checkout, rec)
+    statuses = rec.of("status")
+    assert statuses
+    args = statuses[-1]
+    for flag in ("--porcelain=v1", "-z", "--untracked-files=all", "--no-renames"):
+        assert flag in args, args
+
+
+# ==================================================================================================
+# Contract: staged blobs equal the checked bytes
+
+
+def test_p8b_contract_file_changed_between_check_and_add_is_refused_and_unstaged(repo: Repo) -> None:
+    repo.write_all(today_run_files())
+    head, tip = repo.head(), repo.remote_tip()
+
+    def hook(rec: Recorder, args: tuple[str, ...], cwd: Path, stdin: bytes | None) -> dw.GitResult | None:
+        if subcommand(args) == "add" and rec.count("add") == 1:
+            repo.write(f"{RUN}/summary.txt", (copied(30) + "\n").encode())  # swapped in after the check
+        return None
+
+    rec = Recorder(hook)
+    with pytest.raises(dw.RefusedChange):
+        dw.commit_and_push(repo.checkout, repo.artifacts, MESSAGE, rec)
+    _assert_nothing_committed(repo, head, tip)
+    assert rec.count("commit") == 0 and rec.count("push") == 0
+    assert any(subcommand(a) == "reset" for a, _, _ in rec.calls)
+
+
+def test_p8b_contract_extra_path_staged_under_the_writer_is_refused(repo: Repo) -> None:
+    repo.write_all(today_run_files())
+    head, tip = repo.head(), repo.remote_tip()
+
+    def hook(rec: Recorder, args: tuple[str, ...], cwd: Path, stdin: bytes | None) -> dw.GitResult | None:
+        if subcommand(args) == "add" and rec.count("add") == 1:
+            repo.write("notes.txt", b"slipped in\n")
+            git(repo.checkout, "add", "--", "notes.txt")
+        return None
+
+    rec = Recorder(hook)
+    with pytest.raises(dw.RefusedChange):
+        dw.commit_and_push(repo.checkout, repo.artifacts, MESSAGE, rec)
+    assert repo.head() == head and repo.remote_tip() == tip
+    assert rec.count("commit") == 0
+
+
+# ==================================================================================================
+# Contract: rebase conflict, and the re-check after a rebase
+
+
+def test_p8b_contract_rebase_conflict_is_refused_exit_3_and_aborted(repo: Repo) -> None:
+    repo.write_all(today_run_files())
+    competitor: list[str] = []
+
+    def hook(rec: Recorder, args: tuple[str, ...], cwd: Path, stdin: bytes | None) -> dw.GitResult | None:
+        if subcommand(args) == "push" and rec.count("push") == 1:
+            competitor.append(repo.compete(f"{RUN}/summary.txt", b"Another run wrote this summary.\n"))
+        return None
+
+    rec = Recorder(hook)
+    assert run_main(repo.main_argv(), rec) == dw.EXIT_REFUSED
+    assert rec.count("push") == 1
+    assert repo.remote_tip() == competitor[0]
+    assert any(subcommand(a) == "rebase" and "--abort" in a for a, _, _ in rec.calls)
+    gitdir = repo.checkout / ".git"
+    assert not (gitdir / "rebase-merge").exists() and not (gitdir / "rebase-apply").exists()
+    _assert_fast_forward_only(repo)
+
+
+def test_p8b_contract_rebased_commit_failing_the_recheck_is_not_pushed(repo: Repo) -> None:
+    """Our commit holds only a crashed run's log (no artifact needed). Meanwhile another run commits
+    that run's select.json with stories. After the rebase the run has reached full_text and has no
+    artifact, so layer 3 refuses the re-check."""
+    repo.write(f"{FRUN}/log.jsonl", jsonl({"stage": "fetch", "error": "crashed"}))
+    competitor: list[str] = []
+
+    def hook(rec: Recorder, args: tuple[str, ...], cwd: Path, stdin: bytes | None) -> dw.GitResult | None:
+        if subcommand(args) == "push" and rec.count("push") == 1:
+            competitor.append(repo.compete(f"{FRUN}/state/select.json", select_json(1)))
+        return None
+
+    rec = Recorder(hook)
+    with pytest.raises(dw.ArticleTextFound):
+        dw.commit_and_push(repo.checkout, repo.root / "no-such-artifacts", MESSAGE, rec)
+    assert rec.count("push") == 1
+    assert repo.remote_tip() == competitor[0]
+
+
+# ==================================================================================================
+# Contract: the message on stdin, hooks, identity
+
+
+def test_p8b_contract_message_is_passed_on_stdin_never_on_the_command_line(repo: Repo) -> None:
+    repo.write_all(today_run_files())
+    rec = Recorder()
+    result = dw.commit_and_push(repo.checkout, repo.artifacts, MESSAGE, rec)
+    commits = [(a, s) for a, _, s in rec.calls if subcommand(a) == "commit"]
+    assert len(commits) == 1
+    args, stdin = commits[0]
+    assert "-F" in args and args[args.index("-F") + 1] == "-"
+    assert stdin is not None and MESSAGE.strip() in stdin.decode()
+    for a, _, _ in rec.calls:
+        assert not any("not-a-shell" in x or "Second line" in x for x in a), a
+    assert "--amend" not in args and "--no-verify" not in args and "-n" not in args
+    assert git(repo.origin, "log", "-1", "--format=%B", str(result.sha)).strip() == MESSAGE.strip()
+
+
+def test_p8b_contract_hooks_are_not_skipped(repo: Repo) -> None:
+    marker = repo.root / "hook-ran"
+    hook = repo.checkout / ".git" / "hooks" / "pre-commit"
+    hook.write_text(f"#!/bin/sh\necho ran > '{marker}'\n")
+    hook.chmod(0o755)
+    repo.write_all(today_run_files())
+    dw.commit_and_push(repo.checkout, repo.artifacts, MESSAGE, Recorder())
+    assert marker.exists()
+
+
+def test_p8b_contract_commit_uses_the_configured_identity(repo: Repo) -> None:
+    git(repo.checkout, "config", "user.name", "Daily Job")
+    git(repo.checkout, "config", "user.email", "daily@example.test")
+    repo.write_all(today_run_files())
+    result = dw.commit_and_push(repo.checkout, repo.artifacts, MESSAGE, Recorder())
+    who = git(repo.origin, "log", "-1", "--format=%an <%ae>|%cn <%ce>", str(result.sha)).strip()
+    assert who == "Daily Job <daily@example.test>|Daily Job <daily@example.test>"
+
+
+def test_p8b_contract_every_git_call_goes_through_the_runner(repo: Repo, monkeypatch: pytest.MonkeyPatch) -> None:
+    repo.write_all(today_run_files())
+    real_run = subprocess.run
+
+    def no_direct_run(*a: object, **kw: object) -> object:
+        raise AssertionError("the writer ran a subprocess itself")
+
+    def runner(args: Sequence[str], cwd: Path, stdin: bytes | None = None) -> dw.GitResult:
+        done = real_run(["git", *args], cwd=cwd, input=stdin, capture_output=True, check=False)
+        return dw.GitResult(done.returncode, done.stdout, done.stderr)
+
+    monkeypatch.setattr(subprocess, "run", no_direct_run)
+    result = dw.commit_and_push(repo.checkout, repo.artifacts, MESSAGE, runner)
+    monkeypatch.undo()
+    assert result.sha == repo.remote_tip()
+
+
+# ==================================================================================================
+# Contract: subprocess_runner
+
+
+def test_p8b_contract_subprocess_runner_runs_git_in_cwd(repo: Repo) -> None:
+    r = dw.subprocess_runner(["rev-parse", "--show-toplevel"], repo.checkout)
+    assert r.returncode == 0
+    assert Path(r.stdout.decode().strip()).resolve() == repo.checkout.resolve()
+
+
+def test_p8b_contract_subprocess_runner_feeds_stdin(repo: Repo) -> None:
+    data = b"synthetic blob\n"
+    r = dw.subprocess_runner(["hash-object", "--stdin"], repo.checkout, data)
+    assert r.returncode == 0
+    assert r.stdout.decode().strip() == git(repo.checkout, "hash-object", "--stdin", stdin=data).strip()
+
+
+def test_p8b_contract_subprocess_runner_never_raises_on_failure(repo: Repo) -> None:
+    r = dw.subprocess_runner(["cat-file", "blob", "HEAD:no-such-file"], repo.checkout)
+    assert r.returncode != 0
+    assert r.stderr
+
+
+def test_p8b_contract_subprocess_runner_sets_git_terminal_prompt_0(repo: Repo) -> None:
+    r = dw.subprocess_runner(["-c", "alias.showprompt=!printenv GIT_TERMINAL_PROMPT", "showprompt"], repo.checkout)
+    assert r.returncode == 0
+    assert r.stdout.decode().strip() == "0"
+
+
+# ==================================================================================================
+# Contract: CLI, exit codes and console lines
+
+
+def test_p8b_contract_parser_takes_the_three_required_options(tmp_path: Path) -> None:
+    ns = dw.parser().parse_args(["--data", "d", "--artifacts", "a", "--message", "m"])
+    assert str(ns.data) == "d" and str(ns.artifacts) == "a" and ns.message == "m"
+
+
+@pytest.mark.parametrize("drop", ["--data", "--artifacts", "--message"])
+def test_p8b_contract_parser_requires_each_option(drop: str) -> None:
+    argv = {"--data": "d", "--artifacts": "a", "--message": "m"}
+    del argv[drop]
+    with pytest.raises(SystemExit) as exc:
+        dw.parser().parse_args([x for kv in argv.items() for x in kv])
+    assert exc.value.code == 2
+
+
+def test_p8b_contract_cli_exit_0_pushed_with_its_line(repo: Repo, caplog: pytest.LogCaptureFixture) -> None:
+    files = today_run_files()
+    repo.write_all(files)
+    caplog.set_level(logging.DEBUG, logger="pipeline.datawriter")
+    assert run_main(repo.main_argv(), Recorder()) == dw.EXIT_OK
+    tip = repo.remote_tip()
+    m = re.search(r"datawriter: pushed ([0-9a-f]{7,40}) \((\d+) files, (\d+) pushes\)", caplog.text)
+    assert m, caplog.text
+    assert tip.startswith(m.group(1))
+    assert int(m.group(2)) == len(files) and int(m.group(3)) == 1
+
+
+def test_p8b_contract_cli_exit_0_nothing_to_commit(repo: Repo, caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.DEBUG, logger="pipeline.datawriter")
+    rec = Recorder()
+    assert run_main(repo.main_argv(), rec) == dw.EXIT_OK
+    assert "datawriter: nothing to commit" in caplog.text
+    assert rec.count("push") == 0
+
+
+def test_p8b_contract_cli_exit_2_on_missing_arguments(repo: Repo) -> None:
+    assert run_main(["--data", str(repo.checkout)], Recorder()) == dw.EXIT_USAGE
+
+
+def test_p8b_contract_cli_exit_2_on_usage_error(repo: Repo) -> None:
+    git(repo.checkout, "checkout", "-q", "-b", "main")
+    repo.write_all(today_run_files())
+    status = repo.status()
+    assert run_main(repo.main_argv(), Recorder()) == dw.EXIT_USAGE
+    assert run_main(repo.main_argv(message="  "), Recorder()) == dw.EXIT_USAGE
+    assert repo.status() == status
+
+
+def test_p8b_contract_cli_exit_3_with_refused_line(repo: Repo, caplog: pytest.LogCaptureFixture) -> None:
+    repo.write("notes.txt", b"x\n")
+    caplog.set_level(logging.DEBUG, logger="pipeline.datawriter")
+    assert run_main(repo.main_argv(), Recorder()) == dw.EXIT_REFUSED
+    assert "datawriter: refused: notes.txt: " in caplog.text
+
+
+def test_p8b_contract_cli_exit_5_with_push_failed_line(repo: Repo, caplog: pytest.LogCaptureFixture) -> None:
+    repo.write_all(today_run_files())
+    caplog.set_level(logging.DEBUG, logger="pipeline.datawriter")
+    assert run_main(repo.main_argv(), Recorder(fail_pushes())) == dw.EXIT_PUSH_FAILED
+    line = next((ln for ln in caplog.text.splitlines() if "datawriter: push failed after 4 pushes: " in ln), "")
+    assert "synthetic push rejection" in line, caplog.text
+
+
+def test_p8b_contract_cli_exit_1_on_anything_else(repo: Repo) -> None:
+    def broken(args: Sequence[str], cwd: Path, stdin: bytes | None = None) -> dw.GitResult:
+        raise RuntimeError("synthetic runner fault")
+
+    repo.write_all(today_run_files())
+    assert run_main(repo.main_argv(), broken) == dw.EXIT_ERROR
+
+
+def test_p8b_contract_console_never_prints_file_contents(
+    repo: Repo, caplog: pytest.LogCaptureFixture, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo.write_all(today_run_files())
+    caplog.set_level(logging.DEBUG, logger="pipeline.datawriter")
+    assert run_main(repo.main_argv(), Recorder()) == dw.EXIT_OK
+    out = capsys.readouterr()
+    assert_no_page_words(caplog.text + out.out + out.err)
