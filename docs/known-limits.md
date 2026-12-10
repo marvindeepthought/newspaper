@@ -128,10 +128,10 @@
 ## Saved (`app/src/Saved.tsx`, Save on the card in `app/src/Deck.tsx`), added by A3 🆕
 
 - 🆕 Saved's `screen_view` is logged when you leave with Back, carrying the seconds spent there. A visit that ends with the app closed or killed on Saved logs none.
-- 🆕 The deck stays mounted (hidden) under Saved, so its card, side and timers survive the visit; the card's Save state is re-read on return.
+- 🆕 The deck stays mounted (hidden) under Saved, so its card, side and timers survive the visit; the card's Save state is re-read on return. Its timers keep running, so the next `card_advance` `dwell_ms` (and `end_card_shown` `active_seconds`) include time spent on Saved.
 - 🆕 Undo covers the last removal only: a second Remove within 5 seconds makes the first final. Clear all can't be undone; its dialog says so.
 - 🆕 The header holds only the Saved button. The PRD's header date and the Stats button are not built here (Stats is A5's; `header-date` has no owning issue yet).
-- 🆕 `saved.spec.ts` (criteria 17 and 30) finds Save with a non-exact `getByRole("button", { name: "Save" })`, which also matches the header's Saved button, so both tests fail on strict mode and stay pending until the test author fixes them (owner label needed).
+- 🆕 `saved.spec.ts` (criteria 17 and 30) once found Save with a non-exact name that also matched the header's Saved button; the test author added `exact: true` in this PR (owner label needed), so both criteria pass and are off the pending list.
 
 ## Pending list and test engines, added 10 Dec 🆕
 
