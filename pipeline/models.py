@@ -34,6 +34,10 @@ class RunContext(Model):
     pages_dir: Path | None = None  # offline full text (--pages); only read with replies_dir
     health_file: Path | None = None  # per-feed consecutive failure counts (--health)
     dump_dir: Path | None = None  # tests only (--dump-requests): each model request is written here
+    # The run's artifact folder (P5): fetched article text goes here and nowhere under out_dir.
+    # Outside git: /artifacts/ is in .gitignore and the data branch is checked out at ./data/.
+    # None keeps the text in memory only.
+    artifacts_dir: Path | None = None
     out_dir: Path  # run folder: state/, score.jsonl, summary.jsonl, log.jsonl, cost.jsonl
 
 
@@ -91,10 +95,20 @@ class SelectOutput(Model):
     stories: list[Selected] = Field(max_length=20)  # ordered by score, highest first
 
 
+class SourceText(Model):
+    """One source's text for a story (P5): its fetched page, or its RSS text."""
+
+    name: str  # the source's name, as in Selected.sources (summarise quotes it in <source name="...">)
+    url: str  # that source's item URL, as in Selected.sources
+    text: str  # never written under the run folder: article text stays out of git (TDD section 6)
+    from_rss: bool  # True when this is the RSS text, not a fetched page
+
+
 class Body(Model):
     story_id: str
-    text: str
-    from_rss: bool  # True when the full text couldn't be fetched
+    text: str  # every source's text, in Selected.sources order, joined by a blank line
+    from_rss: bool  # True when the full text couldn't be fetched (every source is RSS text)
+    sources: list[SourceText] = Field(min_length=1)  # one per Selected.sources entry, same order
 
 
 class FullTextOutput(Model):
