@@ -6,8 +6,8 @@ amendment locked 8 Dec in docs/decisions.md); pipeline/README.md "Watchdog".
 Entry point. `python -m ops.watchdog --now <ts> --data <dir> --site <base-url>`, as README fixes it
 and O3's `watchdog.yml` will run it at 06:11 and 07:11 IST on hosted runners. The logic lives here,
 in `pipeline/`; `ops/watchdog.py` is a protected path (docs/gates.md G4) and is only a shim that
-calls `main` (`raise SystemExit(main(sys.argv[1:]))`). That shim needs the owner's
-`approved-by-owner` label; until it lands, `python -m pipeline.watchdog` runs the same CLI.
+calls `main` (`raise SystemExit(main(sys.argv[1:]))`), added by the owner's 10 Dec card;
+`python -m pipeline.watchdog` runs the same CLI.
 
 Inputs.
 - `--now <ts>`: the check's clock, ISO time with an offset (no offset is a usage error, exit 2 from
