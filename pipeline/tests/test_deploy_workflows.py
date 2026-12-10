@@ -488,3 +488,123 @@ def test_o4_check_only_comment_job_may_write_pull_requests() -> None:
                 assert re.search(r"pull-requests:\s*write", perms), perms
                 continue
             assert "write" not in perms, f"{name}: job {job_name} has write permissions: {perms}"
+
+
+# --- review follow-up: the base is main, PR code runs only on hosted runners, no cache -----------
+#
+# A same-repo PR may target another agent branch. The deploy job checks out `base.sha` and runs it
+# with CLOUDFLARE_API_TOKEN, so the contract's "main's reviewed code" holds only if the base is
+# main. Two guards: the trigger's `branches:` filter (which, for pull_request, matches the base
+# ref), and the deploy job's own `if:`, next to the secret, so a later edit to the trigger can't
+# silently reopen the hole.
+
+BASE_IS_MAIN = (
+    re.compile(r"github\.event\.pull_request\.base\.ref\s*==\s*'main'"),
+    re.compile(r"'main'\s*==\s*github\.event\.pull_request\.base\.ref"),
+)
+HOSTED_RUNNER = "ubuntu-latest"
+
+
+def sub_block(lines: list[str], key: str) -> list[str] | None:
+    """The first `key:` line among `lines` (any indent) and its children, as [inline, *children]."""
+    rx = re.compile(rf"^\s*[\"']?{re.escape(key)}[\"']?:\s*(.*)$")
+    for i, line in enumerate(lines):
+        m = rx.match(line)
+        if m:
+            return [m.group(1), *child_block(lines, i)]
+    return None
+
+
+def yaml_list(block: list[str]) -> list[str]:
+    """A flow list (`[a, "b"]`), a scalar, or a block list (`- a`), as plain strings."""
+    inline = block[0].strip()
+    if inline:
+        if inline.startswith("[") and inline.endswith("]"):
+            items = [s.strip() for s in inline[1:-1].split(",") if s.strip()]
+        else:
+            items = [inline]
+    else:
+        items = [ln.strip()[2:].strip() for ln in block[1:] if ln.strip().startswith("- ")]
+    return [norm(s) for s in items]
+
+
+def test_o4_check_preview_pull_request_trigger_is_limited_to_main() -> None:
+    wf = load(PREVIEW)
+    on = wf.top_block(r"[\"']?on[\"']?")
+    assert on is not None, f"{PREVIEW}: no on:"
+    on_lines = ["  " + on[0], *on[1:]]
+    pr = sub_block(on_lines, "pull_request")
+    assert pr is not None and not pr[0].strip(), (
+        f"{PREVIEW}: pull_request must be a block with branches: [main], not {on[0]!r}"
+    )
+    pr_lines = pr[1:]
+    assert sub_block(pr_lines, "branches-ignore") is None, f"{PREVIEW}: use branches: [main], not branches-ignore"
+    branches = sub_block(pr_lines, "branches")
+    assert branches is not None, (
+        f"{PREVIEW}: the pull_request trigger has no branches: filter, so a PR based on an agent "
+        "branch runs that branch's unreviewed code with the Cloudflare token"
+    )
+    assert yaml_list(branches) == ["main"], f"{PREVIEW}: pull_request branches must be exactly [main]: {branches}"
+
+
+def test_o4_check_preview_deploy_job_requires_base_ref_main() -> None:
+    wf = load(PREVIEW)
+    cond = job_key(wf.jobs()["deploy"], "if")
+    assert cond is not None, "the deploy job has no if:"
+    c = norm(cond)
+    assert any(rx.search(c) for rx in BASE_IS_MAIN), (
+        f"deploy job if: {cond!r} must also require github.event.pull_request.base.ref == 'main'"
+    )
+    assert SAME_REPO in c, f"deploy job if: {cond!r} lost the same-repo condition"
+    assert "||" not in c, f"deploy job if: {cond!r}: every condition must be required (no ||)"
+
+
+def job_checks_out_only_base(job: list[str]) -> bool:
+    """True if the job checks nothing out, or every checkout is pinned to the PR's base SHA."""
+    for s in steps(job):
+        if not any(re.search(r"uses:\s*actions/checkout@", ln) for ln in s):
+            continue
+        text = " ".join(ln.strip() for ln in s)
+        if not re.search(r"ref:\s*[\"']?\$\{\{\s*github\.event\.pull_request\.base\.sha\s*\}\}", text):
+            return False
+    return True
+
+
+def test_o4_check_preview_build_job_runs_on_hosted_runner() -> None:
+    wf = load(PREVIEW)
+    runs_on = job_key(wf.jobs()["build"], "runs-on")
+    assert runs_on is not None, "the build job has no runs-on:"
+    assert norm(runs_on) == HOSTED_RUNNER, (
+        f"the build job runs the PR's code, so it must run on {HOSTED_RUNNER}, never vars.NEWS_RUNNER "
+        f"(a self-hosted runner would run untrusted code): runs-on: {runs_on!r}"
+    )
+
+
+def test_o4_check_preview_every_job_running_pr_code_is_on_hosted_runner() -> None:
+    wf = load(PREVIEW)
+    for name, job in wf.jobs().items():
+        if job_checks_out_only_base(job):
+            continue
+        runs_on = job_key(job, "runs-on") or ""
+        assert norm(runs_on) == HOSTED_RUNNER, (
+            f"job {name} checks out PR code, so it must run on {HOSTED_RUNNER}: runs-on: {runs_on!r}"
+        )
+        assert "NEWS_RUNNER" not in runs_on and "self-hosted" not in runs_on, runs_on
+
+
+def test_o4_check_preview_secret_job_has_no_cache() -> None:
+    wf = load(PREVIEW)
+    secret_jobs = {n: j for n, j in wf.jobs().items() if any("CLOUDFLARE" in ln for ln in j)}
+    assert "deploy" in secret_jobs, sorted(secret_jobs)
+    for name, job in secret_jobs.items():
+        for s in steps(job):
+            text = "\n".join(s)
+            assert not re.search(r"uses:\s*actions/cache(/\w+)?@", text), (
+                f"job {name} holds the Cloudflare secrets and must not restore a cache: {s[0].strip()}"
+            )
+            if re.search(r"uses:\s*actions/setup-(python|node)@", text):
+                bad = [ln.strip() for ln in s if re.match(r"^\s*cache(-dependency-path)?:", ln)]
+                assert not bad, (
+                    f"job {name} holds the Cloudflare secrets; its {s[0].strip()} must have no cache: "
+                    f"(a PR-scoped cache can be poisoned by the PR's own code): {bad}"
+                )
