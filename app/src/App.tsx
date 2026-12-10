@@ -11,7 +11,7 @@ import type { Edition } from "./edition";
 import { logEvent, setEventEditionDate, type EditionState, type RetryTrigger, type Screen } from "./events";
 import { InstallHint, shouldShowInstallHint } from "./InstallHint";
 import { loadEdition } from "./load";
-import { Saved } from "./Saved";
+import { Saved, screenSeconds } from "./Saved";
 import {
   BEFORE_7_TEXT,
   DELAYED_TEXT,
@@ -60,6 +60,9 @@ class RenderBoundary extends Component<{ onError: (error: unknown) => void; chil
 const errorMessage = (error: unknown): string =>
   (error instanceof Error ? error.message : String(error)).slice(0, 200);
 
+/** Uncaught errors and unhandled rejections logged as client_error per open of the app, so a loop can't flood the store. */
+export const MAX_UNCAUGHT_ERRORS = 10;
+
 /** The position of the last card seen for this edition date, or 1. The
  * synchronous record from rememberPosition() wins, because a card_shown write
  * still in flight when the app closes can be lost; the event log is the fallback. */
@@ -98,7 +101,12 @@ export function App() {
   const retryTimer = useRef<ReturnType<typeof setInterval> | null>(null);
   /** The screen in view; the deck (or its state) stays mounted, hidden, behind Saved and Stats. */
   const [screen, setScreen] = useState<Screen>("deck");
+  /** The screen in view, for the visibilitychange listener (registered once). */
+  const screenRef = useRef<Screen>("deck");
+  /** When the screen in view came into view, or the app last returned to the foreground. */
   const screenSince = useRef(Date.now());
+  /** False while the app is in the background: the deck's dwell time pauses. */
+  const [foreground, setForeground] = useState(true);
   /** Exports made this session, so the end card drops its export line. */
   const [exports, setExports] = useState(0);
   /** The Safari install hint (A6): shown on this open until dismissed. */
@@ -120,20 +128,25 @@ export function App() {
     }
   }
 
-  function openScreen(next: Screen) {
+  /** Logs screen_view for the screen in view, with the seconds since it came into view or the app returned (app/README.md). */
+  function endScreenView() {
+    void logEvent("screen_view", {
+      screen: screenRef.current,
+      seconds: screenSeconds(screenSince.current, Date.now()),
+    }).catch(() => {});
+  }
+
+  /** Moves to another screen; logs screen_view for the one left. */
+  function goTo(next: Screen) {
+    if (screenRef.current === next) return;
+    endScreenView();
+    screenRef.current = next;
     screenSince.current = Date.now();
     setScreen(next);
   }
 
-  /** Back to the deck; logs screen_view for the screen left, with the seconds spent on it. */
-  function closeScreen() {
-    if (screen === "deck") return;
-    void logEvent("screen_view", {
-      screen,
-      seconds: Math.max(0, Math.round((Date.now() - screenSince.current) / 1000)),
-    }).catch(() => {});
-    setScreen("deck");
-  }
+  const openScreen = (next: "saved" | "stats") => goTo(next);
+  const closeScreen = () => goTo("deck");
 
   /** Shows a view. Delayed and Offline retry every 5 minutes while the app is open
    * (PRD section 4.1); every state shown (each retry included) restarts the timer.
@@ -234,17 +247,36 @@ export function App() {
     // A deck open at midnight stays until the app goes to the background and returns.
     const onVisibility = () => {
       if (document.visibilityState === "hidden") {
+        setForeground(false);
+        // The screen in view ends first: both rows take their time when called, so
+        // screen_view never sorts after app_background (activeSeconds skips the gap after it).
+        endScreenView();
         void logEvent("app_background", {
           foreground_seconds: Math.round((Date.now() - foregroundSince.current) / 1000),
-        });
+        }).catch(() => {});
       } else {
         foregroundSince.current = Date.now();
+        screenSince.current = Date.now();
+        setForeground(true);
         void check("return");
       }
     };
+    // PRD 8.1 client_error for errors nothing else catches (render errors go through RenderBoundary).
+    let uncaught = 0;
+    const report = (where: "window" | "promise", error: unknown) => {
+      if (uncaught >= MAX_UNCAUGHT_ERRORS) return;
+      uncaught += 1;
+      void logEvent("client_error", { where, message: errorMessage(error) }).catch(() => {});
+    };
+    const onError = (e: ErrorEvent) => report("window", e.error ?? e.message);
+    const onRejection = (e: PromiseRejectionEvent) => report("promise", e.reason);
     document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("error", onError);
+    window.addEventListener("unhandledrejection", onRejection);
     return () => {
       document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("error", onError);
+      window.removeEventListener("unhandledrejection", onRejection);
       if (retryTimer.current !== null) clearInterval(retryTimer.current);
     };
   }, []);
@@ -284,9 +316,8 @@ export function App() {
       {screen === "saved" && (
         <Saved
           onBack={() => {
-            // Saved logs its own screen_view on Back.
             setSavedRev((n) => n + 1);
-            setScreen("deck");
+            closeScreen();
           }}
         />
       )}
@@ -299,6 +330,7 @@ export function App() {
               edition={view.edition}
               startAt={view.startAt}
               savedRev={savedRev}
+              inView={screen === "deck" && foreground}
               onOpenStats={() => openScreen("stats")}
               exports={exports}
             />

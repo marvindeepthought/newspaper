@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from pipeline import cluster as cluster_stage
 from pipeline import fetch as fetch_stage
+from pipeline import fulltext as fulltext_stage
 from pipeline import score as score_stage
 from pipeline import selection as select_stage
 from pipeline.models import (
@@ -47,14 +48,16 @@ def select(ctx: RunContext, clusters: ClusterOutput, scores: ScoreOutput) -> Sel
     return select_stage.run(ctx, clusters, scores)
 
 
-def full_text(ctx: RunContext, selected: SelectOutput) -> FullTextOutput:
-    """Full text per selected story, robots.txt checked, RSS text on any failure (P5)."""
-    raise NotImplementedError
+def full_text(ctx: RunContext, selected: SelectOutput, clusters: ClusterOutput) -> FullTextOutput:
+    """Full text per selected story, one page each, robots.txt checked, 10 s timeout, no retry,
+    at most 20 pages a run, RSS text on any failure or paywall; the clusters give each source's
+    RSS text (P5)."""
+    return fulltext_stage.run(ctx, selected, clusters)
 
 
-def thin_check(ctx: RunContext, bodies: FullTextOutput) -> ThinOutput:
-    """Skip stories under 40 words of source text (P5)."""
-    raise NotImplementedError
+def thin_check(ctx: RunContext, selected: SelectOutput, bodies: FullTextOutput) -> ThinOutput:
+    """Skip stories under 40 words of source text, one `thin_source` log line each (P5)."""
+    return fulltext_stage.thin(ctx, selected, bodies)
 
 
 def summarise(ctx: RunContext, selected: SelectOutput, bodies: FullTextOutput, thin: ThinOutput) -> SummariseOutput:

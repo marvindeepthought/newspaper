@@ -71,9 +71,21 @@ export interface DeckProps {
   onOpenStats?: () => void;
   /** Exports made this session; a change hides the export line. */
   exports?: number;
+  /** False while Saved or Stats covers the deck or the app is in the background: dwell time pauses. */
+  inView?: boolean;
 }
 
-export function Deck({ edition, startAt, savedRev = 0, onOpenStats, exports = 0 }: DeckProps) {
+/** Time a card has been in view: `ms` banked so far, plus the run since `since` while in view. */
+interface Dwell {
+  ms: number;
+  since: number | null;
+}
+
+export function dwellMs(d: Dwell, now: number): number {
+  return d.ms + (d.since === null ? 0 : Math.max(0, now - d.since));
+}
+
+export function Deck({ edition, startAt, savedRev = 0, onOpenStats, exports = 0, inView = true }: DeckProps) {
   throwIfForcedRenderError();
   const total = edition.stories.length;
   /** 1 to total are cards; total + 1 is the end card. */
@@ -82,7 +94,8 @@ export function Deck({ edition, startAt, savedRev = 0, onOpenStats, exports = 0 
   // The deck shows once the opening card's card_shown is stored, so a visible
   // card always has its event (criterion 19); later cards log as they show.
   const [ready, setReady] = useState(false);
-  const shownAt = useRef(Date.now());
+  const dwell = useRef<Dwell>({ ms: 0, since: inView ? Date.now() : null });
+  const inViewRef = useRef(inView);
   const flipped = useRef(false);
   const pointer = useRef<{ x: number; y: number; left: number; width: number } | null>(null);
   /** Days since the last export while the end card shows the export line, else null. */
@@ -108,8 +121,15 @@ export function Deck({ edition, startAt, savedRev = 0, onOpenStats, exports = 0 
   // A different card starts unknown, so a tap before its read can't act on the last card's state.
   useEffect(() => setSaved(null), [story]);
 
+  // Pause and resume the card's dwell time as the deck leaves and comes back into view.
   useEffect(() => {
-    shownAt.current = Date.now();
+    inViewRef.current = inView;
+    const now = Date.now();
+    dwell.current = { ms: dwellMs(dwell.current, now), since: inView ? now : null };
+  }, [inView]);
+
+  useEffect(() => {
+    dwell.current = { ms: 0, since: inViewRef.current ? Date.now() : null };
     flipped.current = false;
     if (!story) return;
     void logEvent("card_shown", {
@@ -166,7 +186,7 @@ export function Deck({ edition, startAt, savedRev = 0, onOpenStats, exports = 0 
       story_id: story.id,
       from_position: position,
       method,
-      dwell_ms: Date.now() - shownAt.current,
+      dwell_ms: dwellMs(dwell.current, Date.now()),
       flipped: flipped.current,
     });
     // Recorded here, not in the effect: Preact runs effects after paint, so an

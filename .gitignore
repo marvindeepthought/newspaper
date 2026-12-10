@@ -13,3 +13,5 @@ app/playwright-report/
 .ruff_cache/
 .pytest_cache/
 /node_modules
+# Fetched article text (P5): the run's artifact folder, never committed (the repo is public)
+/artifacts/
