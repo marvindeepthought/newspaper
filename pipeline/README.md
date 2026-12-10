@@ -105,3 +105,67 @@ The workflow copies `summary.txt` to the run's summary page, which GitHub's fail
 - Before 07:11 IST: exit 1 with `missing-run <date>` if no `runs/<date>/v*/` folder exists.
 - From 07:11 IST: also exit 1 with `missing-edition <date>` if the edition is not live, meaning the URL doesn't return a JSON edition whose `edition_date` is today.
 - Otherwise exit 0 with `ok <date>`. It prints one line on stdout either way.
+
+## Deploy workflows (issue O4) 🆕
+
+🆕 Step-0 contract for `deploy-app.yml` and `preview.yml` (TDD §3, §6, §9, §13; decisions.md 10 Dec: workflows call `python -m pipeline.deploy`, wrangler pinned through npx, the whole deploy refused if a newest edition is invalid). The workflow files themselves land in O4's step 3 under `approved-by-owner` (`.github/` is protected, G4). The helpers are `pipeline/preview.py` (stub until step 3; its docstring is the unit contract).
+
+### Shared settings
+
+| Setting | Value | Where it comes from |
+| --- | --- | --- |
+| Production concurrency group | `pages-production`, `cancel-in-progress: false` | Literal in `deploy-app.yml` and O2's `daily.yml`, the only two workflows that deploy to production (TDD §6). Never cancel a running publish |
+| Preview concurrency group | `preview-${{ github.event.pull_request.number }}`, `cancel-in-progress: true` | `preview.yml` only; a new push replaces an older preview build of the same PR. Previews never join `pages-production`, so a PR can't delay the morning edition |
+| Pages project name | `${{ vars.PAGES_PROJECT }}`, passed as `--project` | Repo variable (not a secret; it is the public `<project>.pages.dev` name). **The owner creates the project and sets this variable** (G7, O1b). Both workflows fail in their first step, before any build, with `PAGES_PROJECT is not set` when it is empty |
+| Runner | `${{ vars.NEWS_RUNNER \|\| 'ubuntu-latest' }}` | TDD §6 (each workflow reads its runner from `NEWS_RUNNER`); falls back to hosted |
+| Token permissions | `contents: read` at the top; `pull-requests: write` only on the preview's comment job | |
+| Actions | pinned to commit SHAs, as in `ci.yml` (`checkout` with `persist-credentials: false`, `setup-python` 3.12, `setup-node` 22) | |
+| Wrangler | never named in a workflow; `pipeline.deploy` runs `npx --yes wrangler@<WRANGLER_VERSION>` | decisions.md 10 Dec |
+
+Secrets, both workflows: `CLOUDFLARE_API_TOKEN` (Account, Cloudflare Pages, Edit) and `CLOUDFLARE_ACCOUNT_ID`, **repo** secrets (TDD §13; `secrets-check.yml` reports them), set as `env:` on the single deploy step only, never on a build step. Neither workflow names `ANTHROPIC_API_KEY` or `ANTHROPIC_API_KEY_DEV` (the guard's check), and neither uses an environment.
+
+### `deploy-app.yml`
+
+- **Trigger:** `push` to `main` with `paths: ["app/**"]` (TDD §6: a merge that touches `app/`; also what makes a revert of an app PR redeploy, docs/rollback.md). No `workflow_dispatch`, no other event. A merge that changes only `pipeline/deploy.py` redeploys at the next daily run, not here.
+- **Job** `deploy` (timeout 15 minutes, group `pages-production`):
+  1. Fail if `vars.PAGES_PROJECT` is empty.
+  2. Check out `main` at the pushed SHA; install `requirements-ci.txt` with `--require-hashes`; `cd app && npm ci && npm run build` (writes `app/dist/`).
+  3. Find the `data` branch: `git ls-remote --exit-code --heads origin data`. Exit 2 (no such branch, before the first edition) ends the job green with the summary line `deploy-app: no data branch yet, nothing deployed`. Any other non-zero exit fails the job. Otherwise check it out at `./data/` (`ref: data`, depth 1, `persist-credentials: false`).
+  4. Deploy, the step with the two secrets:
+
+         python -m pipeline.deploy --app-dist app/dist --editions data/editions \
+             --out "$RUNNER_TEMP/site" --project "$PAGES_PROJECT" --branch main --production
+
+     Never `--allow-no-editions`: a `data` branch with no edition files (exit 3) fails the job loudly, because a production deploy replaces the whole site. Exit 3 from an invalid newest edition also fails it, and nothing is uploaded (decisions.md 10 Dec). Exits 4 and 5 fail it.
+  5. Append the deployment URL (the command's last stdout line) to `$GITHUB_STEP_SUMMARY`.
+
+### `preview.yml`
+
+- **Trigger:** `pull_request` (types `opened`, `synchronize`, `reopened`) with `paths: ["app/**"]`. Never `pull_request_target`, which would hand secrets to the PR's code (TDD §9).
+- **Same-repo PRs only.** Every job has `if: github.event.pull_request.head.repo.full_name == github.repository`. GitHub gives fork PRs no secrets anyway; the condition makes a fork PR skip the preview instead of failing on a missing token. A fork PR gets no preview and no comment; its app checks still run in `ci.yml`.
+- **The PR's code never sees the token.** Agent PRs come from this repo, so their code would get secrets in any job that has them. So:
+  1. Job `build` (no secrets, `contents: read`, timeout 15 minutes): check out the PR head; `cd app && npm ci && npm run build`; upload `app/dist/` as artifact `preview-dist` (1-day retention).
+  2. Job `deploy` (needs `build`; the two secrets on its deploy step; timeout 10 minutes): check out the PR's **base** SHA (`github.event.pull_request.base.sha`, so `pipeline/` is main's reviewed code, not the PR's); install `requirements-ci.txt`; download `preview-dist` to `$RUNNER_TEMP/dist`; then:
+
+         BRANCH="$(python -m pipeline.preview branch --pr "$PR_NUMBER")"
+         python -m pipeline.preview sample-editions --now "$(date -u +%Y-%m-%dT%H:%M:%S+00:00)" \
+             --out "$RUNNER_TEMP/editions"
+         python -m pipeline.deploy --app-dist "$RUNNER_TEMP/dist" --editions "$RUNNER_TEMP/editions" \
+             --out "$RUNNER_TEMP/site" --project "$PAGES_PROJECT" --branch "$BRANCH"
+
+     `PR_NUMBER` is `github.event.pull_request.number`, passed through `env:` (never interpolated into the script). Never `--production`.
+  3. Job `comment` (needs `deploy`; `pull-requests: write`; no Cloudflare secrets): writes the URL to the job summary and posts one PR comment, edited in place on later pushes (found by the marker `<!-- preview-link -->`), with the deployment URL, the branch alias `https://<branch>.<project>.pages.dev`, the head SHA, and the line "Sample news only; opens after 7:00 AM IST".
+- **Preview branch name:** `pr-<number>` from `pipeline.preview.preview_branch`, only ever from the PR number (never the head ref, which a fork can name `main`). It always matches `^pr-[1-9][0-9]*$`, so it can't be `main`; and `pipeline.deploy` refuses `--branch main` without `--production` (exit 2), so there are two guards.
+- **Sample edition:** made at deploy time by `python -m pipeline.preview sample-editions`: synthetic stories (headlines start `Sample:`, links on `example.com`), one `<date>.v1.json` per IST date for 7 days from the deploy's date, because the app shows only today's IST edition. Never the `data` branch, never fetched text, never a recorded reply.
+
+### Where the checks live
+
+- `pipeline/tests/test_preview.py`: unit tests of `pipeline/preview.py` (branch names, sample editions valid under `pipeline.deploy.check_edition`, CLI exits).
+- `pipeline/tests/test_deploy_workflows.py`: the criterion "check", reading `.github/workflows/deploy-app.yml` and `preview.yml` as text (no YAML library is in the lockfile, and adding one is a dependency change): `deploy-app.yml`'s concurrency group is `pages-production` with `cancel-in-progress: false`, and equals `daily.yml`'s once that file exists (O2 builds it; a plain `if` on the file, no skip marker); `preview.yml` has no `--production`, no `--branch main`, takes `--branch` only from `pipeline.preview branch`, has no `pull_request_target`, and carries the same-repo condition; neither names an Anthropic key. Not in `tests/acceptance/` or `ops/` (protected). These go red in step 1 and stay red until the workflow files land in step 3.
+- The criterion "dry run" (an app PR gets a preview link) can only run after O4 merges, on a later PR that touches `app/`, with the project, variable and secrets in place. It is O1b's O1-2.
+
+### Limits (go to `docs/known-limits.md` in step 3)
+
+- GitHub keeps one running and one pending run per concurrency group; a newer pending run cancels the older pending one. If an app merge queues behind a running deploy while the 5:07 run is already pending, that run is cancelled; the 6:07 retry and the watchdog cover it.
+- A preview opened before 7:00 AM IST shows "Next edition at 7 AM" (the app's rule); one older than 7 days shows "Delayed". Push again to refresh it.
+- Preview URLs are public, as TDD §3 says; they hold only sample news. Old preview deployments stay in Cloudflare until deleted (deleting is G11).
