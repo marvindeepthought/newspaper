@@ -4,6 +4,7 @@ Order: fetch → cluster → score → select → full_text → thin_check → s
 """
 from __future__ import annotations
 
+from pipeline import assemble as assemble_stage
 from pipeline import cluster as cluster_stage
 from pipeline import fetch as fetch_stage
 from pipeline import fulltext as fulltext_stage
@@ -69,10 +70,14 @@ def summarise(ctx: RunContext, selected: SelectOutput, bodies: FullTextOutput, t
 
 
 def validate(ctx: RunContext, selected: SelectOutput, summaries: SummariseOutput) -> ValidateOutput:
-    """Assemble the edition file in code and check it against the schema (P7)."""
-    raise NotImplementedError
+    """Assemble the edition file in code (ids, sources, links and order from select; texts from
+    summarise) and check it against the schema plus the link checks: source scheme and host in the
+    feed list, id = story id of the first source. Any error fails the whole edition. Writes
+    `edition.json` only when valid with at least one story (P7)."""
+    return assemble_stage.run(ctx, selected, summaries)
 
 
 def publish(ctx: RunContext, validated: ValidateOutput) -> PublishOutput:
-    """Write data/editions/<date>.v<version>.json; refuses when errors or zero stories (P7)."""
-    raise NotImplementedError
+    """Write <editions>/<date>.v<version>.json, never over an existing file; nothing without
+    `--editions`; refuses (`PublishRefused`) when there are errors or zero stories (P7)."""
+    return assemble_stage.publish(ctx, validated)
