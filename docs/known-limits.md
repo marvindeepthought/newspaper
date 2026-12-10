@@ -85,7 +85,7 @@
 - 🆕 `storage.ts` has persistence and the storage report since A4; saved-list and export functions arrive with A3 and A5.
 - End-to-end tests ran on Chromium only in the agents' cloud session; CI runs the configured browsers.
 - `npm audit` reports moderate advisories in build-time glob/minimatch pulled in by workbox-build; nothing ships to the phone. Revisit when vite-plugin-pwa updates.
-- 🆕 The `persist()` answer is logged once as `storage_persist` {granted} (his 9 Dec card; A4). Two tabs opened at the same moment on first run could each log it once; harmless for stats.
+- 🆕 The `persist()` answer is logged once as `storage_persist` {granted} (his 9 Dec card; A4). Two tabs opened at the same moment on first run could each log it once; harmless for stats. 🆕 It is asked only after `app_open` is logged, because `first_run` is decided by an empty events store and an early `storage_persist` row made it false (reviewer, 10 Dec; `app/tests/e2e/a4-persist-order.spec.ts`).
 
 ## Usage analysis (`pipeline/analysis/`), added by P10 🆕
 
