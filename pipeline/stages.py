@@ -9,6 +9,7 @@ from pipeline import fetch as fetch_stage
 from pipeline import fulltext as fulltext_stage
 from pipeline import score as score_stage
 from pipeline import selection as select_stage
+from pipeline import summarise as summarise_stage
 from pipeline.models import (
     ClusterOutput,
     FetchOutput,
@@ -61,8 +62,10 @@ def thin_check(ctx: RunContext, selected: SelectOutput, bodies: FullTextOutput) 
 
 
 def summarise(ctx: RunContext, selected: SelectOutput, bodies: FullTextOutput, thin: ThinOutput) -> SummariseOutput:
-    """Headline, summary and why per kept story, with yesterday's headlines as context (P6)."""
-    raise NotImplementedError
+    """Headline, summary and why per kept story, one call each from its tagged source blocks, with
+    yesterday's headlines as hidden context; why is null on thin stories; a story whose reply fails
+    twice is dropped with a `summary_failed` log line; the number check only logs (P6)."""
+    return summarise_stage.run(ctx, selected, bodies, thin)
 
 
 def validate(ctx: RunContext, selected: SelectOutput, summaries: SummariseOutput) -> ValidateOutput:
