@@ -2,7 +2,8 @@
 
 Issue P1 builds the parts fetch needs: the edition date from `--now`, version 1 in `--out`,
 fetch's state file, `--kill-after`, and the exit-1 `error:` line in `summary.txt` for any
-failure. P2 adds cluster and its state file, and `--dump-requests`. Later stages raise
+failure. P2 adds cluster and its state file, and `--dump-requests`. P3 adds score, whose
+`score.jsonl` lines are its resume state. Later stages raise
 NotImplementedError until their issues land, so a full run ends `error: NotImplementedError: ...`
 (exit 1). `--rerun` and `--from` arrive with P8;
 the other alerts (exits 2 to 6) with P7 and P9.
@@ -93,8 +94,9 @@ def run_stages(ctx: RunContext, kill_after: str | None = None) -> int:
         clusters = stages.cluster(ctx, fetched)
         _write_state(ctx, "cluster", clusters)
     _checkpoint("cluster", kill_after)
-    stages.score(ctx, clusters)  # raises NotImplementedError until P3
-    raise NotImplementedError("stages after score arrive with P3 to P8")
+    stages.score(ctx, clusters)  # score.jsonl is its resume state: a restart scores only what is left
+    _checkpoint("score", kill_after)
+    raise NotImplementedError("stages after score arrive with P4 to P8")
 
 
 def write_summary(out_dir: Path, line: str) -> None:

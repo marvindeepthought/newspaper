@@ -385,7 +385,16 @@ def test_runner_writes_cluster_state_and_reuses_it_on_restart(tmp_path: Path) ->
     assert ClusterOutput.model_validate_json((out / "state" / "cluster.json").read_text()) == state
     assert len((out / "cost.jsonl").read_text().splitlines()) == 1
 
-    assert main(argv[:-2]) == 1  # a full run now stops at score, the next unbuilt stage
+    # P3: a full run now scores, so it needs a score reply, and stops at select, the next unbuilt stage.
+    scores = {"scores": [{"cluster_id": cl.id, "topic": "India", "score": 7, "excluded": False,
+                          "reason": "7 to 8: synthetic", "continues": None, "new_fact": None}
+                         for cl in state.clusters]}
+    (replies / "score-0.json").write_text(json.dumps({
+        "prompt_version": "score_v1", "model": "claude-haiku-5-5", "request_id": "req_score_0",
+        "response": {"content": [{"type": "text", "text": json.dumps(scores)}], "stop_reason": "end_turn",
+                     "usage": {"input_tokens": 10, "output_tokens": 5}},
+    }))
+    assert main(argv[:-2]) == 1
     assert (out / "summary.txt").read_text().startswith("error: NotImplementedError")
 
 

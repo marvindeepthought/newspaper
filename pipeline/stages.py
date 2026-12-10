@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from pipeline import cluster as cluster_stage
 from pipeline import fetch as fetch_stage
+from pipeline import score as score_stage
 from pipeline.models import (
     ClusterOutput,
     FetchOutput,
@@ -34,8 +35,9 @@ def cluster(ctx: RunContext, fetched: FetchOutput) -> ClusterOutput:
 
 
 def score(ctx: RunContext, clusters: ClusterOutput) -> ScoreOutput:
-    """Topic, score 0 to 10, excluded flag and reason per cluster, in batches of about 15 (P3)."""
-    raise NotImplementedError
+    """Topic, score 0 to 10, excluded flag and reason per cluster, in batches of 15, with
+    yesterday's stories as hidden context for continuing stories (P3)."""
+    return score_stage.run(ctx, clusters)
 
 
 def select(ctx: RunContext, clusters: ClusterOutput, scores: ScoreOutput) -> SelectOutput:

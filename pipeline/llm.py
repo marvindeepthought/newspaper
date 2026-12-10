@@ -1,4 +1,4 @@
-"""Shared plumbing for the model steps (cluster now; score and summarise later). TDD section 7.
+"""Shared plumbing for the model steps (cluster and score now; summarise later). TDD section 7.
 
 - `MODEL`: the one model id every step uses (Locked: Claude Haiku 5.5 for all model steps).
   Its price lives in `config/prices.toml`; the meter refuses a model with no price entry.
