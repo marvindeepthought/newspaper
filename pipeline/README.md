@@ -20,12 +20,13 @@ python -m pipeline run --now <ts> --feeds <dir> --out <dir> [--sources <file>] [
 | `--health <file>` | Per-feed consecutive failure counts, `{"<source id>": <count>}`, read and rewritten by the run (`data/runs/feed-health.json` in production). Missing file means all zero. Without the flag nothing is persisted, so source-down never fires. |
 | `--rerun` | Without it `--out` is the run's folder and its name gives the version: `v<n>` (n >= 1) is version n (so a crashed rerun's `v2/` resumes with `--out .../v2/`), any other name is version 1. With it, `--out` names the latest version's folder (`.../v<n>/`); the run writes `.../v<n+1>/`, copying the reused state (fetch, cluster and score by default) into its own folder and redoing select onward. The edition date always comes from `--now`; when the folder above `--out` is named `YYYY-MM-DD` and `--now`'s IST date differs, a `--rerun` or a plain run into `v<n>` is refused before anything is written (`error: RerunError: ...`, exit 1). |
 | `--from <stage>` | With `--rerun`: redo from this stage instead. |
+| `--month-costs <dir>` | 🆕 (O5) Repeatable. More folders whose `cost.jsonl` files (any depth) count toward the month cap, besides `<out>/../../`: the dev-run artifacts fetched by `python -m pipeline.devcost fetch` (both jobs), and `data/runs/` when the run is a dev run. A file reached twice is counted once; a missing folder counts 0. |
 | `--dump-requests <dir>` | Tests only: write each model request there (see Recorded replies). |
 | `--kill-after <stage>` | Tests only: stop right after this stage as a crash would, with exit code 9 and no `summary.txt`, to test resume. |
 
 **Published** means `<editions>/<date>.v<version>.json` exists. Committing it and deploying the site are the workflow's steps after the run, not the CLI's. `edition.json` in the run folder is written only when validate passes with at least one story.
 
-**Meter** (TDD §7). It charges the run cap from this run's `cost.jsonl`, and the month cap from every `cost.jsonl` under `<out>/../../` (the runs folder) whose calls fall in the current UTC calendar month (by each line's `at` time), to match the Console. It reserves before each call from a local token estimate and records the reply's real usage.
+**Meter** (TDD §7). It charges the run cap from this run's `cost.jsonl`, and the month cap from every `cost.jsonl` under `<out>/../../` (the runs folder) whose calls fall in the current UTC calendar month (by each line's `at` time), 🆕 plus every `cost.jsonl` under each `--month-costs` folder (O5), to match the Console. It reserves before each call from a local token estimate and records the reply's real usage.
 
 Stage names, in order: `fetch`, `cluster`, `score`, `select`, `full_text`, `thin_check`, `summarise`, `validate`, `publish`. Each is a typed function in `pipeline/stages.py` taking and returning the pydantic models in `pipeline/models.py`.
 
@@ -105,3 +106,34 @@ The workflow copies `summary.txt` to the run's summary page, which GitHub's fail
 - Before 07:11 IST: exit 1 with `missing-run <date>` if no `runs/<date>/v*/` folder exists.
 - From 07:11 IST: also exit 1 with `missing-edition <date>` if the edition is not live, meaning the URL doesn't return a JSON edition whose `edition_date` is today.
 - Otherwise exit 0 with `ok <date>`. It prints one line on stdout either way.
+
+## Dev runs (`dev-run.yml`), issue O5
+
+🆕 Contract for the workflow (TDD §3 "Dev", §6, §7 step 2, §13). The workflow file itself is written in O5's step 3 under the owner's `approved-by-owner` label (`.github/` is protected, gates.md G4); its checks live in `tests/workflows/test_dev_run.py`. Started only by the owner (G10).
+
+**Trigger:** `workflow_dispatch` only, from any branch (GitHub's "Use workflow from" picker is the branch input; the job checks out that ref). Never `push`, `pull_request`, `schedule` or `workflow_run`.
+
+**Inputs:**
+
+| Input | Type | Meaning |
+| --- | --- | --- |
+| `target` | choice `pipeline` (default) or `eval` | `pipeline`: `python -m pipeline run` on today's live feeds with the test key. `eval`: the E1a harness in `pipeline/eval/` (`python -m pipeline.eval ...`, its CLI is E1a's contract); until E1a merges, `eval` fails at once with exit 1 and no model call. |
+| `now` | string, optional | `--now` for the run, ISO time with offset; empty means the job's start time in IST. |
+
+**Secrets:** only `secrets.ANTHROPIC_API_KEY_DEV` (the test key, workspace `newspaper-dev`) and `secrets.GITHUB_TOKEN`. No `environment:` (the live key's `production` environment is never named), no `secrets: inherit`, no `toJSON(secrets)`, no Cloudflare secret. `permissions:` exactly `contents: read` and `actions: read` (the second for listing and downloading earlier dev artifacts). Every checkout uses `persist-credentials: false`. How the test key reaches the meter is open (owner's card): the meter reads only the variable `ANTHROPIC_API_KEY`, but the guard fails any workflow other than `daily.yml` and `secrets-check.yml` whose text names `ANTHROPIC_API_KEY` (`ops/guard_cli.py`, `LIVE_KEY`), so `env: ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY_DEV }}` is refused. Recommended: the meter also accepts `ANTHROPIC_API_KEY_DEV` when `ANTHROPIC_API_KEY` is unset (both set → `MeterError`), and dev-run.yml sets only `ANTHROPIC_API_KEY_DEV`.
+
+**Steps, in order:** check out the branch; check out the `data` branch read-only at `./data/`; install with `pip install --require-hashes -r requirements-ci.txt`; `python -m pipeline.devcost fetch --now <now> --out dev-costs/` (env `GITHUB_TOKEN`, `GITHUB_REPOSITORY`); run the target with `--out dev/runs/<date>/v1/ --feeds dev/feeds/ --editions dev/editions/` (a copy of `data/editions/`, so publish never writes into the `data` checkout) `--month-costs dev-costs/ --month-costs data/runs/`, no `--health`; then the uploads below, each `if: always()`; then `summary.txt` to the step summary. `timeout-minutes: 45`; `concurrency: group: dev-run, cancel-in-progress: false`, so dev runs never overlap and each sees the previous one's cost artifact.
+
+**Artifacts:**
+
+| Name | Holds | Retention |
+| --- | --- | --- |
+| `dev-cost-<run_attempt>` | `dev/runs/<date>/v1/cost.jsonl` (and an eval's `cost.jsonl`); uploaded even when the run fails, is cancelled or times out | 90 days (at least 35, so a whole month stays readable for the month cap) |
+| `dev-run-<run_attempt>` | the run folder without `cost.jsonl`: `state/`, `score.jsonl`, `summary.jsonl`, `log.jsonl`, `edition.json`, `summary.txt`; for `eval`, its `eval/results/` file | 30 days |
+| `dev-recordings-<run_attempt>` | recorded replies in the format of "Recorded replies" above, when the run wrote any (the recorder is R1's; `if-no-files-found: ignore`) | 30 days |
+
+Never uploaded: fetched article text (`artifacts/`), `--dump-requests` output, the `dev-costs/` and `data/` folders. Artifacts in a public repo can be downloaded by any signed-in GitHub user.
+
+**Never deploys:** no `python -m pipeline.deploy`, no `wrangler`, no Cloudflare secret or host, no `git push`, no write permission. The edition goes only into the `dev-run-<n>` artifact.
+
+**Month cap:** month = the `data` branch's prod rows + earlier dev runs' `dev-cost-*` artifacts + this run's rows, by UTC month, against $15 (pipeline/devcost.py). The same `devcost fetch` step and `--month-costs dev-costs/` go into `daily.yml` (O2), with `actions: read`.

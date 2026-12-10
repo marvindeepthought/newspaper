@@ -32,7 +32,9 @@ Caps
 * Run: the sum of `usd` in `<out_dir>/cost.jsonl` (this run version's folder).
 * Month: the sum of `usd` over every `cost.jsonl` under `<out_dir>/../../` (the runs folder,
   `data/runs/` in production, every date and version) whose row's `at` falls in the same UTC
-  calendar month as `clock()`, to match the Console. Dev-run artifacts are O5's job, not H5's.
+  calendar month as `clock()`, to match the Console. O5: plus every `cost.jsonl` under each of
+  `extra_cost_roots` (dev-run artifacts fetched by `python -m pipeline.devcost fetch`, and the
+  `data` branch's `runs/` when the run itself is a dev run); pipeline/devcost.py.
 * A row in any cost.jsonl that doesn't parse, or whose `usd` is negative, nan or infinite, makes
   the meter refuse (`MeterError`): it fails closed rather than under-count.
 * The CLI turns `CostCapError` into exit code 2 with `str(error)` as `summary.txt`
@@ -65,7 +67,7 @@ import math
 import os
 import threading
 import tomllib
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -515,9 +517,13 @@ class Meter:
         run_cap: float = RUN_CAP_USD,
         month_cap: float = MONTH_CAP_USD,
         request_token_cap: int = REQUEST_TOKEN_CAP,
+        extra_cost_roots: Sequence[Path] = (),
     ) -> None:
         """`out_dir` is the run folder (`.../runs/<date>/v<n>/`); `clock` returns an aware datetime
-        and sets each row's `at` and the month the month cap counts."""
+        and sets each row's `at` and the month the month cap counts. `extra_cost_roots` (issue O5)
+        are more folders whose `cost.jsonl` files count toward the month cap: the dev artifacts
+        fetched by `python -m pipeline.devcost fetch`, and in dev-run.yml the `data` branch's
+        `runs/` (pipeline/devcost.py, "How the total combines")."""
         self.out_dir = out_dir
         self.prices = prices
         self.transport = transport
@@ -525,6 +531,7 @@ class Meter:
         self.run_cap = run_cap
         self.month_cap = month_cap
         self.request_token_cap = request_token_cap
+        self.extra_cost_roots = tuple(extra_cost_roots)
         self._lock = threading.Lock()
         self._open: dict[int, Reservation] = {}
         self._next_id = 1
@@ -553,7 +560,12 @@ class Meter:
 
     def month_spent(self) -> float:
         """Sum of `usd` over `<out_dir>/../../**/cost.jsonl` rows whose `at` is in clock()'s UTC
-        month. Bad row → MeterError."""
+        month. Bad row → MeterError. With `extra_cost_roots` (O5), the same sum also over every
+        `cost.jsonl` under each extra root, each file counted once: `devcost.month_usd`."""
+        if self.extra_cost_roots:
+            from pipeline.devcost import month_usd  # imported here: devcost imports this module
+
+            return month_usd([self.out_dir.parent.parent, *self.extra_cost_roots], self.clock())
         now = self.clock().astimezone(UTC)
         total = 0.0
         for path in sorted(self.out_dir.parent.parent.rglob("cost.jsonl")):
