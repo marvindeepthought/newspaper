@@ -271,6 +271,7 @@
 - 🆕 **The 6:07 "already live" check is the workflow's.** The retry is the same command with the same `--out`; after publishing it makes no model call, leaves the published file as it is and writes the summary line again. Deciding not to run at all because today's edition is already live is left to the workflow issue (O-issues), not the CLI.
 - 🆕 **Source-down was not detected** until P9: `finish` wrote `ok <n> stories` for 5 or more stories whatever the feed health counts said. Closed by P9 (section below).
 - 🆕 **`log.jsonl` rows are copied as raw lines,** in order, chosen by their `stage` field; a line that isn't JSON is dropped. Version numbers are read only from folder names `v1`, `v2`, ... (no leading zeros); other names beside the folder are ignored.
+- 🆕 **The date check also covers a plain run into `v<n>` (pending his card).** His 10 Dec card named reruns only; the test author extended it to plain runs into `v<n>`, because resuming a crashed v2 is a plain run and would otherwise skip the check. Built and tested; it stays only if he confirms.
 
 ## Health step and watchdog (`pipeline/health.py`, `pipeline/watchdog.py`, `pipeline/run.py` `finish`), added by P9 🆕
 
@@ -283,4 +284,3 @@
 - 🆕 **"Live" means the JSON at `<site>/editions/<date>.json` has today's `edition_date`.** It doesn't check the app shell, the schema or the story count, and a CDN serving a stale cached copy of yesterday's file reads as not live. One GET, 10 s, redirects followed, no retry: a single blip at 07:11 sends a false `missing-edition`.
 - 🆕 **`ops/watchdog.py` is a 3-line shim** (his card 10 Dec, Locked line): it calls `pipeline.watchdog.main`, so the logic stays in reviewed, unprotected `pipeline/` code and `python -m pipeline.watchdog` runs the same CLI.
 - 🆕 **The watchdog imports the pipeline package** (`pipeline.fetch` for IST, the user agent and the httpx2 getter), so O3's `watchdog.yml` must install `requirements-ci.txt` (or the pipeline's runtime deps) before running it.
-- 🆕 **The date check also covers a plain run into `v<n>` (pending his card).** His 10 Dec card named reruns only; the test author extended it to plain runs into `v<n>`, because resuming a crashed v2 is a plain run and would otherwise skip the check. Built and tested; it stays only if he confirms.
