@@ -111,6 +111,7 @@
 - 🆕 **A server that answers but not with 200 or 404 (a 5xx, or the 3-second timeout) shows Delayed**, and its retry logs `still_missing`, the same as a 404.
 - 🆕 **The Error state covers render errors in the deck and failures while opening or loading** (IndexedDB). Errors thrown in event handlers or unhandled promise rejections elsewhere are not caught and not logged as `client_error`.
 - 🆕 **`edition_state_shown` is logged when the state changes and on each return to the app**, not on every timer or pull retry that keeps the same state; `retry_count` is the retries made for that IST date so far, reset when the date changes or the page reloads.
+- 🆕 **A retry shows the Loading placeholder while it fetches** (up to the 3-second timeout), then the state again, so the Delayed text blinks on each retry. This makes the shown state always follow the retry's answer and its `edition_retry` row.
 - 🆕 **The retry timer restarts whenever a state is shown** (each retry included), and skips a tick while the page is hidden; the return retry restarts it.
 - 🆕 **Pull-down works only on the state screens** (Delayed, Offline, Error). The state screen sets `touch-action: none` so iOS hands the drag to the app; it has nothing to scroll.
 - 🆕 **Four tests outside criteria 15, 29 and 34 passed once A1b built the states**, so their title lines left the pending list in A1b's PR: criterion 19's Delayed and render-error event tests, and criterion 36's Before 7 AM and Delayed accessibility scans (light and dark).

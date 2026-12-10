@@ -87,15 +87,30 @@ export function App() {
   /** Retries made for an IST date: edition_state_shown carries the count. */
   const retries = useRef<{ date: string | null; count: number }>({ date: null, count: 0 });
   const pullStart = useRef<{ x: number; y: number } | null>(null);
+  /** The last state shown (Loading between retries doesn't count), or null once a deck shows. */
+  const lastState = useRef<EditionState | null>(null);
 
+  const retryTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  /** Shows a view. Delayed and Offline retry every 5 minutes while the app is open
+   * (PRD section 4.1); every state shown (each retry included) restarts the timer.
+   * Set here, not in an effect, so the timer starts the moment the state shows. */
   const show = (v: View) => {
     viewRef.current = v;
     setView(v);
+    if (retryTimer.current !== null) clearInterval(retryTimer.current);
+    retryTimer.current = null;
+    if (v.kind === "delayed" || v.kind === "offline") {
+      retryTimer.current = setInterval(() => {
+        if (document.visibilityState !== "hidden") void check("timer");
+      }, RETRY_MS);
+    }
   };
 
   /** Shows a state; logs edition_state_shown when the state changes, and again on a return to the app. */
   async function showState(state: EditionState, reason: Reason) {
-    const changed = viewRef.current.kind !== state;
+    const changed = lastState.current !== state;
+    lastState.current = state;
     show({ kind: state });
     if (changed || reason === "return") {
       await logEvent("edition_state_shown", { state, retry_count: retries.current.count });
@@ -110,6 +125,7 @@ export function App() {
       await showState("error", "open");
     } catch {
       // The event store itself failed; still show the Error text.
+      lastState.current = "error";
       show({ kind: "error" });
     }
   }
@@ -132,8 +148,9 @@ export function App() {
       if (retries.current.date !== date) retries.current = { date, count: 0 };
       const retry = reason !== "open" && retrying(current.kind) ? reason : null;
       setEventEditionDate(null);
-      // A retry keeps the state's text on screen while it checks.
-      if (!retry) show({ kind: "loading" });
+      // The Loading placeholder while fetching (PRD section 4.1), retries included,
+      // so the state shown afterwards always reflects the retry's answer.
+      show({ kind: "loading" });
       const result = await loadEdition(date);
       if (retry) {
         retries.current.count += 1;
@@ -145,6 +162,7 @@ export function App() {
       }
       const startAt = await lastPosition(date, result.edition.stories.length);
       setEventEditionDate(date);
+      lastState.current = null;
       show({ kind: "deck", edition: result.edition, startAt });
     } catch (error) {
       await fail("load", error);
@@ -178,18 +196,11 @@ export function App() {
       }
     };
     document.addEventListener("visibilitychange", onVisibility);
-    return () => document.removeEventListener("visibilitychange", onVisibility);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      if (retryTimer.current !== null) clearInterval(retryTimer.current);
+    };
   }, []);
-
-  // Delayed and Offline retry every 5 minutes while the app is open (PRD section 4.1).
-  // Every state shown (each retry included) restarts the timer.
-  useEffect(() => {
-    if (view.kind !== "delayed" && view.kind !== "offline") return;
-    const timer = setInterval(() => {
-      if (document.visibilityState !== "hidden") void check("timer");
-    }, RETRY_MS);
-    return () => clearInterval(timer);
-  }, [view]);
 
   function onPointerDown(e: PointerEvent) {
     const box = (e.currentTarget as Element).getBoundingClientRect();
