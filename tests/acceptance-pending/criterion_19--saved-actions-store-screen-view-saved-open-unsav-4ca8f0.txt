@@ -1,1 +1,0 @@
-criterion_19 Saved actions store screen_view, saved_open, unsave, save from undo and saved_clear_all once each
