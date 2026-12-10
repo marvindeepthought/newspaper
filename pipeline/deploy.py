@@ -4,14 +4,10 @@ deploy holds everything", section 8, section 9 "Hosting token misused", section 
 deploy", section 13 secrets; docs/decisions.md "hosting on Cloudflare Pages via Direct Upload ...
 every deploy carries every edition; the default `pages.dev` address").
 
-CONTRACT STUB (agent-loop step 0). Every function below raises NotImplementedError; the docstrings
-are the contract the tests are written from.
+Workflows call this module directly, `python -m pipeline.deploy ...` (owner's card, 10 Dec;
+docs/decisions.md): there is no `ops/deploy.sh`. TDD section 6's "one script" is this module.
 
-TDD section 6 names one script, `ops/deploy.sh`. `ops/` is a protected path (docs/gates.md G4), so
-the logic lives here and a one-line `ops/deploy.sh` wrapper (`exec python -m pipeline.deploy "$@"`)
-is left to the owner's label, or the workflows call this module directly (open question, issue O1).
-
-How it works (this is the contract the tests are written from):
+How it works (the contract pipeline/tests/test_deploy.py is written from):
 
 - **Two steps, one command.** `build_site` lays out the exact tree to upload in a fresh folder,
   with no network; `deploy` hands that folder to an `Uploader`. The CLI runs both. Building the
@@ -62,9 +58,15 @@ How it works (this is the contract the tests are written from):
 - **Uploading** (`deploy`, an `Uploader`). `DryRunUploader` lists what would go up and calls no
   network and reads no secret; it is what tests and CI use (CI never reaches Cloudflare).
   `WranglerUploader` is the real one: Cloudflare's Direct Upload (TDD section 1), run as
-  `wrangler pages deploy <site> --project-name <project> --branch <branch>` with the two
-  environment variables passed through, a `UPLOAD_TIMEOUT_SECONDS` (5 minute) timeout per try and
-  `UPLOAD_RETRIES` (2) retries (TDD section 10). It returns the deployment URL wrangler prints.
+  `npx --yes wrangler@<WRANGLER_VERSION> pages deploy <site> --project-name <project> --branch
+  <branch>` (an argv list, no shell). Wrangler is pinned to an exact version and fetched by npx;
+  it is not in any lockfile (owner's card, 10 Dec). The two environment variables reach it through
+  `env=` only, with a `UPLOAD_TIMEOUT_SECONDS` (5 minute) timeout per try and `UPLOAD_RETRIES` (2)
+  retries, `RETRY_WAIT_SECONDS` apart (TDD section 10). It returns the deployment URL parsed from
+  wrangler's stdout (`... Take a peek over at <url>`, else the first `https://...pages.dev`
+  address). A try that exits 0 without printing a URL counts as failed, since there is nothing for
+  the PR to link. The Pages project name always comes from `--project` (workflow config), never
+  from this module.
   The `Uploader` is passed in, so tests give a fake that records its arguments.
 - **Console** (logger `pipeline.deploy`): `deploy: site <n> files, <m> editions (newest
   <YYYY-MM-DD>)`, then `deploy: dry run, nothing uploaded` or `deploy: <url>`. The last stdout line
@@ -92,14 +94,21 @@ CLI:
 from __future__ import annotations
 
 import argparse
+import json
 import logging
+import os
 import re
+import shutil
+import subprocess
 import sys
+import time
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 from typing import Protocol
+
+from pipeline.edition import validate_edition
 
 log = logging.getLogger("pipeline.deploy")
 
@@ -110,6 +119,10 @@ MAX_FILES = 20_000  # Cloudflare Pages Free, files per deploy (TDD section 14)
 MAX_FILE_BYTES = 25 * 1024 * 1024  # Cloudflare Pages Free, 25 MiB a file
 UPLOAD_TIMEOUT_SECONDS = 300  # TDD section 10: 5 minutes
 UPLOAD_RETRIES = 2  # TDD section 10
+RETRY_WAIT_SECONDS = 30  # pause before each retry
+# Pinned wrangler, run through npx (owner's card, 10 Dec): the latest 4.x on npm on 10 Dec 2026
+# (`npm view wrangler version` and the `latest` dist-tag both gave 4.173.1). No lockfile entry.
+WRANGLER_VERSION = "4.173.1"
 TOKEN_ENV = "CLOUDFLARE_API_TOKEN"
 ACCOUNT_ENV = "CLOUDFLARE_ACCOUNT_ID"
 
@@ -170,56 +183,213 @@ class Uploader(Protocol):
 def parse_edition_name(name: str) -> tuple[date, int] | None:
     """`(date, version)` for a name matching `EDITION_NAME` with a real calendar date
     (`2026-12-11.v2.json` -> `(2026-12-11, 2)`); None for any other name."""
-    raise NotImplementedError("O1: parse_edition_name")
+    m = EDITION_NAME.fullmatch(name)
+    if m is None:
+        return None
+    try:
+        day = date.fromisoformat(m.group(1))
+    except ValueError:
+        return None
+    return day, int(m.group(2))
 
 
 def find_editions(editions_dir: Path) -> list[EditionFile]:
     """Every edition file directly in `editions_dir`, sorted by date then version. Other entries
     are ignored (logged). Raises `SiteError` if `editions_dir` is missing, not a folder, or holds a
     symlink."""
-    raise NotImplementedError("O1: find_editions")
+    if not editions_dir.is_dir():
+        raise SiteError(f"editions folder missing or not a folder: {editions_dir}")
+    found: list[EditionFile] = []
+    for entry in sorted(editions_dir.iterdir(), key=lambda p: p.name):
+        if entry.is_symlink():
+            raise SiteError(f"symbolic link in the editions folder, refused: {entry.name}")
+        parsed = parse_edition_name(entry.name)
+        if parsed is None or not entry.is_file():
+            log.info("deploy: ignored in editions folder: %s", entry.name)
+            continue
+        found.append(EditionFile(parsed[0], parsed[1], entry))
+    found.sort(key=lambda e: (e.edition_date, e.version))
+    return found
 
 
 def newest_per_date(files: Iterable[EditionFile]) -> dict[date, EditionFile]:
     """The highest version of each date, compared as numbers."""
-    raise NotImplementedError("O1: newest_per_date")
+    newest: dict[date, EditionFile] = {}
+    for f in files:
+        have = newest.get(f.edition_date)
+        if have is None or f.version > have.version:
+            newest[f.edition_date] = f
+    return newest
 
 
 def check_edition(edition: EditionFile) -> list[str]:
     """Every reason `edition` must not be served, one line each: not JSON, schema errors
     (`pipeline.edition.validate_edition`), or `edition_date` / `edition_version` not matching its
     file name. Empty means it may be served."""
-    raise NotImplementedError("O1: check_edition")
+    name = edition.path.name
+    try:
+        body = json.loads(edition.path.read_bytes())
+    except (OSError, ValueError) as e:
+        return [f"{name}: not valid JSON ({type(e).__name__})"]
+    reasons = [f"{name}: {r}" for r in validate_edition(body)]
+    if isinstance(body, dict):
+        if body.get("edition_date") != edition.edition_date.isoformat():
+            reasons.append(f"{name}: edition_date {body.get('edition_date')!r} does not match the file name")
+        version = body.get("edition_version")
+        if isinstance(version, bool) or version != edition.version:
+            reasons.append(f"{name}: edition_version {version!r} does not match the file name")
+    return reasons
+
+
+def _app_files(app_dist: Path) -> list[str]:
+    """Every regular file under `app_dist`, as sorted POSIX relative paths. Refuses symlinks and
+    anything that isn't a regular file or a folder."""
+    files: list[str] = []
+    for dirpath, dirnames, filenames in os.walk(app_dist, followlinks=False):
+        here = Path(dirpath)
+        for name in dirnames + filenames:
+            path = here / name
+            rel = path.relative_to(app_dist).as_posix()
+            if path.is_symlink():
+                raise SiteError(f"symbolic link in the app build, refused: {rel}")
+            if name in filenames and not path.is_file():
+                raise SiteError(f"not a regular file in the app build, refused: {rel}")
+            if name in filenames:
+                files.append(rel)
+    return sorted(files)
 
 
 def build_site(app_dist: Path, editions_dir: Path, out: Path, *, allow_no_editions: bool = False) -> Site:
     """Write the site tree to `out` (module docstring, "What is uploaded") and return it. Raises
     `SiteError` on any check in the module docstring. No network."""
-    raise NotImplementedError("O1: build_site")
+    # Checks on the inputs first: nothing is written until every one passes.
+    if not app_dist.is_dir():
+        raise SiteError(f"app build missing or not a folder: {app_dist}")
+    if not (app_dist / "index.html").is_file() or (app_dist / "index.html").is_symlink():
+        raise SiteError(f"no index.html at the top of the app build: {app_dist}")
+    if (app_dist / SITE_EDITIONS_DIR).exists() or (app_dist / SITE_EDITIONS_DIR).is_symlink():
+        raise SiteError(f"the app build holds an '{SITE_EDITIONS_DIR}' entry; that name is the editions' alone")
+    if out.exists() or out.is_symlink():
+        if out.is_symlink() or not out.is_dir():
+            raise SiteError(f"--out exists and is not a folder: {out}")
+        if any(out.iterdir()):
+            raise SiteError(f"--out is not empty: {out}")
+    app_files = _app_files(app_dist)
+    chosen = newest_per_date(find_editions(editions_dir))
+    reasons = [r for day in sorted(chosen) for r in check_edition(chosen[day])]
+    if reasons:
+        raise SiteError("newest edition refused: " + "; ".join(reasons))
+    if not chosen and not allow_no_editions:
+        raise SiteError(f"no edition files in {editions_dir} (use --allow-no-editions for an app-only deploy)")
+
+    plan: dict[str, Path] = {rel: app_dist / rel for rel in app_files}
+    for day in sorted(chosen):
+        plan[f"{SITE_EDITIONS_DIR}/{day.isoformat()}.json"] = chosen[day].path
+    max_files, max_bytes = MAX_FILES, MAX_FILE_BYTES  # read now, so a test or caller can lower them
+    if len(plan) > max_files:
+        raise SiteError(f"site would hold {len(plan)} files, over the {max_files} limit")
+    for rel, src in plan.items():
+        size = src.stat().st_size
+        if size > max_bytes:
+            raise SiteError(f"{rel} is {size} bytes, over the {max_bytes} byte limit")
+
+    out.mkdir(parents=True, exist_ok=True)
+    for rel in sorted(plan):
+        dest = out / rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(plan[rel], dest)
+    return Site(root=out, files=tuple(sorted(plan)),
+                editions={day: f.version for day, f in sorted(chosen.items())})
 
 
 class DryRunUploader:
     """Uploads nothing, reads no secret, calls no network; logs the file list and returns None."""
 
     def upload(self, site: Site, project: str, branch: str) -> str | None:
-        raise NotImplementedError("O1: DryRunUploader.upload")
+        log.info("deploy: dry run for project %s, branch %s; would upload %d files:",
+                 project, branch, len(site.files))
+        for rel in site.files:
+            log.info("deploy:   %s", rel)
+        return None
+
+
+_TAKE_A_PEEK = re.compile(r"Take a peek over at\s+(https://[^\s\x1b]+)")  # \x1b: stop at a colour code
+_PAGES_URL = re.compile(r"https://[A-Za-z0-9.-]+\.pages\.dev[^\s\x1b]*")
+
+
+def parse_deployment_url(stdout: str) -> str | None:
+    """The deployment URL wrangler prints (`... Take a peek over at <url>`), else the first
+    `https://...pages.dev` address in the output; None if there is none."""
+    peek = _TAKE_A_PEEK.search(stdout)
+    if peek is not None:
+        return peek.group(1)
+    any_url = _PAGES_URL.search(stdout)
+    return any_url.group(0) if any_url is not None else None
 
 
 class WranglerUploader:
-    """The real upload: `wrangler pages deploy` (module docstring, "Uploading"). `env` defaults to
-    the process environment; tests never construct one that runs."""
+    """The real upload: `npx --yes wrangler@<WRANGLER_VERSION> pages deploy` (module docstring,
+    "Uploading"). `env` defaults to the process environment at upload time; tests never construct
+    one that runs."""
 
     def __init__(self, env: Mapping[str, str] | None = None) -> None:
-        raise NotImplementedError("O1: WranglerUploader")
+        self._env = env
+
+    def command(self, site: Site, project: str, branch: str) -> list[str]:
+        """The argv list: no shell, no secret."""
+        return ["npx", "--yes", f"wrangler@{WRANGLER_VERSION}", "pages", "deploy", os.fspath(site.root),
+                "--project-name", project, "--branch", branch]
 
     def upload(self, site: Site, project: str, branch: str) -> str | None:
-        raise NotImplementedError("O1: WranglerUploader.upload")
+        env = dict(os.environ if self._env is None else self._env)
+        if not env.get(TOKEN_ENV) or not env.get(ACCOUNT_ENV):
+            raise CredentialsMissing(f"a real upload needs {TOKEN_ENV} and {ACCOUNT_ENV} in the environment")
+        secrets = [env[TOKEN_ENV], env[ACCOUNT_ENV]]
+        argv = self.command(site, project, branch)
+        tries = 1 + UPLOAD_RETRIES
+        last = ""
+        for attempt in range(1, tries + 1):
+            if attempt > 1:
+                time.sleep(RETRY_WAIT_SECONDS)
+            try:
+                proc = subprocess.run(argv, capture_output=True, text=True, env=env,
+                                      timeout=UPLOAD_TIMEOUT_SECONDS, check=False)
+            except subprocess.TimeoutExpired:
+                last = f"timed out after {UPLOAD_TIMEOUT_SECONDS} s"
+            except OSError as e:
+                last = f"could not start npx: {type(e).__name__}"
+            else:
+                stdout = proc.stdout or ""
+                url = parse_deployment_url(stdout) if proc.returncode == 0 else None
+                if url is not None:
+                    return url
+                tail = _redact(((proc.stderr or "") + stdout).strip().splitlines()[-1:], secrets)
+                last = (f"exit {proc.returncode}" if proc.returncode else "exit 0 but no deployment URL printed") + \
+                    (f": {tail[0]}" if tail else "")
+            log.warning("deploy: upload try %d of %d failed: %s", attempt, tries, last)
+        raise UploadFailed(f"wrangler pages deploy failed {tries} times; last: {last}")
+
+
+def _redact(lines: list[str], secrets: list[str]) -> list[str]:
+    out = []
+    for line in lines:
+        for s in secrets:
+            line = line.replace(s, "***")
+        out.append(line)
+    return out
 
 
 def deploy(site: Site, project: str, branch: str, uploader: Uploader) -> DeployResult:
     """Hand `site` to `uploader` and return what it deployed. The production/preview branch rule
     is the CLI's (`main`)."""
-    raise NotImplementedError("O1: deploy")
+    newest = max(site.editions).isoformat() if site.editions else "none"
+    log.info("deploy: site %d files, %d editions (newest %s)", len(site.files), len(site.editions), newest)
+    url = uploader.upload(site, project, branch)
+    if url is None:
+        log.info("deploy: dry run, nothing uploaded")
+    else:
+        log.info("deploy: %s", url)
+    return DeployResult(url=url, files=site.files)
 
 
 def parser() -> argparse.ArgumentParser:
@@ -240,7 +410,36 @@ def parser() -> argparse.ArgumentParser:
 def main(argv: list[str], uploader: Uploader | None = None) -> int:
     """Run the CLI; returns an exit code (module docstring, "Exit codes"). `uploader` overrides the
     choice of `DryRunUploader` (`--dry-run`) or `WranglerUploader`, for tests."""
-    raise NotImplementedError("O1: main")
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    try:
+        args = parser().parse_args(argv)
+    except SystemExit as e:
+        return e.code if isinstance(e.code, int) else EXIT_USAGE
+    if (args.branch == PRODUCTION_BRANCH) != bool(args.production):
+        log.error("deploy: usage: --branch %s needs --production, and --production needs --branch %s",
+                  PRODUCTION_BRANCH, PRODUCTION_BRANCH)
+        return EXIT_USAGE
+    if uploader is None:
+        uploader = DryRunUploader() if args.dry_run else WranglerUploader()
+    try:
+        site = build_site(Path(args.app_dist), Path(args.editions), Path(args.out),
+                          allow_no_editions=args.allow_no_editions)
+        result = deploy(site, args.project, args.branch, uploader)
+    except SiteError as e:
+        log.error("deploy: refused, nothing uploaded: %s", e)
+        return EXIT_BAD_INPUT
+    except CredentialsMissing as e:
+        log.error("deploy: %s; nothing uploaded", e)
+        return EXIT_NO_CREDENTIALS
+    except UploadFailed as e:
+        log.error("deploy: upload failed: %s", e)
+        return EXIT_UPLOAD_FAILED
+    except Exception as e:  # the CLI's catch-all: exit 1
+        log.error("deploy: error: %s: %s", type(e).__name__, e)
+        return EXIT_ERROR
+    if result.url is not None:
+        print(result.url, flush=True)  # the last stdout line: the PR's preview link
+    return EXIT_OK
 
 
 if __name__ == "__main__":
