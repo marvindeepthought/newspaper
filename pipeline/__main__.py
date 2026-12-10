@@ -1,8 +1,10 @@
-"""`python -m pipeline run ...`: the CLI fixed in pipeline/README.md (issue H4). Stages arrive with P1-P7."""
+"""`python -m pipeline run ...`: the CLI fixed in pipeline/README.md (issue H4). The runner is pipeline/run.py."""
 from __future__ import annotations
 
 import argparse
 import sys
+
+from pipeline import run as runner
 
 
 def parser() -> argparse.ArgumentParser:
@@ -19,14 +21,14 @@ def parser() -> argparse.ArgumentParser:
     run.add_argument("--dump-requests", dest="dump_requests", help="tests: write each model request here")
     run.add_argument("--out", required=True, help="run folder to write")
     run.add_argument("--rerun", action="store_true", help="start the next edition version")
-    run.add_argument("--from", dest="from_stage", help="with --rerun: redo from this stage")
-    run.add_argument("--kill-after", dest="kill_after", help="tests: stop after this stage, as a crash would")
+    run.add_argument("--from", dest="from_stage", choices=runner.STAGES, help="with --rerun: redo from this stage")
+    run.add_argument("--kill-after", dest="kill_after", choices=runner.STAGES,
+                     help="tests: stop after this stage, as a crash would")
     return p
 
 
 def main(argv: list[str]) -> int:
-    parser().parse_args(argv)
-    raise NotImplementedError("the stages arrive with P1-P7")
+    return runner.main(parser().parse_args(argv))
 
 
 if __name__ == "__main__":
