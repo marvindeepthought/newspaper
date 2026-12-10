@@ -67,7 +67,9 @@ Recordings for evals are made only by `dev-run.yml` with the test key (TDD §12)
                             (see Log lines below)
   cost.jsonl                one line per model call: {"stage", "prompt_version", "model", "input_tokens",
                             "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens",
-                            "usd", "request_id", "at"}
+                            "usd", "request_id", "at"}, plus "estimated": true on a row charged at
+                            the reservation's worst case because a send that may have billed failed
+                            (timeout, connection error, 408/409/429/5xx); absent on real charges
   edition.json              the assembled edition (after validate)
   summary.txt               one line: "ok <n> stories" or the failure reason (below)
 ```

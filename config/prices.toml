@@ -1,0 +1,45 @@
+# Model prices for the cost meter (pipeline/meter.py, issue H5; TDD section 7).
+# The meter refuses any model id that has no entry here. A price change is a PR.
+# TOML, not YAML, so it loads with the standard library (tomllib) and adds no dependency.
+#
+# All rates are USD per million tokens, Claude API (first-party), global routing,
+# no Batch API, no fast mode, no inference_geo multiplier.
+
+source = "https://platform.claude.com/docs/en/about-claude/pricing"
+fetched = 2026-12-09
+
+# Haiku 5.5 is priced by prompt length: a request whose prompt (input + cache reads +
+# cache writes) is over 100,000 tokens pays the long_context rates for the WHOLE request.
+# "Each request is priced on its own." The meter's 80K request cap keeps every call under it.
+[models.claude-haiku-5-5]
+long_context_above = 100000
+
+[models.claude-haiku-5-5.standard]
+input = 0.10
+output = 0.50
+cache_write_5m = 0.125
+cache_write_1h = 0.20
+cache_read = 0.01
+
+[models.claude-haiku-5-5.long_context]
+input = 0.50
+output = 2.50
+cache_write_5m = 0.625
+cache_write_1h = 1.00
+cache_read = 0.05
+
+# Sonnet 5.5 and Opus 5.5: full 1M context at standard prices (no long-context tier).
+# Listed only for the Haiku-vs-Sonnet eval comparison (TDD section 12); production is Haiku.
+[models.claude-sonnet-5-5.standard]
+input = 2.00
+output = 10.00
+cache_write_5m = 2.50
+cache_write_1h = 4.00
+cache_read = 0.10
+
+[models.claude-opus-5-5.standard]
+input = 4.00
+output = 20.00
+cache_write_5m = 5.00
+cache_write_1h = 8.00
+cache_read = 0.20
