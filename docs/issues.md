@@ -306,7 +306,7 @@ Criterion 35's run-missing part is built in P9 as a script; O3 only wires it to 
 **Depends on:** A2, A4, T2c. **Eval type:** code only.
 
 ### A6 Install hint, accessibility and performance budget
-**Goal:** the one-time Safari install hint, and the size, speed and accessibility checks. (PRD §4.1, §10)
+**Goal:** 🆕 the Safari install hint (shown until dismissed), and the size, speed and accessibility checks. (PRD §4.1, §10)
 **Acceptance criteria:** Acceptance tests for criteria 31 and 36 pass unchanged.
 - E2E: with the color scheme emulated as dark, then light, the deck renders in that theme and the axe scan passes in both.
 **Depends on:** A3, A5. **Eval type:** code only.

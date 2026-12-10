@@ -61,7 +61,7 @@ The app has three screens: the deck (home), saved items and stats. A small heade
 | Offline, cached | No network, today's edition already on the phone | The edition, as normal | `edition_loaded` with from\_cache |
 | Offline, not cached | No network, today's edition not on the phone | "You're offline. Today's edition will load when you're back online." | `edition_state_shown` |
 | Error | App crash or unreadable data | "Something went wrong. Pull down to retry." | `client_error` |
-| First run in Safari | Opened in a Safari tab, not from the home screen | A one-time hint: "Add to Home Screen for the daily edition", with the iOS steps | `install_hint_shown` |
+| First run in Safari | Opened in a Safari tab, not from the home screen | 🆕 A hint, shown on every Safari open until dismissed: "Add to Home Screen for the daily edition", with the iOS steps | `install_hint_shown` |
 | First run installed | First open from the home screen | Today's edition; no onboarding | `app_open` with first\_run |
 
 There is no signed-out state, because there are no accounts.
