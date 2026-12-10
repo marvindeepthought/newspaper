@@ -121,16 +121,26 @@
 - 🆕 **Stepping back from the end card logs no `card_back`**: the end card has no story, and `card_back` needs a `story_id`. The last card's `card_shown` records the step.
 - 🆕 **The end card is not remembered as a position**: reopening after reaching it shows the last card, not the end card.
 - 🆕 **`cards_seen` is distinct positions with a `card_shown` for that edition date**, across sessions that day; `active_seconds` sums the gaps between that date's events from the first `card_shown`, each capped at 2 minutes, with time after `app_background` not counted (PRD §3).
-- 🆕 **`end_card_shown` is logged every time the end card shows** (step back, then forward again logs it again); `export_prompt_shown` is always false until A5 adds the export line.
+- 🆕 **`end_card_shown` is logged every time the end card shows** (step back, then forward again logs it again); `export_prompt_shown` is true when the export line shows (A5).
 - 🆕 **Save on the card is A3's**: the card has no Save button until A3.
 - 🆕 **No keyboard gestures**: flip and stepping are pointer-only; A6's accessibility check may need keyboard controls.
+
+## Stats, export and export reminder (`app/src/Stats.tsx`, `app/src/export.ts`, `app/src/App.tsx`), added by A5 🆕
+
+- 🆕 **`screen_view` is logged when you leave Stats with Back**, carrying the seconds spent there. Leaving any other way (closing the app, a reload) logs none for that visit.
+- 🆕 **The share sheet is called after an IndexedDB read**, so the file holds every event at the tap. iOS asks for a user gesture to open the share sheet; whether it still counts after that short read is checked on the phone at install (L1). If iOS refuses, the tap logs `client_error` (where `export`) and nothing is exported.
+- 🆕 **A cancelled share sheet logs no `export`**, so the last export date and the end card's line stay as they were. Sharing then failing to save the file on the phone can't be seen by the app and counts as an export.
+- 🆕 **Without a share sheet that takes files** (desktop browsers), Export downloads the same file and logs `export`.
+- 🆕 **The reminder counts IST calendar days** from the last `export` event (or, never exported, the earliest stored event) to today. It is worked out when the end card shows; an export from Stats hides it for the rest of the session.
+- 🆕 **The deck stays mounted, hidden, behind Stats**, so Back returns to the same card or end card. The header holds the Stats and Saved buttons.
+- 🆕 **Stats with no opened edition** shows the empty-state text in place of the numbers and dots, but still shows the earliest stored event, the last export and Export.
 
 ## Saved (`app/src/Saved.tsx`, Save on the card in `app/src/Deck.tsx`), added by A3 🆕
 
 - 🆕 Saved's `screen_view` is logged when you leave with Back, carrying the seconds spent there. A visit that ends with the app closed or killed on Saved logs none.
 - 🆕 The deck stays mounted (hidden) under Saved, so its card, side and timers survive the visit; the card's Save state is re-read on return. Its timers keep running, so the next `card_advance` `dwell_ms` (and `end_card_shown` `active_seconds`) include time spent on Saved.
 - 🆕 Undo covers the last removal only: a second Remove within 5 seconds makes the first final. Clear all can't be undone; its dialog says so.
-- 🆕 The header holds only the Saved button. The PRD's header date and the Stats button are not built here (Stats is A5's; `header-date` has no owning issue yet).
+- 🆕 The header holds the Stats and Saved buttons. The PRD's header date is not built (`header-date` has no owning issue yet).
 - 🆕 `saved.spec.ts` (criteria 17 and 30) once found Save with a non-exact name that also matched the header's Saved button; the test author added `exact: true` in this PR (owner label needed), so both criteria pass and are off the pending list.
 
 ## Pending list and test engines, added 10 Dec 🆕
