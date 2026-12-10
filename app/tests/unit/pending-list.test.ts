@@ -38,6 +38,6 @@ describe("pending list", () => {
   });
 
   it("the repo's pending directory loads", () => {
-    expect(loadPending().size).toBeGreaterThan(0);
+    expect(() => loadPending()).not.toThrow(); // may be empty once every entry has passed
   });
 });

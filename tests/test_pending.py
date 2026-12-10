@@ -104,4 +104,4 @@ def test_repo_pending_directory_loads() -> None:
     from tests.pending import PENDING_FILE, load_pending
 
     assert PENDING_FILE.is_dir()
-    assert load_pending()
+    load_pending()  # parses; may be empty once every entry has passed
