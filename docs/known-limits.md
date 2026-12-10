@@ -104,6 +104,13 @@
 - 🆕 **The schema is checked in hand-written code** (`validate.ts`), not from `pipeline/schemas/edition.schema.json` at run time, to ship no JSON Schema library. A schema change needs `validate.ts` changed too; only the generated types fail `npm run typecheck` on drift.
 - 🆕 **"Last card seen" is the newest `card_shown` by `ts`**; two in the same millisecond tie on `event_id`, so the reopen position could pick either.
 - 🆕 **The A1a deck is minimal**: swipe left to advance and progress only. Stepping back, taps, flip, the Update label, Save, Read original and the end card are A2's.
+
+## Pending list and test engines, added 10 Dec 🆕
+
+- 🆕 **Local e2e runs Chromium; CI runs WebKit.** Results can differ (criterion 19's early passes showed only on WebKit). CI is the authority; a builder must read the CI app log, not just the local run.
+- 🆕 **Nothing checks that a title line in `tests/acceptance-pending.txt` names a real test.** A stale title pends nothing, so its test runs normally and a failing one turns CI red, which is the safe direction.
+- 🆕 **The event `time_zone` is canonicalised** (`Asia/Calcutta` to `Asia/Kolkata`), because Chromium and WebKit report different IANA aliases. Other aliases pass through.
+
 ## Cost meter (`pipeline/meter.py`), added by H5 🆕
 
 - 🆕 **Offline token count is an estimate.** TDD §7 counts each request with the free token-counting endpoint. `RecordedTransport` (tests, `--replies`) can't call it, so it estimates locally: ceil(UTF-8 bytes of the JSON-serialised system and messages / 3). That is deliberately high, so the 80K request cap trips early, never late, but an offline run can refuse a request the real endpoint would allow.

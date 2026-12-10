@@ -6,7 +6,7 @@
 
 - `npm test`: Vitest, `app/tests/unit/**/*.test.ts(x)` and `tests/acceptance/app/**/*.test.ts(x)`. Node environment; tests that touch IndexedDB `import "fake-indexeddb/auto"` and give each test a fresh `globalThis.indexedDB = new IDBFactory()` followed by `closeDb()`.
 - `npm run e2e`: Playwright on a production build (`vite preview`, port 4173), `app/tests/e2e/**/*.spec.ts` and `tests/acceptance/app/**/*.spec.ts`. WebKit with the "iPhone 15" device in CI; `PW_BROWSER=chromium` locally. Defaults: `timezoneId: "Asia/Kolkata"`, `locale: "en-IN"`, light color scheme, online, service workers allowed.
-- Pending criteria: an acceptance test whose title contains `criterion_NN` calls `markPending(test.info().title)` first (`app/tests/pending.ts`); Vitest acceptance tests use `pendingIt(title, fn)` from `app/tests/pending-vitest.ts`, which is `it.fails` when the title's criterion is listed. Titles name their criterion, e.g. `criterion_11 six cards reach the end card`.
+- Pending criteria: an acceptance test whose title contains `criterion_NN` calls `markPending(test.info().title)` first (`app/tests/pending.ts`); Vitest acceptance tests use `pendingIt(title, fn)` from `app/tests/pending-vitest.ts`, which is `it.fails` when the title's criterion is listed. Titles name their criterion, e.g. `criterion_11 six cards reach the end card`. 🆕 A pending line may also be one test's full title, which pends only that test (docs/agent-loop.md).
 - Helpers live in `app/tests/helpers.ts` (test tooling, no app imports). Axe: `@axe-core/playwright`.
 
 ## Injecting an edition, the clock and the zone
