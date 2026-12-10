@@ -125,12 +125,12 @@ test("A7 card_advance dwell_ms leaves out the time in the background", async ({ 
 test("A7 an uncaught error stores one client_error where window", async ({ page }) => {
   await openDeck(page);
   const before = await snapshot(page);
+  // A microtask, not a timer: the installed page clock catches errors thrown in its timers.
   await page.evaluate(() => {
-    setTimeout(() => {
+    queueMicrotask(() => {
       throw new Error("a7 uncaught");
-    }, 0);
+    });
   });
-  await page.clock.runFor(10);
   const row = await expectOnce(page, before, "client_error", { where: "window" });
   expect(row.fields.message as string).toContain("a7 uncaught");
   expectContext(await rows(page), { standalone: true });
