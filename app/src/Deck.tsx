@@ -1,13 +1,16 @@
-// The deck as A1a needs it: the pinned edition's cards, swipe left to advance,
-// progress, and reopening on the last card seen today (PRD section 4.1). Stepping
-// back, taps, flip, the Update label, Save, Read original and the end card come
-// with A2.
+// The deck (PRD sections 4.1 and 4.2): the pinned edition's cards, swipe and tap
+// to step through them, tap the middle to flip, progress, the end card, and
+// reopening on the last card seen today. Every action logs its PRD 8.1 event.
+// Save on the card comes with A3; the end card's export line with A5.
 import { useEffect, useRef, useState } from "preact/hooks";
+import { activeSeconds, cardsSeen, classifyGesture } from "./deck-logic";
 import type { Edition, Story } from "./edition";
-import { logEvent } from "./events";
+import { logEvent, type Method, type Side } from "./events";
 import { throwIfForcedRenderError } from "./states";
+import { getEvents } from "./storage";
 
-const SWIPE_PX = 50;
+export const END_CARD_TEXT = "That's today's edition. Next one at 7 AM.";
+export const WHY_HEADING = "Why it matters";
 
 export function sourcesLabel(story: Story): string {
   const more = story.sources.length - 1;
@@ -43,13 +46,21 @@ export function recalledPosition(editionDate: string): number | null {
 export function Deck({ edition, startAt }: { edition: Edition; startAt: number }) {
   throwIfForcedRenderError();
   const total = edition.stories.length;
+  /** 1 to total are cards; total + 1 is the end card. */
   const [position, setPosition] = useState(Math.min(Math.max(startAt, 1), Math.max(total, 1)));
+  const [side, setSide] = useState<Side>("front");
+  // The deck shows once the opening card's card_shown is stored, so a visible
+  // card always has its event (criterion 19); later cards log as they show.
+  const [ready, setReady] = useState(false);
   const shownAt = useRef(Date.now());
-  const pointer = useRef<{ x: number; y: number } | null>(null);
-  const story = edition.stories[position - 1];
+  const flipped = useRef(false);
+  const pointer = useRef<{ x: number; y: number; left: number; width: number } | null>(null);
+  const story: Story | undefined = edition.stories[position - 1];
+  const atEnd = position > total;
 
   useEffect(() => {
     shownAt.current = Date.now();
+    flipped.current = false;
     if (!story) return;
     void logEvent("card_shown", {
       story_id: story.id,
@@ -58,30 +69,84 @@ export function Deck({ edition, startAt }: { edition: Edition; startAt: number }
       score: story.score,
       topic: story.topic,
       is_update: story.is_update,
-    });
+    }).finally(() => setReady(true));
   }, [edition, position, story]);
 
-  function advance() {
-    if (!story || position >= total) return;
+  useEffect(() => {
+    if (!atEnd) return;
+    let live = true;
+    void (async () => {
+      const events = await getEvents();
+      if (!live) return;
+      await logEvent("end_card_shown", {
+        edition_date: edition.edition_date,
+        cards_seen: cardsSeen(events, edition.edition_date),
+        active_seconds: activeSeconds(events, edition.edition_date, Date.now()),
+        export_prompt_shown: false,
+      });
+    })();
+    return () => {
+      live = false;
+    };
+  }, [atEnd, edition]);
+
+  function advance(method: Method) {
+    if (!story) return;
     void logEvent("card_advance", {
       story_id: story.id,
       from_position: position,
-      method: "swipe",
+      method,
       dwell_ms: Date.now() - shownAt.current,
-      flipped: false,
+      flipped: flipped.current,
     });
     // Recorded here, not in the effect: Preact runs effects after paint, so an
     // app closed straight after a swipe would otherwise reopen one card early.
-    rememberPosition(edition.edition_date, position + 1);
+    // The end card is not a card, so reopening after it shows the last card.
+    if (position < total) rememberPosition(edition.edition_date, position + 1);
+    setSide("front");
     setPosition(position + 1);
   }
 
+  function back(method: Method) {
+    if (position <= 1) return;
+    // From the end card there is no story, so no card_back (known limit); the
+    // last card's card_shown records the step.
+    if (story) void logEvent("card_back", { story_id: story.id, from_position: position, method });
+    rememberPosition(edition.edition_date, position - 1);
+    setSide("front");
+    setPosition(position - 1);
+  }
+
+  function flip() {
+    if (!story) return;
+    const to: Side = side === "front" ? "back" : "front";
+    if (to === "back") flipped.current = true;
+    void logEvent("card_flip", { story_id: story.id, position, to_side: to });
+    setSide(to);
+  }
+
+  function readOriginal() {
+    if (!story) return;
+    void logEvent("read_original", {
+      story_id: story.id,
+      position,
+      source: story.sources[0].name,
+      from: "card",
+    });
+  }
+
   function onPointerDown(e: PointerEvent) {
-    pointer.current = { x: e.clientX, y: e.clientY };
+    // Links and buttons inside the card are never a tap zone (H6 contract).
+    if ((e.target as Element | null)?.closest?.("a, button")) {
+      pointer.current = null;
+      return;
+    }
+    const box = (e.currentTarget as Element).getBoundingClientRect();
+    pointer.current = { x: e.clientX, y: e.clientY, left: box.left, width: box.width };
     try {
       (e.currentTarget as Element).setPointerCapture(e.pointerId);
     } catch {
-      // Capture is best effort; the swipe still ends on pointerup.
+      // Capture is best effort; the gesture still ends on pointerup.
     }
   }
 
@@ -89,10 +154,21 @@ export function Deck({ edition, startAt }: { edition: Edition; startAt: number }
     const start = pointer.current;
     pointer.current = null;
     if (!start) return;
-    const dx = e.clientX - start.x;
-    const dy = e.clientY - start.y;
-    if (dx <= -SWIPE_PX && Math.abs(dx) > Math.abs(dy)) advance();
+    const g = classifyGesture(e.clientX - start.x, e.clientY - start.y, start.x - start.left, start.width);
+    if (!g) return;
+    if (g.action === "back") back(g.method);
+    else if (atEnd) return;
+    else if (g.action === "advance") advance(g.method);
+    else flip();
   }
+
+  const gestures = {
+    onPointerDown,
+    onPointerUp,
+    onPointerCancel: () => (pointer.current = null),
+  };
+
+  if (!ready && story) return null;
 
   return (
     <section
@@ -103,35 +179,66 @@ export function Deck({ edition, startAt }: { edition: Edition; startAt: number }
     >
       {story && (
         <article
-          class="card"
+          class={`card card-${side}`}
           data-testid="card"
           data-story-id={story.id}
           data-position={String(position)}
-          data-side="front"
-          onPointerDown={onPointerDown}
-          onPointerUp={onPointerUp}
-          onPointerCancel={() => (pointer.current = null)}
+          data-side={side}
+          {...gestures}
         >
-          <p class="card-topic" data-testid="card-topic">
-            {story.topic}
-          </p>
-          <h2 class="card-headline" data-testid="card-headline">
-            {story.headline}
-          </h2>
-          <p class="card-summary" data-testid="card-summary">
-            {story.summary}
-          </p>
-          <p class="card-sources" data-testid="card-sources">
-            {sourcesLabel(story)}
+          {side === "front" ? (
+            <>
+              <p class="card-topic">
+                <span data-testid="card-topic">{story.topic}</span>
+                {story.is_update && (
+                  <span class="card-update" data-testid="card-update-label">
+                    Update
+                  </span>
+                )}
+              </p>
+              <h2 class="card-headline" data-testid="card-headline">
+                {story.headline}
+              </h2>
+              <p class="card-summary" data-testid="card-summary">
+                {story.summary}
+              </p>
+              <p class="card-sources" data-testid="card-sources">
+                {sourcesLabel(story)}
+              </p>
+            </>
+          ) : (
+            <div class="card-why" data-testid="card-why">
+              <h2>{WHY_HEADING}</h2>
+              {story.why && <p>{story.why}</p>}
+              <a
+                class="read-original"
+                href={story.sources[0].url}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={readOriginal}
+              >
+                Read original
+              </a>
+            </div>
+          )}
+        </article>
+      )}
+      {atEnd && (
+        <article class="card end-card" data-testid="end-card" {...gestures}>
+          <p class="end-card-text">{END_CARD_TEXT}</p>
+          <p class="end-card-count" data-testid="end-card-count">
+            {total} of {total}
           </p>
         </article>
       )}
-      <div class="progress">
-        <p data-testid="progress">
-          {position} of {total}
-        </p>
-        <progress value={position} max={total} aria-label="Progress" />
-      </div>
+      {!atEnd && (
+        <div class="progress">
+          <p data-testid="progress">
+            {position} of {total}
+          </p>
+          <progress value={position} max={total} aria-label="Progress" aria-valuenow={position} aria-valuemax={total} />
+        </div>
+      )}
     </section>
   );
 }
