@@ -1,3 +1,4 @@
+anthropic==2.19.*
 pytest==8.*
 pytest-socket==0.8.*
 ruff
