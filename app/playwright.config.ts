@@ -13,7 +13,9 @@ export default defineConfig({
   retries: 0,
   forbidOnly: !!process.env.CI,
   // Contract (tests/README.md): IST and en-IN unless a test overrides them with test.use.
-  use: { baseURL: "http://localhost:4173", timezoneId: "Asia/Kolkata", locale: "en-IN" },
+  // A pending test must fail, not time out: Playwright counts a timeout as an
+  // unexpected result even under test.fail(), so actions give up after 10 s.
+  use: { baseURL: "http://localhost:4173", timezoneId: "Asia/Kolkata", locale: "en-IN", actionTimeout: 10_000 },
   projects: [
     {
       name: browser,
