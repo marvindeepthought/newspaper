@@ -1,0 +1,24 @@
+{
+  "type": "object",
+  "properties": {
+    "scores": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "cluster_id": {"type": "string"},
+          "topic": {"type": "string", "enum": ["India", "World", "Business", "Economy", "Sports", "Tech", "Science"]},
+          "score": {"type": "integer", "enum": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]},
+          "excluded": {"type": "boolean"},
+          "reason": {"type": "string"},
+          "continues": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+          "new_fact": {"anyOf": [{"type": "string"}, {"type": "null"}]}
+        },
+        "required": ["cluster_id", "topic", "score", "excluded", "reason", "continues", "new_fact"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["scores"],
+  "additionalProperties": false
+}
