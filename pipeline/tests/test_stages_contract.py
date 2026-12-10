@@ -1,6 +1,6 @@
 """H4: each stage is typed with pydantic models from pipeline.models; stages not built yet are stubs.
-P1 built fetch and the runner, P2 cluster, ... P5 full text and thin check, P6 summarise, so a CLI run
-now ends at the first stub (validate) with exit 1."""
+P1 built fetch and the runner, P2 cluster, ... P5 full text and thin check, P6 summarise, P7 validate and
+publish, so a CLI run with no feeds now ends with an empty edition: exit 4, nothing published."""
 from __future__ import annotations
 
 import inspect
@@ -19,7 +19,7 @@ IST = timezone(timedelta(hours=5, minutes=30))
 NOW = datetime(2026, 12, 11, 5, 7, tzinfo=IST)
 
 STAGE_NAMES = ["fetch", "cluster", "score", "select", "full_text", "thin_check", "summarise", "validate", "publish"]
-BUILT = {"fetch", "cluster", "score", "select", "full_text", "thin_check", "summarise"}  # P1 to P6
+BUILT = {"fetch", "cluster", "score", "select", "full_text", "thin_check", "summarise", "validate", "publish"}  # P1-P7
 STUBS = [name for name in STAGE_NAMES if name not in BUILT]
 
 
@@ -93,16 +93,20 @@ def test_stage_raises_not_implemented(name: str, tmp_path: Path) -> None:
         fn(*args)
 
 
-def test_cli_run_stops_at_the_first_stub_with_exit_1(tmp_path: Path) -> None:
+def test_cli_run_with_no_stories_exits_4_empty(tmp_path: Path) -> None:
+    # P7: with every stage built, a run with no feeds reaches validate with 0 stories (exit 4).
     argv = [
         "run",
         "--now", NOW.isoformat(),
         "--feeds", str(tmp_path / "feeds"),
         "--replies", str(tmp_path / "replies"),
         "--out", str(tmp_path / "out"),
+        "--editions", str(tmp_path / "editions"),
     ]
-    assert main(argv) == 1
-    assert (tmp_path / "out" / "summary.txt").read_text().startswith("error: NotImplementedError")
+    assert main(argv) == 4
+    assert (tmp_path / "out" / "summary.txt").read_text().splitlines() == ["empty: 0 stories"]
+    assert not (tmp_path / "out" / "edition.json").exists()
+    assert not (tmp_path / "editions").exists() or list((tmp_path / "editions").iterdir()) == []
 
 
 def test_cli_rerun_is_not_built_yet(tmp_path: Path) -> None:

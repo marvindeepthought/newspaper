@@ -394,8 +394,9 @@ def test_runner_writes_cluster_state_and_reuses_it_on_restart(tmp_path: Path) ->
         "response": {"content": [{"type": "text", "text": json.dumps(scores)}], "stop_reason": "end_turn",
                      "usage": {"input_tokens": 10, "output_tokens": 5}},
     }))
-    assert main(argv[:-2]) == 1
-    assert (out / "summary.txt").read_text().startswith("error: NotImplementedError")
+    # P7: every story's text is thin, so the full run reaches validate with 0 stories (exit 4).
+    assert main(argv[:-2]) == 4
+    assert (out / "summary.txt").read_text().splitlines() == ["empty: 0 stories"]
 
 
 def test_max_tokens_stays_under_the_sdk_non_streaming_limit() -> None:
