@@ -9,8 +9,8 @@ and reused on a restart, and the thin check. P6 adds summarise, whose `summary.j
 its resume state. P7 adds validate and publish (pipeline/assemble.py): validate errors stop the
 run with exit 3 and `invalid: <first error>`, a valid edition with 0 stories with exit 4 and
 `empty: 0 stories`, both before publishing; otherwise publish writes the edition. The summary
-line and exit after publishing (exits 0, 5 and 6) arrive with P8 and P9. Stages not built yet
-raise NotImplementedError, so a full run ends `error: NotImplementedError: ...` (exit 1).
+line and exit after publishing (exits 0, 5 and 6) arrive with P8 and P9; until then a run that
+publishes ends `error: NotImplementedError: ...` (exit 1) after the edition file is written.
 `--rerun` and `--from` arrive with P8.
 """
 from __future__ import annotations
@@ -123,10 +123,18 @@ def run_stages(ctx: RunContext, kill_after: str | None = None) -> int:
     _checkpoint("thin_check", kill_after)
     summaries = stages.summarise(ctx, selected, bodies, thin)  # summary.jsonl is its resume state
     _checkpoint("summarise", kill_after)
-    # P7: on errors write `invalid: <first error>` and return EXIT_INVALID; with 0 stories write
-    # `empty: 0 stories` and return EXIT_EMPTY; else stages.publish. Raises NotImplementedError until built.
-    stages.validate(ctx, selected, summaries)
-    raise NotImplementedError("stages after validate arrive with P7 and P8")
+    validated = stages.validate(ctx, selected, summaries)
+    _checkpoint("validate", kill_after)
+    if validated.errors:  # README "Alert output": precedence cost-cap 2, then 3, then 4
+        write_summary(ctx.out_dir, f"invalid: {validated.errors[0]}")
+        return EXIT_INVALID
+    stories = validated.edition.get("stories")
+    if not isinstance(stories, list) or not stories:
+        write_summary(ctx.out_dir, "empty: 0 stories")
+        return EXIT_EMPTY
+    stages.publish(ctx, validated)
+    _checkpoint("publish", kill_after)
+    raise NotImplementedError("the summary line and exit after publishing arrive with P8 and P9")
 
 
 def _full_text(ctx: RunContext, selected: SelectOutput, clusters: ClusterOutput) -> FullTextOutput:

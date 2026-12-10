@@ -3,7 +3,7 @@
 file" and "Built in code, not by the model", section 6 stages 8 and 9; pipeline/README.md "Run
 folder", "Alert output").
 
-How it works (this is the contract the tests are written from; bodies are stubs until built):
+How it works (this is the contract the tests are written from):
 
 - **Inputs.** The validate stage, `run(ctx, selected, summaries)`, takes select's `SelectOutput`
   (story order, ids, topic, score, `is_update`, sources) and summarise's `SummariseOutput`
@@ -65,13 +65,18 @@ How it works (this is the contract the tests are written from; bodies are stubs 
 """
 from __future__ import annotations
 
+import json
 import logging
+import os
 from collections.abc import Iterable, Mapping
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+from urllib.parse import urlsplit
 
-from pipeline.models import PublishOutput, RunContext, SelectOutput, SummariseOutput, ValidateOutput
-from pipeline.sources import Feed
+from pipeline.edition import validate_edition
+from pipeline.ids import story_id
+from pipeline.models import PublishOutput, RunContext, SelectOutput, SummariseOutput, Summary, ValidateOutput
+from pipeline.sources import Feed, load_sources
 
 log = logging.getLogger("pipeline.assemble")
 
@@ -79,60 +84,196 @@ SCHEMA_VERSION = 1
 MAX_EDITION_BYTES = 100_000  # PRD section 10 "Size" [guess]: over it only warns
 ALLOWED_SCHEMES = ("http", "https")
 EDITION_FILE = "edition.json"  # in the run folder, written only when valid with at least one story
+IST = timezone(timedelta(hours=5, minutes=30))
 
 
 class PublishRefused(Exception):
     """`publish` was given an edition with errors or no stories; nothing was written."""
 
 
+def _host(url: str) -> str | None:
+    """The URL's host, lower-cased, port and user info dropped; None when it has none or can't be read."""
+    try:
+        return urlsplit(url.strip()).hostname or None
+    except ValueError:
+        return None
+
+
 def allowed_hosts(feeds: Iterable[Feed]) -> frozenset[str]:
     """The hosts a source link may point at: each feed URL's host in the feed list
-    (`config/sources.yaml`), lower-cased, port dropped (TDD section 4)."""
-    raise NotImplementedError
+    (`config/sources.yaml`), lower-cased, port dropped (TDD section 4).
+
+    This is the one place the rule lives: the owner's decision on article hosts that differ from
+    feed hosts (docs/known-limits.md, P7) changes only this function."""
+    return frozenset(h for h in (_host(f.url) for f in feeds) if h)
 
 
 def published_at(now: datetime) -> str:
     """`now` (which carries its offset) in IST, ISO 8601 to the second, e.g.
     `2026-12-11T05:07:00+05:30`."""
-    raise NotImplementedError
+    return now.astimezone(IST).replace(microsecond=0).isoformat()
 
 
 def assemble(ctx: RunContext, selected: SelectOutput, summaries: SummariseOutput) -> dict[str, object]:
     """The edition file as a JSON-ready dict, built in code (module docstring, "Assemble")."""
-    raise NotImplementedError
+    by_id: dict[str, Summary] = {}
+    for summary in summaries.summaries:
+        by_id.setdefault(summary.story_id, summary)
+    stories: list[dict[str, object]] = []
+    for s in selected.stories:
+        m = by_id.get(s.story_id)
+        if m is None:  # thin source or failed summary: left out
+            continue
+        stories.append({
+            "id": s.story_id,
+            "headline": m.headline,
+            "summary": m.summary,
+            "why": m.why,
+            "topic": s.topic,
+            "score": s.score,
+            "is_update": s.is_update,
+            "sources": [{"name": src.name, "url": src.url} for src in s.sources],
+        })
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "edition_date": ctx.edition_date.isoformat(),
+        "edition_version": ctx.edition_version,
+        "published_at": published_at(ctx.now),
+        "stories": stories,
+    }
+
+
+def _url_errors(path: str, url: str, hosts: frozenset[str]) -> list[str]:
+    try:
+        parts = urlsplit(url.strip())
+        scheme, host = parts.scheme.lower(), parts.hostname
+    except ValueError:
+        return [f"{path}: {url!r} is not a readable URL"]
+    if scheme not in ALLOWED_SCHEMES:
+        return [f"{path}: {url!r} is not an http(s) link"]
+    if not host:
+        return [f"{path}: {url!r} has no host"]
+    if host not in hosts:
+        return [f"{path}: host {host!r} is not in the feed list"]
+    return []
 
 
 def link_errors(edition: object, hosts: frozenset[str]) -> list[str]:
     """The checks the schema can't express: source scheme and host, id = story id of the first
     source's URL, unique ids, scores highest first. One `<path>: <message>` line each, sorted;
     skips parts that aren't shaped as the schema expects, never raises."""
-    raise NotImplementedError
+    if not isinstance(edition, Mapping):
+        return []
+    stories = edition.get("stories")
+    if not isinstance(stories, list):
+        return []
+    errors: list[str] = []
+    seen: dict[str, int] = {}
+    last_score: int | None = None
+    for i, story in enumerate(stories):
+        if not isinstance(story, Mapping):
+            continue
+        sources = story.get("sources")
+        urls: list[str | None] = []
+        if isinstance(sources, list):
+            for j, src in enumerate(sources):
+                url = src.get("url") if isinstance(src, Mapping) else None
+                urls.append(url if isinstance(url, str) else None)
+                if isinstance(url, str):
+                    errors += _url_errors(f"stories/{i}/sources/{j}/url", url, hosts)
+        sid = story.get("id")
+        if isinstance(sid, str):
+            first = urls[0] if urls else None
+            if first is not None:
+                try:
+                    expected: str | None = story_id(first)
+                except ValueError:
+                    expected = None
+                if expected is not None and sid != expected:
+                    errors.append(f"stories/{i}/id: {sid!r} is not the story id of the first source's URL "
+                                  f"({expected!r})")
+            if sid in seen:
+                errors.append(f"stories/{i}/id: {sid!r} is also the id of stories/{seen[sid]}")
+            else:
+                seen[sid] = i
+        score = story.get("score")
+        if isinstance(score, int) and not isinstance(score, bool):
+            if last_score is not None and score > last_score:
+                errors.append(f"stories/{i}/score: {score} is higher than the story before it ({last_score})")
+            last_score = score
+    return sorted(errors)
 
 
 def edition_errors(edition: object, hosts: frozenset[str]) -> list[str]:
     """Schema errors (`pipeline.edition.validate_edition`) and `link_errors`, together, sorted.
     Empty means the edition is valid."""
-    raise NotImplementedError
+    return sorted(validate_edition(edition) + link_errors(edition, hosts))
 
 
 def serialise(edition: Mapping[str, object]) -> bytes:
     """The bytes written to `edition.json` and to the published file (module docstring)."""
-    raise NotImplementedError
+    return (json.dumps(edition, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
 
 
 def edition_path(editions_dir: Path, edition_date: date, version: int) -> Path:
     """`<editions_dir>/<YYYY-MM-DD>.v<version>.json`."""
-    raise NotImplementedError
+    return editions_dir / f"{edition_date.isoformat()}.v{version}.json"
+
+
+def _write_atomic(path: Path, data: bytes) -> None:
+    """Write through `<name>.tmp` (never ending `.json`) and a rename; a crash leaves no partial file."""
+    tmp = path.with_name(path.name + ".tmp")
+    try:
+        tmp.write_bytes(data)
+        os.replace(tmp, path)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
+
+
+def _stories(edition: Mapping[str, object]) -> list[object]:
+    stories = edition.get("stories")
+    return stories if isinstance(stories, list) else []
 
 
 def run(ctx: RunContext, selected: SelectOutput, summaries: SummariseOutput) -> ValidateOutput:
     """The validate stage: assemble, check, and write `<out>/edition.json` only when valid with at
     least one story (module docstring, "The validate stage")."""
-    raise NotImplementedError
+    hosts = allowed_hosts(load_sources(ctx.sources_file))
+    edition = assemble(ctx, selected, summaries)
+    errors = edition_errors(edition, hosts)
+    data = serialise(edition)
+    if len(data) >= MAX_EDITION_BYTES:
+        log.warning("validate: edition is %d bytes, at or over %d (size only warns)", len(data), MAX_EDITION_BYTES)
+    target = ctx.out_dir / EDITION_FILE
+    n = len(_stories(edition))
+    if errors or n == 0:
+        target.unlink(missing_ok=True)
+    else:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        _write_atomic(target, data)
+    if errors:
+        log.info("validate: invalid (%d error%s): %s", len(errors), "" if len(errors) == 1 else "s", errors[0])
+    else:
+        log.info("validate: %d stories, valid", n)
+    return ValidateOutput(edition=edition, errors=errors)
 
 
 def publish(ctx: RunContext, validated: ValidateOutput) -> PublishOutput:
     """The publish stage: write `<editions>/<date>.v<version>.json`, never over an existing file;
     raises `PublishRefused` on errors or zero stories (module docstring, "Publish")."""
-    raise NotImplementedError
-
+    if validated.errors:
+        raise PublishRefused(f"edition has {len(validated.errors)} errors: {validated.errors[0]}")
+    if not _stories(validated.edition):
+        raise PublishRefused("edition has no stories")
+    if ctx.editions_dir is None:
+        log.info("publish: no --editions; nothing written")
+        return PublishOutput(path=None)
+    target = edition_path(ctx.editions_dir, ctx.edition_date, ctx.edition_version)
+    if target.exists():
+        log.warning("publish: %s already exists; an edition file is never rewritten, leaving it", target)
+        return PublishOutput(path=target)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    _write_atomic(target, serialise(validated.edition))
+    log.info("publish: wrote %s", target)
+    return PublishOutput(path=target)
