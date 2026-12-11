@@ -1,6 +1,6 @@
 # Issue O5 (TDD sections 3 "Dev", 6, 7 step 2 and 13; contract: pipeline/README.md, "Dev runs").
 # One dev run with the test key (workspace newspaper-dev): the pipeline on today's live feeds,
-# or (once E1a exists) the eval. Started only by the owner, from any branch: the branch picked
+# or the scoring eval (E1a). Started only by the owner, from any branch: the branch picked
 # in "Use workflow from" is the code that runs, including its own copy of this file.
 #
 # It reads only the test key and the job token. It never publishes, never writes to the repo,
@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       target:
-        description: "pipeline (today's live feeds) or eval (needs E1a)"
+        description: "pipeline (today's live feeds) or eval (the scoring eval, E1a)"
         type: choice
         options: [pipeline, eval]
         default: pipeline
@@ -79,6 +79,7 @@ jobs:
           day=$(python -c 'import sys; from datetime import datetime, timedelta, timezone; print(datetime.fromisoformat(sys.argv[1]).astimezone(timezone(timedelta(hours=5, minutes=30))).date().isoformat())' "$now")
           echo "now=$now" >> "$GITHUB_OUTPUT"
           echo "out=dev/runs/$day/v1/" >> "$GITHUB_OUTPUT"
+          echo "eval_out=dev/evals/$day/${GITHUB_RUN_ID}/" >> "$GITHUB_OUTPUT"
           mkdir -p dev/feeds dev/editions dev/recordings
           if [ "$DATA_PRESENT" = true ] && [ -d data/editions ]; then cp -R data/editions/. dev/editions/; fi
       - name: Fetch earlier dev runs' costs for the month cap
@@ -93,6 +94,7 @@ jobs:
           TARGET: ${{ inputs.target }}
           NOW: ${{ steps.when.outputs.now }}
           OUT: ${{ steps.when.outputs.out }}
+          EVAL_OUT: ${{ steps.when.outputs.eval_out }}
           DATA_PRESENT: ${{ steps.data.outputs.present }}
         run: |
           roots=(--month-costs dev-costs/)
@@ -103,8 +105,9 @@ jobs:
                 "${roots[@]}"
               ;;
             eval)
-              echo "error: the eval target needs E1a (pipeline/eval/), which is not built yet; no model call made" >&2
-              exit 1
+              # E1a: the scoring eval with its defaults (held-out half, llm.MODEL, score_v1); the result
+              # goes to eval/results/, the blurb cache to artifacts/ (never uploaded).
+              python -m pipeline.eval score --now "$NOW" --out "$EVAL_OUT" "${roots[@]}"
               ;;
             *)
               echo "error: unknown target $TARGET" >&2

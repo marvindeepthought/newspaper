@@ -1,0 +1,16 @@
+# Eval bars (TDD section 12, approved 7 Dec 2026; issue E1a).
+# Protected (docs/gates.md G4): changed only with Kirushanth's approved-by-owner label.
+version: 1
+scoring:
+  agreement_min_pct: 85        # agreement with his in/out labels, at least 85%
+  must_include_min_pct: 90     # his must-include stories included, at least 90%
+  excluded_leaks_max: 0        # excluded topics (celebrity, crime, astrology) let through
+  flips_max_pct: 5             # in/out flips across 3 reps, at most 5% of stories
+summaries:
+  unsupported_numbers_max: 0   # code check: numbers in a summary not in its source
+  invented_facts_max: 0        # judge: invented facts in the judged summaries
+  minor_issues_max: 3          # judge: minor issues in the judged summaries
+  judged_summaries: 60         # how many summaries the two bars above are counted over
+judge:
+  agree_min: 18                # judge trusted only if it agrees with his grades on at least 18
+  calibration_grades: 20       # of 20 graded summaries
