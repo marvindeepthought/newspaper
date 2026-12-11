@@ -89,8 +89,8 @@ STEPS: tuple[str, ...] = ("score", "summaries")
 """The steps picked per model. Cluster stays Haiku 5.5 (TDD section 15 Locked line, all model steps; not in E4)."""
 
 RUN_CAP_USD: Mapping[str, float] = {"score": 1.00, "summaries": 6.00}
-"""Each sub-eval's run cap. `score` keeps the $1 cap. `summaries` $6.00 inside `pick` only is a
-PROPOSAL for his card (G5; no agent raises a cap): about $3.1 (Haiku) to $4.4 (Sonnet) [guess]
+"""Each sub-eval's run cap. `score` keeps the $1 cap. `summaries` $6.00 inside `pick` only (Kirushanth's
+card, 11 Dec, "Yes, $6 cap and $10 dev limit"; Locked line in docs/decisions.md): about $3.1 (Haiku) to $4.4 (Sonnet) [guess]
 plus the meter's last reservation (about $0.17 for an Opus judge call). Plain `summaries` keeps $1."""
 
 ROOM_USD = 0.35
