@@ -19,7 +19,7 @@ If a role file isn't loaded as an agent type (it was added mid-session), spawn a
 
 ## One issue, one branch, one PR 🆕
 
-Branch `claude/<issue-id>-<slug>` (for example `claude/p4-select`), one PR into `main`. Refer to issues by ID; the PR body says `Issue: <ID>` and never uses a closing keyword with an issue number. Every commit ends with a role trailer, `Role: test-author` or `Role: builder`, so the history shows tests landed before code.
+Branch `claude/<issue-id>-<slug>` (for example `claude/p4-select`), one PR into `main`. 🆕 The one exception is a batch PR (below), on `claude/batch-<date>-<n>` with one `Issue:` line per part. Refer to issues by ID; the PR body says `Issue: <ID>` and never uses a closing keyword with an issue number. Every commit ends with a role trailer, `Role: test-author` or `Role: builder`, so the history shows tests landed before code.
 
 ## The loop 🆕
 
@@ -32,9 +32,21 @@ Branch `claude/<issue-id>-<slug>` (for example `claude/p4-select`), one PR into 
 | 4. Verify | Builder | Lint, types, tests locally (commands in `CLAUDE.md`); fix and repeat | All green locally |
 | 5. CI | Platform | Clean run, paid APIs mocked; preview or dry run where one applies | Every expected workflow ran on the latest commit and is green |
 | 6. Review | Reviewer | Fresh-context check of the diff against issue, specs and definition of done; runs the checks; 🆕 ends by running `python -m ops.review_status <PR> <SHA> <report>` with the SHA from `git rev-parse HEAD` in its checkout, which posts its verdict as a `reviewer` PR comment on that SHA only if it is still the PR head | No blocking findings, and a passing reviewer-verdict comment on the latest commit |
-| 7. Merge | 🆕 Merger app (low risk, once auto-merge is on) or Kirushanth (high risk, and everything until then) | The merger merges when its rule holds; he reads the PR and reviewer report from the 7 AM digest's "Waiting on you" and merges (gates.md, merge policy) | Merged |
+| 7. Merge | 🆕 Merger app (low risk, once auto-merge is on) or Kirushanth (high risk, and everything until then) | The merger merges when its rule holds; he reads the PR and reviewer report from the 7 AM digest's "Waiting on you" and merges (gates.md, merge policy); 🆕 two or more at once reach him as one batch PR (below) | Merged |
 
 PRD criteria already have acceptance tests from T1 and T2a to T2c; for those issues step 1 is done and the builder works against the existing tests and the pending list. Harness and unit-level issues get their red tests in step 1, in the issue's own test folder.
+
+## Batch PRs for his merges 🆕
+
+🆕 When two or more issue PRs are ready for his merge at the same time (high risk, each with a passing reviewer verdict on its own head), agents hand him one batch PR, not several PRs that conflict with each other (his OK, 11 Dec). This is the merge-queue pattern (GitHub merge queue, GitLab merge trains, Bors), run by hand because GitHub's merge queue is offered only for organisation-owned repos ([GitHub docs](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/merging-a-pull-request-with-a-merge-queue)).
+
+1. Each issue keeps its own branch, PR, loop and reviewer verdict. A batch never replaces a part's own review.
+2. An agent makes `claude/batch-<YYYY-MM-DD>-<n>` (agents push only to `claude/` branches; `<n>` counts batches that day from 1) from the latest `main` and merges the parts into it in order, oldest PR first, resolving conflicts itself. Its merge commits carry `Role: builder`. When the batch opens, each part PR is converted to draft and gets a comment naming the batch, so the digest never offers a part on its own.
+3. The batch PR gets the full CI run and a fresh-context reviewer on its own head. A conflict resolved by hand always gets that review, even if it is only in append-only docs.
+4. A part that fails in the batch (CI, review or a conflict that can't be resolved cleanly) is dropped. A batch is never force-pushed: the agent closes that batch PR and opens a new one on the next `<n>` from the latest `main` without the part, and the part waits for the next batch.
+5. The batch's risk is the highest risk of any part. It carries `approved-by-owner` only if he labels the batch head; a label on a part does not carry over.
+6. The batch PR body lists each part (`Issue: <ID>` lines), its PR, its own reviewer verdict and its head SHA, and he merges the batch. After he merges, an agent closes each part's PR with a comment that names the batch PR and closes each part's issue as done.
+7. One PR alone, or a PR the merger can merge (low risk), skips the batch. Only one batch is open at a time.
 
 ## Stop rules and caps 🆕
 
