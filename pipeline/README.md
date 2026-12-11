@@ -114,7 +114,7 @@ The workflow copies `summary.txt` to the run's summary page, which GitHub's fail
 
 | Setting | Value | Where it comes from |
 | --- | --- | --- |
-| Production concurrency group | `pages-production`, `cancel-in-progress: false` | Literal in `deploy-app.yml` and O2's `daily.yml`, the only two workflows that deploy to production (TDD §6). Never cancel a running publish |
+| Production concurrency group | `pages-production`, `cancel-in-progress: false` | Literal in `deploy-app.yml` and O2's `daily.yml`, the only two workflows that deploy to production (TDD §6). Never cancel a running publish. In `deploy-app.yml` it is set once, at the workflow level, and on no job |
 | Preview concurrency group | `preview-${{ github.event.pull_request.number }}`, `cancel-in-progress: true` | `preview.yml` only; a new push replaces an older preview build of the same PR. Previews never join `pages-production`, so a PR can't delay the morning edition |
 | Pages project name | `${{ vars.PAGES_PROJECT }}`, passed as `--project` | Repo variable (not a secret; it is the public `<project>.pages.dev` name). **The owner creates the project and sets this variable** (G7, O1b). Both workflows fail in their first step, before any build, with `PAGES_PROJECT is not set` when it is empty |
 | Runner | `${{ vars.NEWS_RUNNER \|\| 'ubuntu-latest' }}`, except the preview's `build` job (and any job that checks out PR code), which is always `ubuntu-latest` | TDD §6 (each workflow reads its runner from `NEWS_RUNNER`); falls back to hosted. PR code never runs on a runner `NEWS_RUNNER` could point at a self-hosted machine |
@@ -127,17 +127,23 @@ Secrets, both workflows: `CLOUDFLARE_API_TOKEN` (Account, Cloudflare Pages, Edit
 ### `deploy-app.yml`
 
 - **Trigger:** `push` to `main` with `paths: ["app/**"]` (TDD §6: a merge that touches `app/`; also what makes a revert of an app PR redeploy, docs/rollback.md). No `workflow_dispatch`, no other event. A merge that changes only `pipeline/deploy.py` redeploys at the next daily run, not here.
-- **Job** `deploy` (timeout 15 minutes, group `pages-production`):
-  1. Fail if `vars.PAGES_PROJECT` is empty.
-  2. Check out `main` at the pushed SHA; install `requirements-ci.txt` with `--require-hashes`; `cd app && npm ci && npm run build` (writes `app/dist/`).
-  3. Find the `data` branch: `git ls-remote --exit-code --heads origin data`. Exit 2 (no such branch, before the first edition) ends the job green with the summary line `deploy-app: no data branch yet, nothing deployed`. Any other non-zero exit fails the job. Otherwise check it out at `./data/` (`ref: data`, depth 1, `persist-credentials: false`).
-  4. Deploy, the step with the two secrets:
+- **Concurrency:** `pages-production` at the workflow level, in exactly one `concurrency:` block, so the build and deploy of one push hold the group together and an older push whose build is slow can never deploy after a newer one. No job sets the group again: a job waiting on a group its own run holds never starts.
+- **npm never runs beside the token.** `npm ci` and `npm run build` run the app's dependencies' install scripts and build plugins; in the same job as the deploy step, a compromised dependency could write to `$GITHUB_ENV` or `$GITHUB_PATH`, or plant a package under `~/.npm/_npx` (where `pipeline.deploy`'s `npx --yes wrangler@...` would find it), and so run code beside `CLOUDFLARE_API_TOKEN`. So there are two jobs, each on a fresh runner:
+  1. Job `build` (no secrets, timeout 15 minutes):
+     1. Fail if `vars.PAGES_PROJECT` is empty (`PAGES_PROJECT is not set`), before any npm runs.
+     2. Check out `main` at the pushed SHA (`persist-credentials: false`); `setup-node` 22 (an npm cache is allowed here); `cd app && npm ci && npm run build` (writes `app/dist/`).
+     3. Upload `app/dist` once, as artifact `app-dist` (1-day retention, `if-no-files-found: error`).
+  2. Job `deploy` (`needs: build`, timeout 15 minutes). Runs no `npm`, `npx`, `yarn` or `pnpm` command and names none (wrangler runs only inside `pipeline.deploy`); no npm `cache:` or `cache-dependency-path:` on `setup-node`, and no `actions/cache`, since the build job's npm could have written a poisoned `~/.npm` (a hash-checked pip cache on `setup-python` is allowed):
+     1. Check out `main` at the pushed SHA (`persist-credentials: false`); `setup-python` 3.12 and install `requirements-ci.txt` with `--require-hashes`; `setup-node` 22 with no cache (node for wrangler).
+     2. Download artifact `app-dist` to `app/dist` (the path passed as `--app-dist`).
+     3. Find the `data` branch: `git ls-remote --exit-code --heads origin data`. Exit 2 (no such branch, before the first edition) ends the job green with the summary line `deploy-app: no data branch yet, nothing deployed`. Any other non-zero exit fails the job. Otherwise check it out at `./data/` (`ref: data`, depth 1, `persist-credentials: false`).
+     4. Deploy, the only step in the workflow with the two secrets:
 
-         python -m pipeline.deploy --app-dist app/dist --editions data/editions \
-             --out "$RUNNER_TEMP/site" --project "$PAGES_PROJECT" --branch main --production
+            python -m pipeline.deploy --app-dist app/dist --editions data/editions \
+                --out "$RUNNER_TEMP/site" --project "$PAGES_PROJECT" --branch main --production
 
-     Never `--allow-no-editions`: a `data` branch with no edition files (exit 3) fails the job loudly, because a production deploy replaces the whole site. Exit 3 from an invalid newest edition also fails it, and nothing is uploaded (decisions.md 10 Dec). Exits 4 and 5 fail it.
-  5. Append the deployment URL (the command's last stdout line) to `$GITHUB_STEP_SUMMARY`.
+        Never `--allow-no-editions`: a `data` branch with no edition files (exit 3) fails the job loudly, because a production deploy replaces the whole site. Exit 3 from an invalid newest edition also fails it, and nothing is uploaded (decisions.md 10 Dec). Exits 4 and 5 fail it.
+     5. Append the deployment URL (the command's last stdout line) to `$GITHUB_STEP_SUMMARY`.
 
 ### `preview.yml`
 
@@ -162,7 +168,7 @@ Secrets, both workflows: `CLOUDFLARE_API_TOKEN` (Account, Cloudflare Pages, Edit
 ### Where the checks live
 
 - `pipeline/tests/test_preview.py`: unit tests of `pipeline/preview.py` (branch names, sample editions valid under `pipeline.deploy.check_edition`, CLI exits).
-- `pipeline/tests/test_deploy_workflows.py`: the criterion "check", reading `.github/workflows/deploy-app.yml` and `preview.yml` as text (no YAML library is in the lockfile, and adding one is a dependency change): `deploy-app.yml`'s concurrency group is `pages-production` with `cancel-in-progress: false`, and equals `daily.yml`'s once that file exists (O2 builds it; a plain `if` on the file, no skip marker); `preview.yml` has no `--production`, no `--branch main`, takes `--branch` only from `pipeline.preview branch`, has no `pull_request_target`, carries the same-repo condition, runs only on PRs based on `main` (trigger `branches: [main]` and the deploy job's `base.ref == 'main'`), runs every job that checks out PR code on `ubuntu-latest`, and has no cache in the job that holds the secrets; neither names an Anthropic key. Not in `tests/acceptance/` or `ops/` (protected). These go red in step 1 and stay red until the workflow files land in step 3.
+- `pipeline/tests/test_deploy_workflows.py`: the criterion "check", reading `.github/workflows/deploy-app.yml` and `preview.yml` as text (no YAML library is in the lockfile, and adding one is a dependency change): `deploy-app.yml`'s concurrency group is `pages-production` with `cancel-in-progress: false`, and equals `daily.yml`'s once that file exists (O2 builds it; a plain `if` on the file, no skip marker); `preview.yml` has no `--production`, no `--branch main`, takes `--branch` only from `pipeline.preview branch`, has no `pull_request_target`, carries the same-repo condition, runs only on PRs based on `main` (trigger `branches: [main]` and the deploy job's `base.ref == 'main'`), runs every job that checks out PR code on `ubuntu-latest`, and has no cache in the job that holds the secrets; `deploy-app.yml` has a secret-free `build` job (the `PAGES_PROJECT` check before npm, `npm ci`, `npm run build`, one `app/dist` upload) and a `deploy` job that needs it, downloads the same artifact to the `--app-dist` path, runs no npm/npx/yarn/pnpm, restores no npm cache or `actions/cache`, and holds the Cloudflare secrets on its single `python -m pipeline.deploy` step, with `pages-production` set once at the workflow level; in neither workflow does a job that runs npm hold a Cloudflare secret; neither names an Anthropic key. Not in `tests/acceptance/` or `ops/` (protected). These go red in step 1 and stay red until the workflow files land in step 3.
 - The criterion "dry run" (an app PR gets a preview link) can only run after O4 merges, on a later PR that touches `app/`, with the project, variable and secrets in place. It is O1b's O1-2.
 
 ### Limits (go to `docs/known-limits.md` in step 3)
