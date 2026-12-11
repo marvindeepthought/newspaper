@@ -260,3 +260,16 @@ def check_summaries(bars: Bars, metrics: object) -> list[BarResult]:
             results.append(BarResult(section, key, bars.values[section][key], None, None, None,
                                      "not_in_this_eval", f"checked by {'E1a' if section == 'scoring' else 'E3'}"))
     return results
+
+
+def check_judge(bars: Bars, metrics: object) -> list[BarResult]:
+    """🆕 E3 (step-0 contract; pipeline/README.md, "Judge calibration (E3)"). One `BarResult` per
+    key of `bars.values["judge"]`, in `KEYS` order, from a
+    `pipeline.eval.calibration.CalibrationMetrics`, then one `"not_in_this_eval"` result per
+    `scoring` key (E1a) and `summaries` key (E1b):
+
+    - `agree_min`: value = agreed (numerator agreed, denominator graded); pass when graded ==
+      `calibration_grades` and `agreed >= agree_min`; not measurable when nothing was graded.
+    - `calibration_grades`: value = graded; pass when graded == bar exactly, else `fail` with note
+      `graded <n>, need exactly <bar>`."""
+    raise NotImplementedError("E3 step 3")

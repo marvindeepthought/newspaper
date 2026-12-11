@@ -643,6 +643,177 @@ The `eval` target runs only `score`. Running `summaries` live needs a new target
 
 Known gaps: docs/known-limits.md, "Summary faithfulness eval".
 
+## Judge calibration (E3) 🆕
+
+🆕 Issue E3 (step-0 contract, built in step 3; TDD §12 "Summary faithfulness, judged": "the judge is checked against your own grades on 20 summaries first, and is trusted only if it agrees with you on at least 18"; docs/gates.md G9, the 20 grades are his; docs/decisions.md 11 Dec, the judge rubric gates nothing until E3 passes). Code: `pipeline/eval/calibration.py` (every step below; its docstring is the unit contract), `bars.check_judge` (the `judge:` bars), four subcommands in `pipeline/eval/__main__.py`. It reuses E1b's machinery unchanged: `faithfulness.fetch_texts` and `story_for`, production `summarise.run`, `judge.judge_summary`, `judge.parse_reply`. Eval kind: code + model test set. CI runs every command offline only, on synthetic labels and pages with hand-written replies; the one live step runs only in `dev-run.yml` with the test key, started by the owner (G10).
+
+### The flow, and what it asks of him
+
+| Step | Who | What |
+| --- | --- | --- |
+| 1 | Kirushanth | Starts `dev-run` from this branch, target `calibration`, `now` empty (one dispatch). |
+| 2 | the run | `calibration-bundle`: picks the dev-half stories, makes their summaries with the production summariser, judges each with the Opus 5.5 judge, writes the bundle, uploads it as `dev-calibration-<run_attempt>`. |
+| 3 | Kirushanth | On the run's page, under **Artifacts**, downloads `dev-calibration-<n>` and attaches the zip in the thread (as R1). |
+| 4 | agent | Unzips it into a new empty folder outside the checkout (untrusted until checked; no code from it is run). `calibration-desk` checks it, fetches each story's page again, keeps an item only if its text hashes to what the judge saw, and writes the desk seed outside the repo. The agent loads the seed into a private grading desk. |
+| 5 | Kirushanth | Grades 20 summaries on the desk, in one sitting (about 30 to 40 minutes \[guess\]). |
+| 6 | agent | Reads his grades back; `calibration-import` writes his grades and the judge's stripped verdicts into the repo; `calibrate` computes agreement and writes the result. Pass (18 or more): the PR follows the loop. Fail: the thread stops and reports; what happens next is his card (issue criterion 2). |
+
+### Which 20 summaries
+
+- **Dev half only, never held out.** Rows come from `split.halves(...)[0]` (the dev half), in label-id order (ids are hashes, so the order is effectively random and fixed). The held-out half is the gate for E1b and E4; if the calibration set came from it, his grades and the summaries' text would sit beside held-out stories in a desk and a repo file, and the summaries gate would no longer be blind. Any held-out id in a bundle is refused (desk and import, below).
+- **Only stories whose page the agent's session can fetch again** (`calibration.HOSTS` = `www.thehindu.com`, `www.livemint.com`; 33 of the 61 dev labels). The desk must show the source text the judge saw, and that text can never travel in the bundle (below), so the agent re-fetches it; it can reach those two hosts and not `www.bbc.co.uk` or `arstechnica.com` article pages. So BBC and Ars stories are not in the calibration (a known gap; his decision, end of this section). Tests pass `--hosts` with synthetic `.test` hosts.
+- **Usable** as in E1b: a page that is missing for any `faithfulness.fetch_texts` reason (gone, robots, paywalled, thin, ...) is skipped and the next row is taken.
+- **Made by production code**: `summarise.run` with `llm.MODEL` and `summarise.PROMPT_VERSION` (today Haiku 5.5, `summarise_v1`), the same `Selected`/`Body` as E1b's `story_for`; then `judge.judge_summary` with `judge.MODEL`, `judge.PROMPT_VERSION`, `judge.EFFORT` and `judge.MAX_TOKENS` exactly as E1b and E4 use them. No flag changes the model, the prompt or the judge: the calibration is of the judge E4 will use.
+- **Count.** `calibration.BUNDLE_COUNT` = 22 \[choice\]: the desk's 20 (`calibration_grades` in bars.yaml) plus 2 spares for pages that change between the run and the desk, or a summary dropped by the article-text guard. The run stops taking rows once 22 are judged.
+
+### `calibration-bundle` (in dev-run only)
+
+```
+python -m pipeline.eval calibration-bundle --now <ts> --out <dir> --bundle <dir> [--count <n>] [--hosts <host,...>]
+    [--labels <file>] [--manifest <file>] [--bars <file>] [--sources <file>] [--artifacts <dir>]
+    [--replies <dir>] [--pages <dir>] [--month-costs <dir>]... [--dump-requests <dir>]
+```
+
+`--out` is the working folder, as E1b's (`summary.jsonl`, `log.jsonl`, `judge.jsonl`, `cost.jsonl`; resumed on a restart, with E1b's resume check). In dev-run it is `dev/evals/<date>/<run id>/`, so its `cost.jsonl` goes up in `dev-cost-<n>`. `--bundle` is where the bundle is written (dev-run: `dev/calibration/`); it must not exist or be empty (else exit 3). `--artifacts` (the page-text cache) follows E1b's refusals. The other flags are E1b's. One `Meter` for the whole command, run cap `calibration.RUN_CAP_USD` (see "Cost"), month cap unchanged.
+
+For each row in order: text (E1b rules) → summary → **article-text guard** (before the judge call, so no money is spent on a dropped item): every string of the summary (headline, summary, why) is searched for any 20-word window of that story's source text (`datawriter.WINDOW_WORDS`, the R1 and data-branch rule). A hit drops the item; its story id is listed under `dropped_article_text`, and the next row is taken. Then the judge. An unjudged summary (two failed calls) is listed under `unjudged` and the next row is taken.
+
+**The bundle: exactly three files, never committed, never source text.**
+
+| File | Holds |
+| --- | --- |
+| `manifest.json` | `version` 1, `kind` `"calibration-bundle"`, `complete` (true when at least 20 items are in the bundle), `now`, `git_sha`, `summary_model`, `summary_prompt_version`, `summary_prompt_sha256`, `judge_model`, `judge_prompt_version`, `judge_prompt_sha256`, `judge_effort`, `judge_max_tokens`, `labels_sha256`, `manifest_sha256`, `hosts`, `count`, `items` (in order: `{"label_id", "story_id", "text_sha256", "text_words", "summary_sha256"}`), `missing` (`{"id", "reason"}`), `unjudged` and `dropped_article_text` (story ids), `verdicts_sha256` (of `verdicts.jsonl`'s bytes), `cost` (E1b's shape, `by_stage` `summarise` and `judge`). |
+| `summaries.jsonl` | one line per item: `{"story_id", "headline", "summary", "why"}` (model output). |
+| `verdicts.jsonl` | one line per item, **stripped**: `{"story_id", "summary_sha256", "judge_model", "judge_prompt_version", "judge_prompt_sha256", "judge_effort", "groundedness", "faithfulness", "issues": [{"item", "kind", "severity", "field"}]}`. No `claim`. These bytes are exactly what is committed later. |
+
+- `text_sha256` is the SHA-256 of the UTF-8 bytes of the extracted text (`fulltext.extract_text`) the summariser and judge saw; `text_words` its word count. Hashes and counts are not article text.
+- `summary_sha256` (`calibration.summary_sha256`) is the SHA-256 of `json.dumps({"headline", "summary", "why"}, sort_keys=True, separators=(",", ":"), ensure_ascii=False)` in UTF-8. It ties every grade and verdict to the exact summary text.
+- **Never in the bundle:** source text or HTML, `texts.jsonl`, `cost.jsonl` (that goes up in `dev-cost-<n>`), requests, judge claims, `checks.jsonl`. The bundle is a public artifact (any signed-in GitHub user can download it), so it holds model output and hashes only, as R1's recordings do, and the summaries passed the article-text guard. The zip is never committed: it lives in the run (30 days) and in the thread.
+- No summaries result file and no recording are written (this is not a summaries eval; `pipeline run`'s recorder is not involved).
+
+Exit codes: 0 bundle written and `complete`; 8 bundle written with fewer than 20 items (`complete` false; the thread stops and reports); 2 cost cap (no bundle); 3 bad input, nothing requested (E1b's input rules, a non-empty `--bundle`, `--count` under `calibration_grades`, an unknown `--hosts` entry); 1 anything else. One stdout line: `ok <bundle> <n> items`, `short <bundle> <n> items` or `error: ...`.
+
+### `calibration-desk` (agent's session)
+
+```
+python -m pipeline.eval calibration-desk --bundle <unzipped dir> --seed <file>
+    [--labels <file>] [--manifest <file>] [--bars <file>] [--sources <file>] [--artifacts <dir>] [--pages <dir>]
+```
+
+1. **Bundle checks** (`calibration.load_bundle(path, need_verdicts=False)`; any failure is exit 3 and names the file and rule, never quoting a summary): the folder holds only the three files (no symlinks, each under datawriter's `MAX_FILE_BYTES`); `verdicts.jsonl` may be absent here and is **never opened** by this command; `manifest.json` parses strictly with `complete` true; every `label_id` is in the dev half and none is held out (`split.halves`); each `story_id` is `ids.story_id` of its label's URL; `summaries.jsonl` has one line per item, in order, each hashing to its `summary_sha256`; `summary_prompt_sha256` and `judge_prompt_sha256` equal the current `pipeline/prompts/<version>.md` and `pipeline/eval/<version>.md`; `pipeline.eval.leak.scan_text` finds no held-out id, URL or title in `summaries.jsonl` (E2).
+2. **Source text again.** Each item's page through `faithfulness.fetch_texts` (same host, robots and extraction rules; cache under `--artifacts`, default `artifacts/eval/calibration-desk/`), in item order. An item is kept only if the text's SHA-256 equals `text_sha256`; a page that changed, or is now missing, is skipped and logged by story id and reason (`text_changed`, or the fetch reason).
+3. **Seed.** The first `calibration_grades` (20) kept items, numbered `c01` to `c20` in item order. `--seed` is written only under `artifacts/` or outside the checkout (anywhere else in the working tree is exit 3), never committed: it holds article text.
+
+```json
+{"version": 1, "bundle_manifest_sha256": "...",
+ "items": [{"item": "c01", "label_id": "...", "story_id": "...", "summary_sha256": "...",
+            "source_name": "The Hindu", "source_url": "https://...", "title": "<label title>",
+            "source_text": "<extracted text, as the judge saw it>",
+            "headline": "...", "summary": "...", "why": "... or null"}]}
+```
+
+No key in the seed names a grade, verdict, issue, model or prompt. Exit codes: 0 seed of 20 written; 8 fewer than 20 items kept (no seed; the thread stops and reports); 3 bad bundle or input; 1 anything else. One stdout line: `ok <seed> 20 items`, `short <n> items` or `error: ...`.
+
+### The grading desk (a private claude.ai artifact, as the labelling desk)
+
+- **Built and seeded by the agent** from the seed file, with the artifact database (as the labelling desk: `stories/{id}`, `labels/{id}`). Records: `stories/<item>` = the seed item's `item`, `source_name`, `source_url`, `title`, `source_text`, `headline`, `summary`, `why` (not `label_id`, `story_id` or the hash); `grades/<item>` = `{"groundedness": "pass" | "minor" | "fail", "faithfulness": "pass" | "minor" | "fail", "note": "<optional, his words>"}`, written by the desk when he saves. The desk is private to him; source text may be shown there and nowhere public.
+- **Shows**, one item at a time with progress (`7 of 20`): the source's name, title and link, the source text (scrollable, the exact text the judge saw), then the summary's headline, text and why. Under it, the two grades as three-way choices with the rubric's definitions (`judge_v1.md`, items 1 and 2 and "Severity", shortened, never changed in meaning): `pass` no issue, `minor` only minor issues, `fail` at least one major issue. An optional note. Save; he can go back and change a grade until he says he is done.
+- **Blind to the judge** (criterion 1): the desk never holds or shows a judge grade, issue, claim, model or prompt name; the seed has none (checked by a test), the desk seeding code never reads `verdicts.jsonl`, and the agent says nothing about the verdicts in the thread until his grades are imported. Item order is the bundle's (label-id order), unrelated to the judge.
+- **Reading back.** When he says he is done, the agent reads every `grades/<item>` and writes them as one answers file outside the repo, `{"c01": {"groundedness": "pass", "faithfulness": "minor"}, ...}` (notes left out; they are never committed).
+
+### `calibration-import` (agent's session)
+
+```
+python -m pipeline.eval calibration-import --bundle <unzipped dir> --seed <file> --answers <file>
+    [--grades-out config/testset/calibration_grades.jsonl] [--verdicts-out pipeline/eval/calibration/verdicts-<judge prompt>.jsonl]
+    [--labels <file>] [--manifest <file>] [--bars <file>]
+```
+
+Checks the bundle again, this time with `verdicts.jsonl` (`load_bundle(path, need_verdicts=True)`: its SHA-256 equals `verdicts_sha256`, one line per item, each line's `summary_sha256` and judge fields equal the manifest's, each verdict obeys `judge.parse_reply`'s kind and grade rules). Checks the seed against the bundle (same `bundle_manifest_sha256`; every seed item is a bundle item). Checks the answers: exactly the seed's items, each with exactly the two grades, each one of `pass`, `minor`, `fail`. Then writes (both new-only; an existing file is exit 3):
+
+- **His grades**, `config/testset/calibration_grades.jsonl`: one line per graded item, sorted by `story_id`: `{"story_id", "label_id", "summary_sha256", "groundedness", "faithfulness"}`. Ids, hashes and grades only.
+- **The judge's verdicts**, `pipeline/eval/calibration/verdicts-<judge prompt>.jsonl`: `verdicts.jsonl` copied byte for byte (all 22 lines, so its SHA-256 still equals the one the run printed in its job summary, which an agent can't edit). No claim, no text.
+
+Exit codes: 0 both written; 3 any check fails, nothing written; 1 anything else.
+
+**Why the grades live in `config/testset/` (protected).** They are his test-set grades (G9: "an agent grading itself isn't a test"). `config/testset/` already holds his labels and is a G4 path, so the guard refuses any agent change to a grade without his `approved-by-owner` label, and CODEOWNERS shows it to him. `pipeline/eval/calibration/` would need no label, but then an agent could edit a grade unseen. The cost: the commit that adds the grades is a push to a protected path, so it needs his label (a second label on this PR; see the decisions below). The verdicts are the judge's output, not his, so they go in the unprotected `pipeline/eval/calibration/`; their integrity comes from the run's printed hash and `calibrate`'s checks, and the reviewer compares the hash with the run's job summary.
+
+### `calibrate`: the agreement rule and the result
+
+```
+python -m pipeline.eval calibrate --now <ts> [--grades config/testset/calibration_grades.jsonl]
+    [--verdicts pipeline/eval/calibration/verdicts-judge_v1.jsonl] [--bars pipeline/eval/bars.yaml] [--results eval/results]
+```
+
+Pure: no network, no model call, no key; runs in CI on synthetic files and by anyone on the committed ones.
+
+**Agreement (per summary).** The judge **agrees** with him on a summary when **both** grades are equal: `judge.groundedness == his groundedness` **and** `judge.faithfulness == his faithfulness`, each on the full three-level scale (`pass`, `minor`, `fail`). A `minor` against a `fail` is a disagreement. `agreed` counts the graded summaries where the judge agrees; issue kinds and fields are not compared. Why this reading: the bar counts summaries ("agrees on 18 of 20"), so the unit is the summary, not the item; and the summaries bars count major and minor issues separately (`invented_facts_max` 0 against `minor_issues_max` 3), so a judge that can't tell minor from major would mis-gate E4 even if it found every issue. Only the 20 graded summaries count: a verdict with no grade (a spare) is ignored.
+
+Also recorded, for information only (no bar): per item, agreed count and the 3×3 table of his grade against the judge's; his and the judge's grade counts; and a lenient count (both items agree on pass versus not-pass), so a card after a failure can say whether the misses are on the minor/major line.
+
+**The `judge:` bars** (`bars.check_judge(bars, metrics)`, one `BarResult` per `judge` key, then `not_in_this_eval` for every `scoring` and `summaries` key, as E1a and E1b do):
+
+| Key | Passes when | Otherwise |
+| --- | --- | --- |
+| `calibration_grades` (20) | graded `==` 20 (value = graded) | `fail`, note `graded <n>, need exactly 20` |
+| `agree_min` (18) | graded `==` `calibration_grades` and `agreed >= 18` (value = agreed, numerator agreed, denominator graded) | `fail`; `not_measurable` (fails) when graded is 0 |
+
+Exactly 20, not "at least": with more grades, 18 agreements would be an easier bar.
+
+**Result file** `eval/results/calibration-<judge prompt>-<YYYYMMDDTHHMMZ>.json` (`--now`'s UTC minute; E1a's format: UTF-8, sorted keys, 2-space indent, never overwritten):
+
+```json
+{"version": 1, "kind": "calibration", "pass": true, "rule": "both_items_equal",
+ "judge_model": "claude-opus-5-5", "judge_prompt_version": "judge_v1", "judge_prompt_sha256": "...",
+ "judge_effort": "medium", "now": "<ISO>", "git_sha": "...",
+ "grades_sha256": "...", "verdicts_sha256": "...", "bars_sha256": "...",
+ "counts": {"graded": 20, "agreed": 19, "disagreed": 1, "verdicts": 22},
+ "metrics": {"per_item": {"groundedness": {"agreed": 20, "table": {"pass": {"pass": 17, "minor": 0, "fail": 0}, ...}},
+                          "faithfulness": {...}},
+             "owner_grades": {"groundedness": {"pass": 17, "minor": 2, "fail": 1}, "faithfulness": {...}},
+             "judge_grades": {...}, "lenient_agreed": 20},
+ "disagreements": [{"story_id": "...", "items": ["faithfulness"]}],
+ "bars": [<one BarResult per bar in bars.yaml, every section>]}
+```
+
+Ids, grades, counts and hashes only (dev-half story ids; no title, URL, text or claim). Exit codes: 0 every `judge` bar passes; 8 result written, a bar fails (the thread stops and reports; the next step is his card); 3 bad input, no result (a broken grades, verdicts or bars file; a repeated story id; a grade with no verdict, or whose `summary_sha256` differs from its verdict's; verdict lines that disagree on the judge fields; `--now` without an offset; a result that already exists); 1 anything else. One stdout line: `pass <path>`, `fail <path>: <bar keys>` or `error: ...`.
+
+**What a pass unlocks.** `calibration.calibrated(results_dir, *, model, prompt_version, prompt_sha256, effort) -> bool` is true when `results_dir` holds a `kind: calibration` result with `pass: true` and those four equal to the current judge's (`judge.MODEL`, `judge.PROMPT_VERSION`, the SHA-256 of the current rubric file, `judge.EFFORT`). In step 3, `faithfulness.build_result` sets `"judge_calibrated"` from it instead of the constant `false`, so a summaries result (E4) carries `true` only for the calibrated judge. Any change to the judge's model, rubric bytes or effort makes it false again: a new calibration is needed (G6). E4's PR links both results.
+
+### Cost \[guess\] and the run cap
+
+E1b's estimate is about $0.05 a judge call (about 7K input at $4/M plus about 1.5K output at $20/M) and about $0.001 a Haiku summary. 22 items: about **$1.12** (22 × $0.05 + 22 × $0.001), plus nothing for the desk, import or `calibrate`. Month: about $1.12 of $15, inside the Console's $5 dev limit.
+
+That **does not fit the $1 run cap**. The meter reserves counted input plus `MAX_TOKENS` (8,000 output, about $0.19 for a judge call) before each call, so a $1-capped run stops after about 15 judged summaries (E1b's known limit), short of 20. So `calibration.RUN_CAP_USD` needs his decision (G5; no agent raises a cap): recommended **$1.50 for this command only** (passed as the meter's `run_cap`; the daily run, `score` and `summaries` keep $1, the month cap stays $15). The alternative keeps $1 and uses two dispatches (`--part 1|2`, 11 items each, about $0.56 each, two zips). Until he decides, the stub keeps `RUN_CAP_USD = meter.RUN_CAP_USD`.
+
+### `dev-run.yml` change (protected; step 3, under his `approved-by-owner` label)
+
+- `target` gains the option `calibration` (description: "calibration (the E3 judge calibration bundle)").
+- "Resolve the clock and folders" also makes `dev/calibration/`.
+- The target's `case` gains `calibration) python -m pipeline.eval calibration-bundle --now "$NOW" --out "$EVAL_OUT" --bundle dev/calibration/ "${roots[@]}" ;;`. Its `cost.jsonl` (under `dev/evals/`) goes up in `dev-cost-<n>` as for `eval`.
+- A new upload step, `if: always()`: name `dev-calibration-${{ github.run_attempt }}`, path `dev/calibration/`, `if-no-files-found: ignore`, `retention-days: 30`. `dev-run-<n>` is unchanged (it never uploads `dev/evals/` or `dev/calibration/`); `artifacts/` (the page-text cache) is never uploaded.
+- The "Summary" step also appends `sha256sum dev/calibration/verdicts.jsonl` (when it exists) to the job summary: the anchor the committed verdicts are checked against.
+- No new secret, host, permission or input. A branch's own copy of the workflow runs, so he dispatches from this branch after labelling it.
+
+If E4 also needs a `summaries` target (E1b's open question), both targets can ride on the same label.
+
+### Where the tests live
+
+- `pipeline/tests/test_eval_calibration.py` (step 1, test author, from this contract), through the CLI offline with synthetic labels, `.test` pages (`pipeline/tests/eval_synthetic.py`) and hand-written `summarise-*`/`judge-*` replies:
+  - criterion 1 (desk check): `calibration-bundle` takes only dev rows on `--hosts`, never a held-out one; the bundle holds exactly the three files and no source text (no 20-word window of any page anywhere in the bundle or `--out`); a summary copying 20 words is dropped before its judge call; `verdicts.jsonl` has no `claim`; exit codes 0, 8, 3, 2. `calibration-desk`: the seed's 20 items carry the page text and the bundle's headline, summary and why; no seed key names a grade, verdict, issue, model or prompt; it works with `verdicts.jsonl` deleted; a changed page is skipped for a spare; fewer than 20 kept is exit 8; a held-out id, a bad hash or a seed path inside the tree outside `artifacts/` is exit 3. `calibration-import`: grades lines from the answers, verdicts copied byte for byte, an answer missing an item or a bad grade is exit 3, nothing written.
+  - criterion 2 (eval): `calibrate` with 18 of 20 agreeing exits 0 and `pass`; 17 exits 8 with `agree_min` failing; a `minor` against a `fail` is a disagreement; 19 graded fails `calibration_grades`; a grade whose `summary_sha256` differs from its verdict is exit 3; the result file's keys and that it holds no text; an existing result is exit 3.
+- `pipeline/tests/test_eval_calibration_builder.py` (step 3, builder): units of `pick_rows`, `summary_sha256`, `agrees`, the tables, `bars.check_judge`, `calibrated`, the bundle checks one by one, and a check that every committed `eval/results/calibration-*.json` is reproduced by `calibrate` from the committed grades and verdicts (matched by their SHA-256).
+- `tests/workflows/test_dev_run.py` (step 3, with the workflow edit): the `calibration` option, its `case` line, the upload step and the job-summary hash.
+- Nothing goes in `tests/acceptance/` or `ops/`. No real label, id, URL or title appears in `pipeline/tests` (E2's leak guard).
+
+### Known gaps (to docs/known-limits.md in step 3)
+
+- Only The Hindu and Mint stories are calibrated (the agent can't re-fetch BBC or Ars pages); the judge's agreement on those sources' style is assumed, not measured.
+- Production summaries are mostly clean, so most of the 20 may be `pass`/`pass`, and agreement there is easy. The result records his grade counts; if he grades fewer than 3 summaries below `pass` on either item, the report says the calibration says little about catching errors, and that is a card.
+- His grades are tied to the summaries by hash, but the summaries and source text are not committed, so a later judge change (rubric, effort, model) needs a new bundle and new grades.
+- The minor/major line is a judgement call on both sides; the strict rule counts every disagreement on it.
+- The bundle (summaries and stripped verdicts) is a public artifact for 30 days, as R1's recordings and the dev-run folder are.
+
 ## Real recordings (issue R1) 🆕
 
 🆕 Contract for R1 (TDD §12 "Recorded replies"): real replies for cluster, score and summarise, made by one `dev-run.yml` run with the test key and committed with the prompt version that made them. Code: `pipeline/recordings.py`; the hooks are in `llm.make_meter` (the wrapper) and `run.main` (`finish`, after the run's last line is written). The recorded-reply file format above does not change.
