@@ -86,7 +86,8 @@ PRICES_FILE = Path("config/prices.toml")
 # metadata, stream, ...) is refused. `output_config` carries the JSON schema and effort.
 ALLOWED_REQUEST_KEYS = frozenset({"model", "max_tokens", "system", "messages", "output_config"})
 
-Stage = Literal["cluster", "score", "summarise"]
+Stage = Literal["cluster", "score", "summarise", "judge"]
+"""🆕 `judge` is the E1b summary eval's Opus 5.5 judge (pipeline/eval/judge.py)."""
 CapScope = Literal["run", "month"]
 
 
