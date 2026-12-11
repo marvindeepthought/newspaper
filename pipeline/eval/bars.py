@@ -45,6 +45,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
 if TYPE_CHECKING:
+    from pipeline.eval.faithfulness import SummariesMetrics
     from pipeline.eval.scoring import ScoringMetrics
 
 BARS_PATH = Path("pipeline/eval/bars.yaml")
@@ -233,4 +234,29 @@ def check_summaries(bars: Bars, metrics: object) -> list[BarResult]:
       note `only <n> judged`.
 
     Totals, never scaled."""
-    raise NotImplementedError("E1b step 3")
+    m: SummariesMetrics = metrics  # type: ignore[assignment]
+    bar = bars.values["summaries"]
+    judged = m.judge.judged
+    results: list[BarResult] = []
+
+    def at_most(key: str, value: int, n: int, empty: str) -> BarResult:
+        if n == 0:
+            return BarResult("summaries", key, bar[key], None, None, None, "not_measurable", empty)
+        return BarResult("summaries", key, bar[key], value, None, None, "pass" if value <= bar[key] else "fail")
+
+    for key in KEYS["summaries"]:
+        if key == "unsupported_numbers_max":
+            results.append(at_most(key, m.unsupported_numbers, m.summarised, "no story was summarised"))
+        elif key == "invented_facts_max":
+            results.append(at_most(key, m.judge.invented_facts, judged, "no summary was judged"))
+        elif key == "minor_issues_max":
+            results.append(at_most(key, m.judge.minor_issues, judged, "no summary was judged"))
+        elif key == "judged_summaries":
+            ok = judged >= bar[key]
+            results.append(BarResult("summaries", key, bar[key], judged, None, None, "pass" if ok else "fail",
+                                     "" if ok else f"only {judged} judged"))
+    for section in ("scoring", "judge"):
+        for key in KEYS[section]:
+            results.append(BarResult(section, key, bars.values[section][key], None, None, None,
+                                     "not_in_this_eval", f"checked by {'E1a' if section == 'scoring' else 'E3'}"))
+    return results
