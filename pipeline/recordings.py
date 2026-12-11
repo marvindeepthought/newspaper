@@ -30,7 +30,7 @@ import shutil
 import stat
 import sys
 import xml.etree.ElementTree as ET
-from collections.abc import Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from datetime import date, datetime
 from email.utils import format_datetime
 from pathlib import Path
@@ -40,7 +40,10 @@ import jsonschema
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from pipeline import datawriter
+from pipeline.eval import leak, split
+from pipeline.eval.split import LabelRow
 from pipeline.fetch import edition_date, parse_date
+from pipeline.ids import canonical_url
 from pipeline.meter import MeterError, Transport, Usage, cost_usd, load_prices
 from pipeline.models import FeedItem, FetchOutput, FullTextOutput
 from pipeline.sources import source_id
@@ -115,6 +118,7 @@ class Manifest(_Strict):
     cost_usd: float = Field(ge=0)  # recorded usage priced with config/prices.toml (meter.cost_usd)
     complete: bool  # every stage in STAGES made at least one call and the run reached validate
     page_windows: int = Field(ge=0)  # page windows the guard checked against; 0 = no page fetched
+    heldout_dropped: int = Field(default=0, ge=0)  # fetched items the held-out filter dropped (fix round 2)
 
 
 REPLY_STOPS_UNCHECKED = ("refusal", "max_tokens")  # rule 3: a reply text that needn't be JSON
@@ -143,6 +147,69 @@ def window_hash(window: Sequence[str]) -> str:
 
 def _stage_of(reply_name: str) -> str:
     return reply_name.split("-", 1)[0]
+
+
+# ----------------------------------------------------------------------------- held-out filter
+
+# The test set's labels and frozen split (E2). Read at call time by `load_heldout`, so the filter
+# and import rule 8 always use the same files, and tests can point both at synthetic ones.
+HELDOUT_LABELS = ROOT / split.LABELS_PATH
+HELDOUT_MANIFEST = ROOT / split.MANIFEST_PATH
+
+
+def load_heldout(labels_path: Path | None = None, manifest_path: Path | None = None) -> tuple[LabelRow, ...]:
+    """The held-out rows (README, "Held-out filter"): `split.load_labels`, `split.load_heldout_ids`
+    and `split.halves` on `labels_path` and `manifest_path` (None: `HELDOUT_LABELS` and
+    `HELDOUT_MANIFEST`, read now). Raises `RecordingError` naming the file and the exception type
+    only, never a title, URL or line of the file, when either can't be read or `split` refuses it."""
+    labels_file = HELDOUT_LABELS if labels_path is None else labels_path
+    manifest_file = HELDOUT_MANIFEST if manifest_path is None else manifest_path
+    try:
+        rows = split.load_labels(labels_file)
+    except Exception as e:
+        raise RecordingError(f"{labels_file.name}: the held-out labels can't be read ({type(e).__name__})") from None
+    try:
+        ids = split.load_heldout_ids(manifest_file)
+    except Exception as e:
+        raise RecordingError(f"{manifest_file.name}: the held-out split can't be read ({type(e).__name__})") from None
+    try:
+        _, held = split.halves(rows, ids)
+    except Exception as e:
+        raise RecordingError(f"{manifest_file.name}: names held-out ids that {labels_file.name} doesn't hold "
+                             f"({type(e).__name__})") from None
+    return held
+
+
+def heldout_filter(rows: Sequence[LabelRow], heldout_ids: frozenset[str]) -> Callable[[FeedItem], bool]:
+    """A predicate, true for a fetched item a recording run must drop (README, "Held-out filter"):
+    it matches a row of `rows` whose id is in `heldout_ids` by canonical URL or by whole normalised
+    title, or import rule 8 (`leak.scan_text`) would flag its title, URL or description for such a
+    row (e.g. a held-out title inside a longer title). So a filtered set is never refused by rule 8
+    for a fetched item. Dev-half rows never match."""
+    held = [r for r in rows if r.id in heldout_ids]
+    urls: set[str] = set()
+    for row in held:
+        try:
+            urls.add(canonical_url(row.url))
+        except ValueError:
+            continue  # a row URL that can't be canonicalised is still matched by scan_text below
+    titles = {t for t in (leak.normalise_title(r.title) for r in held) if t}
+
+    def drop(item: FeedItem) -> bool:
+        if not held:
+            return False
+        try:
+            if canonical_url(item.url) in urls:
+                return True
+        except ValueError:
+            pass
+        if leak.normalise_title(item.title) in titles:
+            return True
+        return any(leak.scan_text(Path(f"{field}.txt"), text, held)
+                   for field, text in (("title", item.title), ("url", item.url),
+                                       ("description", item.description or "")))
+
+    return drop
 
 
 # ---------------------------------------------------------------------------------------- recorder
@@ -328,16 +395,17 @@ def _set_files(record_dir: Path) -> list[Path]:
 
 
 def finish(record_dir: Path, out_dir: Path, artifacts_dir: Path, sources_file: Path, now: datetime,
-           environ: Mapping[str, str]) -> Manifest:
+           environ: Mapping[str, str], *, heldout_dropped: int = 0) -> Manifest:
     """End of a recording run (called by run.py in a `finally`, so a failed run still leaves a set,
     marked `complete: false`). Writes `state/` (copies of the run's `fetch.json`, `cluster.json`,
     `select.json`), `feeds/<source id>.xml` (RSS rebuilt from `state/fetch.json`: title, link,
     pubDate, description per item, nothing else), `page-windows.txt` and `manifest.json`. Then
     runs the article-text guard on every file of the set against the page windows of
     `<artifacts_dir>/full_text.json` (pipeline.datawriter's 20-word windows, RSS windows exempt).
-    On a hit it deletes `record_dir` entirely and raises `RecordingError` naming the file."""
+    On a hit it deletes `record_dir` entirely and raises `RecordingError` naming the file.
+    `heldout_dropped` is the held-out filter's count for this run, written to the manifest."""
     try:
-        return _finish(record_dir, out_dir, artifacts_dir, sources_file, now, environ)
+        return _finish(record_dir, out_dir, artifacts_dir, sources_file, now, environ, heldout_dropped)
     except RecordingError:
         shutil.rmtree(record_dir, ignore_errors=True)
         raise
@@ -347,7 +415,7 @@ def finish(record_dir: Path, out_dir: Path, artifacts_dir: Path, sources_file: P
 
 
 def _finish(record_dir: Path, out_dir: Path, artifacts_dir: Path, sources_file: Path, now: datetime,
-            environ: Mapping[str, str]) -> Manifest:
+            environ: Mapping[str, str], heldout_dropped: int = 0) -> Manifest:
     from pipeline import llm
 
     record_dir.mkdir(parents=True, exist_ok=True)
@@ -396,6 +464,7 @@ def _finish(record_dir: Path, out_dir: Path, artifacts_dir: Path, sources_file: 
         cost_usd=total,
         complete=all(s in stages_called for s in STAGES) and _reached_validate(out_dir),
         page_windows=len(hashes),
+        heldout_dropped=heldout_dropped,
     )
     (record_dir / MANIFEST).write_text(manifest.model_dump_json(indent=2) + "\n", encoding="utf-8")
 
@@ -637,18 +706,8 @@ def _check_page_windows(files: Mapping[str, bytes], manifest: Manifest) -> None:
                                "(its hash is in page-windows.txt) (rule 7)")
 
 
-def _heldout_rows() -> Sequence[Any]:
-    from pipeline.eval import split
-
-    rows = split.load_labels(ROOT / split.LABELS_PATH)
-    _, held = split.halves(rows, split.load_heldout_ids(ROOT / split.MANIFEST_PATH))
-    return held
-
-
 def _check_leaks(files: Mapping[str, bytes]) -> None:
-    from pipeline.eval import leak
-
-    held = _heldout_rows()
+    held = load_heldout()
     for rel, data in sorted(files.items()):
         if rel == PAGE_WINDOWS:
             continue
