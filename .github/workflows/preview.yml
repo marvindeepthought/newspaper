@@ -1,0 +1,142 @@
+# TDD sections 3, 6 and 9, issue O4. An app pull request gets a preview: the
+# PR's app with sample editions on a Cloudflare Pages preview branch, pr-<number>,
+# never production (contract: pipeline/README.md, "Deploy workflows (issue O4)").
+# Never pull_request_target. Same-repo PRs based on main only: the trigger's
+# branches filter matches the base ref, and the deploy job checks it again, so a
+# PR based on another branch never runs that branch's code with the token. A fork
+# PR skips every job. The PR's code runs only in the build job, which has no
+# secrets and always runs on a GitHub-hosted runner. The deploy job runs main's
+# reviewed pipeline/ (the base SHA) on the built files with no dependency cache,
+# and only its deploy step sees the two Cloudflare secrets. The comment job posts
+# the link.
+name: preview
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches: [main]
+    paths: ["app/**"]
+permissions:
+  contents: read
+concurrency:
+  group: preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  build:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    # The PR's own code runs here: always a GitHub-hosted runner, never NEWS_RUNNER.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check the Pages project variable
+        env:
+          PAGES_PROJECT: ${{ vars.PAGES_PROJECT }}
+        run: |
+          if [ -z "$PAGES_PROJECT" ]; then
+            echo "::error::PAGES_PROJECT is not set: add the repo variable with the Pages project name (O1b)"
+            exit 1
+          fi
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: Build the app
+        working-directory: app
+        run: |
+          npm ci
+          npm run build
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: preview-dist
+          path: app/dist
+          retention-days: 1
+          if-no-files-found: error
+
+  deploy:
+    needs: build
+    # The base must be main, so the checkout below is main's reviewed code.
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ${{ vars.NEWS_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    outputs:
+      url: ${{ steps.deploy.outputs.url }}
+      branch: ${{ steps.deploy.outputs.branch }}
+    steps:
+      # The base SHA, so pipeline/ here is main's reviewed code, not the PR's.
+      # No cache: on setup-python or setup-node in this job, since a PR-scoped
+      # cache could be written by the PR's own code.
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+      - run: pip install --require-hashes -r requirements-ci.txt
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: preview-dist
+          path: ${{ runner.temp }}/dist
+      # The branch comes only from the PR number, never the head ref or title.
+      - name: Deploy the preview
+        id: deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PAGES_PROJECT: ${{ vars.PAGES_PROJECT }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          BRANCH="$(python -m pipeline.preview branch --pr "$PR_NUMBER")"
+          python -m pipeline.preview sample-editions --now "$(date -u +%Y-%m-%dT%H:%M:%S+00:00)" \
+            --out "$RUNNER_TEMP/editions"
+          python -m pipeline.deploy --app-dist "$RUNNER_TEMP/dist" --editions "$RUNNER_TEMP/editions" \
+            --out "$RUNNER_TEMP/site" --project "$PAGES_PROJECT" --branch "$BRANCH" \
+            > "$RUNNER_TEMP/deploy.out"
+          cat "$RUNNER_TEMP/deploy.out"
+          echo "url=$(tail -n 1 "$RUNNER_TEMP/deploy.out")" >> "$GITHUB_OUTPUT"
+          echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
+
+  comment:
+    needs: deploy
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ${{ vars.NEWS_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      # One comment per PR, found by its marker and edited in place on later pushes.
+      - name: Post the preview link
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          URL: ${{ needs.deploy.outputs.url }}
+          BRANCH: ${{ needs.deploy.outputs.branch }}
+          PAGES_PROJECT: ${{ vars.PAGES_PROJECT }}
+        run: |
+          alias_url="https://${BRANCH}.${PAGES_PROJECT}.pages.dev"
+          body="$(printf '%s\n' \
+            '<!-- preview-link -->' \
+            "**App preview** for ${HEAD_SHA}" \
+            '' \
+            "- Deployment: ${URL}" \
+            "- Branch alias: ${alias_url}" \
+            '' \
+            'Sample news only; opens after 7:00 AM IST.')"
+          printf '%s\n' "$body" >> "$GITHUB_STEP_SUMMARY"
+          id="$(gh api --paginate "repos/${REPO}/issues/${PR_NUMBER}/comments" \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- preview-link -->"))) | .id' \
+            | head -n 1)"
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/${REPO}/issues/comments/${id}" -f body="$body" > /dev/null
+          else
+            gh api -X POST "repos/${REPO}/issues/${PR_NUMBER}/comments" -f body="$body" > /dev/null
+          fi
