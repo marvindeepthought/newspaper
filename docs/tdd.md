@@ -57,7 +57,7 @@ data branch (orphan: shares no history with main)
   runs/2026-12-11/v1/     state/, score.jsonl, summary.jsonl, log.jsonl, cost.jsonl
 ```
 
-Rules: only the daily job writes to the `data` branch. It only adds files and pushes without `--force`; it never rewrites a file. The job checks it out at `./data/`, separate from `main`'s `config/`, so the two never collide. Agents change `config/` only through pull requests.
+Rules: only the daily job writes to the `data` branch. It only adds files and pushes without `--force`; it never rewrites a file. 🆕 Narrow exceptions (Kirushanth's card, 11 Dec; P8b): the four run `.jsonl` files may grow by appending, and `runs/feed-health.json`, a run's `summary.txt` and its `edition.json` may be replaced; editions and state files stay new-only and nothing is deleted. The job checks it out at `./data/`, separate from `main`'s `config/`, so the two never collide. Agents change `config/` only through pull requests.
 
 ## 3. Environments
 
@@ -150,7 +150,7 @@ The daily job is one workflow with two schedules. Every model result is saved as
 
 🆕 **Where jobs run.** Every job runs on GitHub's standard hosted runners (ubuntu-latest: 4 CPUs and 16 GB in a public repo), free and unlimited for public repos \[verified 7 Dec\]. Each workflow reads its runner from a repo variable (NEWS\_RUNNER), so the daily job can move later with one setting once the section 15 follow-up is settled. Hosted schedules can start late at busy times; the fixed fetch window means a late start still builds that morning's edition. Because the repo is public, fetched full article text never goes into git: it is kept as an Actions artifact for 3 days, and the data branch gets only the edition (summaries, headlines, links), scores, state without article text, and costs.
 
-**Why a `data` branch \[choice\]:** it keeps the job's daily commits out of the pull-request flow and out of CI, so `main` only ever changes through reviewed pull requests. It is an orphan branch checked out at `./data/`; the job only adds files and never force-pushes.
+**Why a `data` branch \[choice\]:** it keeps the job's daily commits out of the pull-request flow and out of CI, so `main` only ever changes through reviewed pull requests. It is an orphan branch checked out at `./data/`; the job only adds files (🆕 with the narrow exceptions above) and never force-pushes.
 
 **Stages** (times are \[guess\] until the first real runs):
 

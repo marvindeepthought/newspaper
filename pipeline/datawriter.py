@@ -4,13 +4,12 @@
 only to an orphan `data` branch" and the 7 Dec public-repo line "fetched article text never
 committed"; pipeline/README.md "Run folder", "Data-branch writer").
 
-**Contract, pending the owner's card (10-11 Dec).** TDD section 2 says the job "only adds files ...
+**Contract, option A confirmed by the owner's card (11 Dec).** TDD section 2 says the job "only adds files ...
 it never rewrites a file", but the specs themselves rewrite some: `runs/feed-health.json` is
 rewritten by every run (README `--health`), the 6:07 retry and a resumed crashed `v2` append to
 `score.jsonl`, `summary.jsonl`, `log.jsonl` and `cost.jsonl` lines already committed (TDD section 6
-"Resume rules"), and a retry rewrites the run's `summary.txt` and `edition.json`. This contract is
-built on the card's recommended option A (below, "Change rules"). If the owner picks another
-option, only `ALLOWED` and the change rules change; the rest stands.
+"Resume rules"), and a retry rewrites the run's `summary.txt` and `edition.json`. The owner's card
+(11 Dec) chose option A (below, "Change rules"); Locked in docs/decisions.md.
 
 This is the contract P8b's tests are written from; the build follows it as written.
 
@@ -229,7 +228,7 @@ ALLOWED: tuple[re.Pattern[str], ...] = (
     re.compile(rf"runs/{_DATE}/v{_VERSION}/(?:score|summary|log|cost)\.jsonl"),
     re.compile(rf"runs/{_DATE}/v{_VERSION}/(?:edition\.json|summary\.txt)"),
 )
-# Option A (pending the owner's card): which allowed paths may change once committed, and how.
+# Option A (the owner's card, 11 Dec): which allowed paths may change once committed, and how.
 NEW_ONLY: tuple[re.Pattern[str], ...] = (ALLOWED[0], ALLOWED[2])
 GROW_ONLY: tuple[re.Pattern[str], ...] = (ALLOWED[3],)
 REPLACEABLE: tuple[re.Pattern[str], ...] = (ALLOWED[1], ALLOWED[4])

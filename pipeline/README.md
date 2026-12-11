@@ -108,7 +108,7 @@ The workflow copies `summary.txt` to the run's summary page, which GitHub's fail
 
 ## Data-branch writer
 
-🆕 `python -m pipeline.datawriter --data <checkout> --artifacts <dir> --message <msg>` (issue P8b; contract in `pipeline/datawriter.py`, **pending the owner's card, 10-11 Dec**): the daily job's last step commits the run's files in the `data` checkout and pushes them to `data`, never with `--force` and never rewriting history.
+🆕 `python -m pipeline.datawriter --data <checkout> --artifacts <dir> --message <msg>` (issue P8b; contract in `pipeline/datawriter.py`, **option A, confirmed by the owner's card, 11 Dec**): the daily job's last step commits the run's files in the `data` checkout and pushes them to `data`, never with `--force` and never rewriting history.
 
 - `--data <checkout>`: the `data` branch's work tree (`./data/`); the branch must be `data`. `--artifacts <dir>`: the artifact root (`artifacts/`, laid out `<date>/v<n>/full_text.json`), read only.
 - Paths it may commit (fail closed): `editions/<date>.v<n>.json`, `runs/feed-health.json`, and under `runs/<date>/v<n>/` only `state/{fetch,cluster,select}.json`, `score.jsonl`, `summary.jsonl`, `log.jsonl`, `cost.jsonl`, `edition.json` and `summary.txt`. Dates and versions use ASCII digits 0-9 only. Never `artifacts/`, `full_text.json`, symlinks, or a file over 5 MiB.
