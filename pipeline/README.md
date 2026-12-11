@@ -227,3 +227,82 @@ Never uploaded: fetched article text (`artifacts/`), `--dump-requests` output, t
 **Never deploys:** no `python -m pipeline.deploy`, no `wrangler`, no Cloudflare secret or host, no `git push`, no write permission. The edition goes only into the `dev-run-<n>` artifact.
 
 **Month cap:** month = the `data` branch's prod rows + earlier dev runs' `dev-cost-*` artifacts + this run's rows, by UTC month, against $15 (pipeline/devcost.py). 🆕 Before the `data` branch exists there are no prod rows to count, so the month is dev rows only. 🆕 `devcost fetch` lists dev runs created from 31 days before the first of the UTC month (`LOOKBACK`), so a run created last month and re-run this month is counted (GitHub allows a re-run up to 30 days after the run \[guess, see docs/known-limits.md]); rows outside the month still drop by their own `at`. The same `devcost fetch` step and `--month-costs dev-costs/` go into `daily.yml` (O2), with `actions: read`.
+
+## Scoring eval (E1a) 🆕
+
+🆕 Step-0 contract for issue E1a (TDD §12 "Model evals"; docs/decisions.md 11 Dec: the holdout is 61 of the 122 labels, only ids in `pipeline/eval/heldout/split.json`, `labels.jsonl` whole). Modules, all stubs until step 3, each docstring the unit contract: `pipeline/eval/scoring.py` (the runner, metrics, result file, exit codes), `pipeline/eval/pages.py` (blurbs fetched at run time), `pipeline/eval/bars.py` (the bars file), `pipeline/eval/__main__.py` (the CLI). Eval kind: code only. CI runs it only offline, on synthetic labels with recorded replies; the live eval runs only through `dev-run.yml` with the test key, started by the owner (G10).
+
+### CLI
+
+```
+python -m pipeline.eval score --now <ts> --out <dir> [--split heldout|dev] [--model <id>] [--prompt <version>]
+    [--labels <file>] [--manifest <file>] [--bars <file>] [--excluded-ids <file>] [--results <dir>]
+    [--artifacts <dir>] [--sources <file>] [--replies <dir>] [--pages <dir>] [--month-costs <dir>]... [--dump-requests <dir>]
+```
+
+| Flag | Meaning |
+| --- | --- |
+| `--now <ts>` | ISO time with offset. Names the result file (its UTC minute) and is each item's `published_at`. |
+| `--out <dir>` | Eval folder: `rep-1/`, `rep-2/`, `rep-3/` (each a score stage's `score.jsonl` and `log.jsonl`; resumed on a restart) and one `cost.jsonl` for the whole eval (the $1 run cap covers all 3 reps). Month cap: `<out>/../../` plus each `--month-costs`, as O5. In dev-run: `dev/evals/<date>/<run id>/`, so `dev/**/cost.jsonl` is uploaded as `dev-cost-<n>`. |
+| `--split` | `heldout` (default) or `dev`. See "Which split" below. |
+| `--model`, `--prompt` | Default `pipeline.llm.MODEL` and `pipeline.score.PROMPT_VERSION`; E4 passes Haiku 5.5 and Sonnet 5.5. |
+| `--labels`, `--manifest` | Default `config/testset/labels.jsonl` and `pipeline/eval/heldout/split.json`, read through `pipeline.eval.split` (`halves`). Tests pass synthetic ones. |
+| `--bars` | Default `pipeline/eval/bars.yaml` (protected; draft below). |
+| `--excluded-ids` | Default `config/testset/excluded_ids.json` (protected, the owner's): `{"version": 1, "ids": [...]}`, the `out` labels about an excluded topic. Without it the excluded-leaks bar is "not measurable", which fails. |
+| `--results <dir>` | Default `eval/results/`. One file per eval, never overwritten. |
+| `--artifacts <dir>` | The blurb cache (`pages.jsonl`). Default `artifacts/eval/<name of --out>/`. Refused (exit 3) inside `--out` or `--results`, or inside the working directory but outside `artifacts/` (git-ignored; dev-run never uploads it). |
+| `--sources <file>` | Allowed article hosts (`pipeline.assemble.allowed_hosts`): a label link on any other host is never requested. |
+| `--replies <dir>` | Offline: `<replies>/rep-<k>/score-<n>.json` (the "Recorded replies" format; batches of 15 by cluster id). A missing file is an error, never a live call. With it, no page is fetched: pages come only from `--pages`. |
+| `--pages <dir>` | Offline pages, `<label id>.html`. No file means the label is missing (`no_page_file`). |
+| `--month-costs`, `--dump-requests` | As for `python -m pipeline run`. |
+
+Exit codes: 0 every scoring bar passes; 8 result written, a bar fails; 2 cost cap (no result); 3 bad input, nothing requested; 1 anything else. One stdout line: `pass <path>`, `fail <path>: <bar keys>` or `error: ...`.
+
+### What it does
+
+1. Picks the split's rows (`split.halves`), checks the folders, loads the bars and the excluded ids.
+2. **Blurbs** (`pages.py`): the score stage sees each item's title and first 200 characters of its RSS description; the labels hold only titles and links, so each label's page is fetched once (host check, robots.txt, one GET, no retry, 10 s) and a blurb taken from its `og:description`/`description` meta tag, else the start of its extracted text. Cached in `<artifacts>/pages.jsonl` and reused by every rep and any restart. **A label whose URL no longer resolves** (gone, forbidden, network error, robots, redirected away to another host or the home page, no text, host not allowed) is **missing**: excluded from every metric, listed in the result by id and reason, and counted; the bars are computed on the rest. Fetched text and raw HTML are never written under `--out`, into the result, a log line or a log message.
+3. **Three reps**: each the production `pipeline.score.run` on one single-item cluster per label, into `<out>/rep-<k>/`, one meter for the whole eval. Step 3 gives `score.run` optional `model`/`prompt_version` arguments (defaults unchanged).
+4. **Decisions**: in = score ≥ `selection.THRESHOLD` (6) and not excluded; a dropped (refused) story is out. Labels `must`/`in` are in, `out` is out. No caps or floor (stories are judged one by one).
+5. **Metrics** per rep: agreement, must-include recall, excluded leaks; and the flip rate across the 3 reps (a story flips if its decision differs between any two reps).
+6. **Bars**: every scoring bar must hold on every rep (checked on the worst rep). The summary and judge bars are recorded as `not_in_this_eval` (E1b, E3).
+7. **Result** in `eval/results/score-<split>-<model>-<prompt>-<YYYYMMDDTHHMMZ>.json`: model, prompt version, split, `gate` (true only for `heldout`), `pass`, every bar with its value and exact counts, missing labels by id and reason, the input files' SHA-256, the git SHA, and the cost (sum of `<out>/cost.jsonl`: dollars, calls, tokens, estimated calls). Ids, counts and numbers only. Per-story decisions are written only for `dev`.
+
+### Which split runs by default
+
+`heldout`. The bars are defined on the held-out half (TDD §12: "half are held out"; consistency: "each held-out story scored 3 times"), E4's criterion 22 is "meets every scoring bar on the held-out set", and only a held-out result can be the passing eval a prompt or model PR links (G6). `--split dev` is for prompt work: same metrics, `gate: false`, and per-story detail. A held-out result never lists which stories were wrong, so prompt work can't tune on that half. \[Flagged: TDD §12 doesn't say what the dev half is for, nor whether a gate result may pool both halves for more power (only 4 must-include labels are held out, so that bar is all-or-nothing). Owner's call.\]
+
+### `pipeline/eval/bars.yaml` (draft; written in step 3 under `approved-by-owner`)
+
+Exactly the bars in issue E1a (TDD §12, approved 7 Dec). Whole numbers only, so every check is exact; format in `pipeline/eval/bars.py`.
+
+```yaml
+# Eval bars (TDD section 12, approved 7 Dec 2026; issue E1a).
+# Protected (docs/gates.md G4): changed only with Kirushanth's approved-by-owner label.
+version: 1
+scoring:
+  agreement_min_pct: 85        # agreement with his in/out labels, at least 85%
+  must_include_min_pct: 90     # his must-include stories included, at least 90%
+  excluded_leaks_max: 0        # excluded topics (celebrity, crime, astrology) let through
+  flips_max_pct: 5             # in/out flips across 3 reps, at most 5% of stories
+summaries:
+  unsupported_numbers_max: 0   # code check: numbers in a summary not in its source
+  invented_facts_max: 0        # judge: invented facts in the judged summaries
+  minor_issues_max: 3          # judge: minor issues in the judged summaries
+  judged_summaries: 60         # how many summaries the two bars above are counted over
+judge:
+  agree_min: 18                # judge trusted only if it agrees with his grades on at least 18
+  calibration_grades: 20       # of 20 graded summaries
+```
+
+### `dev-run.yml` (step 3, protected)
+
+The `eval` target's branch, today an immediate exit 1, becomes `python -m pipeline.eval score --now "$NOW" --out "dev/evals/<date>/${GITHUB_RUN_ID}/" --month-costs dev-costs/` (plus `--month-costs data/runs/` when the `data` branch exists), after the devcost fetch. It uploads `eval/results/` (already in `dev-run-<n>`) and never `artifacts/`. `.github/` is protected, so this edit rides on E1a's `approved-by-owner` label with the bars file. The workflow has no input for split, model or prompt, so a dispatch runs the defaults (held out, `llm.MODEL`, `score_v1`); E4's per-model runs need inputs added (E4's step 3).
+
+### Limits (go to `docs/known-limits.md` in step 3)
+
+- The blurb is a page's meta description, not the RSS description the daily run sees; for these outlets they are usually the same text \[guess, checked on the first dev run].
+- Stories are scored in batches of 15 by cluster id, mixing days and topics, not with the rest of their own day's feed; `continues`/`new_fact` aren't exercised (no yesterday).
+- "Included" means above the threshold and not excluded; selection's caps (20 stories, 2 sports, topic cap) can still drop a must-include story on a busy day, and this eval doesn't see that.
+- Labels whose pages vanish shrink the set over time; nothing stops a run with many missing labels from passing on the rest. The result says how many were missing.
+- The excluded-leaks bar can't pass until the owner supplies `config/testset/excluded_ids.json`.
