@@ -122,7 +122,9 @@ This is the contract P8b's tests are written from; the build follows it as writt
     there refuses the whole call with nothing committed. Then, when the only refusals are
     `artifact missing`, the changed `cost.jsonl` of every touched run with no artifact is staged,
     committed and pushed alone (as below, re-check included); every other changed file, including
-    `runs/feed-health.json` and other runs' files, is left in the work tree, not staged. The
+    `runs/feed-health.json` and other runs' files, is left in the work tree, not staged. A salvage
+    push that loses a race follows the ordinary push rules (retries, rebase over those files,
+    `PushFailed` after 4 pushes), and those files keep their bytes and status, unstaged. The
     console gets the `pushed` line, then `ArticleTextFound` is raised (exit 4) naming the first
     refused path, the committed paths and the pushed sha. With no such `cost.jsonl` changed,
     nothing is committed.
@@ -144,15 +146,22 @@ This is the contract P8b's tests are written from; the build follows it as writt
 - **Push** (`push_with_retries`). `git push REMOTE HEAD:refs/heads/BRANCH` with no `--force`,
   `--force-with-lease`, `+` refspec or `--mirror`, ever. On failure, up to `PUSH_RETRIES` (3) more
   tries, so 4 pushes at most (TDD section 10, "3 retries on push"). Before each retry: `git fetch
-  REMOTE BRANCH`, then `git rebase REMOTE/BRANCH` (this rewrites only the local, unpushed commit;
-  pushed history is never rewritten), then the **re-check**: the commit's change set against its new
-  base (`git diff --name-status -z --no-renames REMOTE/BRANCH HEAD`, kinds `A`/`M`/`D`/other) goes
-  through layer 1, the change rules (committed bytes now from `REMOTE/BRANCH`) and layers 2 and 3
-  (new bytes from `HEAD`). A rebase conflict runs `git rebase --abort` and raises `RefusedChange`
-  (someone else changed the same file); a failed re-check raises `RefusedChange` or
-  `ArticleTextFound`, and nothing is pushed (the local commit is left as it is, unpushed). A
-  failed fetch counts as a failed try. After the last failed push: `PushFailed`; the local commit is
-  left as it is. No waiting between tries: the fetch and rebase are what a retry needs.
+  REMOTE BRANCH`, then the **work-tree guard**: every path that differs between `HEAD` and
+  `REMOTE/BRANCH` must be in the work tree exactly as in `HEAD` (absent when `HEAD` lacks it); a
+  path that differs there too (a refused file a cost salvage left behind, an untracked or ignored
+  file) raises `RefusedChange` before anything is touched. Then `git rebase --autostash
+  REMOTE/BRANCH` (this rewrites only the local, unpushed commit; pushed history is never rewritten).
+  The autostash holds only modified tracked files (git never stashes untracked or ignored files
+  here) and, by the guard, reapplies cleanly to paths the rebase didn't change, so every file left
+  in the work tree keeps its bytes and its unstaged status. Then the **re-check**: the commit's
+  change set against its new base (`git diff --name-status -z --no-renames REMOTE/BRANCH HEAD`,
+  kinds `A`/`M`/`D`/other) goes through layer 1, the change rules (committed bytes now from
+  `REMOTE/BRANCH`) and layers 2 and 3 (new bytes from `HEAD`). A rebase conflict runs `git rebase
+  --abort` and raises `RefusedChange` (someone else changed the same file); a failed re-check raises
+  `RefusedChange` or `ArticleTextFound`, and nothing is pushed (the local commit is left as it is,
+  unpushed). A failed fetch counts as a failed try. After the last failed push: `PushFailed`; the
+  local commit is left as it is. No waiting between tries: the fetch and rebase are what a retry
+  needs.
 - **Result.** `WriteResult(sha, paths, attempts)`: `sha` the pushed commit (after any rebase), or
   None when there was nothing to commit; `paths` the committed paths, sorted; `attempts` the
   number of pushes made (0 when nothing to commit).
@@ -782,7 +791,8 @@ def push_with_retries(checkout: Path, artifacts: Path, runner: GitRunner) -> tup
     """Push `HEAD` to `REMOTE`'s `BRANCH` without force; on failure fetch, rebase, re-check and try
     again, at most `PUSH_RETRIES` more times (module docstring, "Push"). Returns the pushed sha and
     the number of pushes. Raises `PushFailed`, or `RefusedChange` / `ArticleTextFound` when the
-    rebase conflicts or the rebased commit fails a check."""
+    work-tree guard refuses, the rebase conflicts or the rebased commit fails a check. Files left in
+    the work tree (a cost salvage's refused files) keep their bytes and unstaged status."""
     pushes = 0
     last = ""
     checked_base = _git(runner, checkout, ["rev-parse", "HEAD^"]).stdout.decode().strip()
@@ -792,7 +802,8 @@ def push_with_retries(checkout: Path, artifacts: Path, runner: GitRunner) -> tup
             if fetched.returncode != 0:
                 last = _last_line(fetched.stderr) or "fetch failed"
                 continue
-            rebased = runner(["rebase", "-q", _remote_ref()], checkout, None)
+            _guard_work_tree(checkout, runner)
+            rebased = runner(["rebase", "-q", "--autostash", _remote_ref()], checkout, None)
             if rebased.returncode != 0:
                 runner(["rebase", "--abort"], checkout, None)
                 raise RefusedChange(
@@ -806,6 +817,31 @@ def push_with_retries(checkout: Path, artifacts: Path, runner: GitRunner) -> tup
             return sha, pushes
         last = _last_line(pushed.stderr) or "push failed"
     raise PushFailed(f"push failed after {pushes} pushes: {last}")
+
+
+def _guard_work_tree(checkout: Path, runner: GitRunner) -> None:
+    """Before a rebase: every path the rebase rewrites (any path that differs between `HEAD` and
+    `REMOTE/BRANCH`) must be in the work tree exactly as in `HEAD` (absent when `HEAD` lacks it), so
+    the files a cost salvage left behind (modified, untracked or ignored) are never touched by the
+    rebase or its autostash. Otherwise `RefusedChange`, before anything changes."""
+    diff = _git(runner, checkout, ["diff", "--name-only", "-z", "--no-renames", "HEAD", _remote_ref()])
+    in_head = _blob_exists(checkout, runner, "HEAD")
+    head_bytes = _blob_bytes(checkout, runner, "HEAD")
+    for raw in diff.stdout.split(b"\0"):
+        if not raw:
+            continue
+        rel = _decode_path(raw)
+        want = head_bytes(rel) if in_head(rel) else None
+        try:
+            fd = os.open(checkout / rel, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+            with os.fdopen(fd, "rb") as f:
+                same = want is not None and f.read() == want
+        except OSError:  # absent, a symlink, a folder, or unreadable
+            same = want is None and not os.path.lexists(checkout / rel)
+        if not same:
+            raise RefusedChange(
+                f"{rel}: changed in the work tree and by another run on {_remote_ref()}; not rebased"
+            )
 
 
 def _recheck(checkout: Path, artifacts: Path, runner: GitRunner, checked_base: str) -> None:
