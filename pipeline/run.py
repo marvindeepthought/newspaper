@@ -74,6 +74,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
 import re
 import shutil
 from collections.abc import Mapping
@@ -438,9 +439,40 @@ def main(args: argparse.Namespace) -> int:
                 log.error("error: %s: %s", type(e).__name__, e)
                 return EXIT_ERROR
     out_dir = rerun.out_dir if rerun is not None else Path(args.out)
+    code = EXIT_ERROR
+    try:
+        code = _run(args, rerun, out_dir)
+    finally:
+        code = _finish_recording(args, out_dir, code)
+    return code
+
+
+def _finish_recording(args: argparse.Namespace, out_dir: Path, code: int) -> int:
+    """R1 (pipeline/README.md, "Real recordings"): a live run with only the test key ends by
+    finishing its recording set (`recordings.finish`), even when the run failed, so the set is
+    marked `complete: false`. When the article-text guard finds a fetched page's words in the set,
+    the set is deleted and the run fails: exit 1 with an `error: RecordingError:` line naming the
+    file. Any other run records nothing and keeps its exit code."""
+    from pipeline import recordings
+
+    record_dir = recordings.record_dir_for(out_dir, Path(args.replies) if args.replies else None, os.environ)
+    if record_dir is None:
+        return code
+    try:
+        now = parse_now(args.now)
+        artifacts = ARTIFACTS / edition_date(now).isoformat() / f"v{version_from_out(out_dir)}"
+        recordings.finish(record_dir, out_dir, artifacts, Path(args.sources), now, os.environ)
+    except Exception as e:
+        log.error("error: %s: %s", type(e).__name__, e)
+        write_summary(out_dir, f"error: {type(e).__name__}: {e}")
+        return EXIT_ERROR
+    return code
+
+
+def _run(args: argparse.Namespace, rerun: Rerun | None, out_dir: Path) -> int:
     try:
         if rerun is not None:
-            copy_reused(rerun, ARTIFACTS / day.isoformat())
+            copy_reused(rerun, ARTIFACTS / edition_date(parse_now(args.now)).isoformat())
         ctx = context(args, rerun)
         return run_stages(ctx, args.kill_after)
     except Killed as k:
