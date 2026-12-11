@@ -43,7 +43,7 @@ main branch
   CLAUDE.md               agent rules, gate list, how to run tests
   docs/                   brief, PRD, this design, decisions.md (Locked: lines, append-only)
   config/sources.yaml     the feed list from the source check
-  config/testset/         labels.jsonl (yours), holdout ids
+  config/testset/         labels.jsonl (yours); 🆕 the held-out ids are in pipeline/eval/heldout/split.json
   pipeline/               Python package: stages, prompts/, schemas, cost meter, analysis/, eval/
     prompts/              one file per prompt, versioned (score_v1.md, ...)
     tests/                pytest; fixtures/recorded/ holds recorded model replies
