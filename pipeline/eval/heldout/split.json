@@ -1,0 +1,160 @@
+{
+  "dev_count": 61,
+  "heldout_count": 61,
+  "heldout_ids": [
+    "020ff29d00e7",
+    "09e522f6756b",
+    "0b66efe4eea8",
+    "0d109e16096e",
+    "125b5318b833",
+    "12970d609b3e",
+    "15605dcaeb5e",
+    "176aaef446d4",
+    "185c3c53f745",
+    "1c4fb3df68ed",
+    "2562d970cbe9",
+    "28e548dd04f7",
+    "2bedbae1c042",
+    "30ff1557c2c9",
+    "3c43b305558f",
+    "3d3d841e567b",
+    "3febb1e69164",
+    "410efc8aceca",
+    "41f2827811c7",
+    "48cf963166a3",
+    "4a32ab7fe56d",
+    "4ffea5a151cb",
+    "5457142399e3",
+    "54d1ce4f0602",
+    "556a7988fb22",
+    "57c548053676",
+    "6727dcd882d8",
+    "6971f61c6536",
+    "6c6bcfd28fc0",
+    "6ebaaff1c741",
+    "89ba919a5d2b",
+    "950f714cbc40",
+    "9ea39ab10a15",
+    "a128a6e40500",
+    "a21bebf34400",
+    "a343e7f77a4e",
+    "ac56b4dabdb3",
+    "ae1ad6df180e",
+    "b0bfe78ea948",
+    "b2f31863d5e9",
+    "b314a9be79cf",
+    "bd7794713e96",
+    "be265a0e22c1",
+    "c8ffe712fa1f",
+    "cd84d44ff324",
+    "d3f3ebf18463",
+    "d56ec380a0a6",
+    "d5f7e6f13e49",
+    "d7dc3c4193aa",
+    "d9c1c7a41f5f",
+    "da52c8c132d4",
+    "e26b878213f7",
+    "e3a51da1110e",
+    "e6b08c4394f1",
+    "ec15d839a803",
+    "ed40061f7418",
+    "fab2380edf80",
+    "faf47274600d",
+    "fc4b0ead6e54",
+    "fd6e98ff5313",
+    "ffc050f34749"
+  ],
+  "method": "stratified-label-topic-v1",
+  "seed": 20261210,
+  "source": "config/testset/labels.jsonl",
+  "source_sha256": "e43ced953f3274276f5cf3acb13b17184919c09e13005cb0a16f7583819aa20a",
+  "strata": {
+    "in/business": {
+      "dev": 4,
+      "heldout": 4,
+      "total": 8
+    },
+    "in/economy": {
+      "dev": 4,
+      "heldout": 3,
+      "total": 7
+    },
+    "in/india": {
+      "dev": 7,
+      "heldout": 6,
+      "total": 13
+    },
+    "in/science": {
+      "dev": 6,
+      "heldout": 7,
+      "total": 13
+    },
+    "in/sports": {
+      "dev": 2,
+      "heldout": 2,
+      "total": 4
+    },
+    "in/tech": {
+      "dev": 9,
+      "heldout": 10,
+      "total": 19
+    },
+    "in/world": {
+      "dev": 7,
+      "heldout": 7,
+      "total": 14
+    },
+    "must/business": {
+      "dev": 1,
+      "heldout": 2,
+      "total": 3
+    },
+    "must/science": {
+      "dev": 1,
+      "heldout": 0,
+      "total": 1
+    },
+    "must/tech": {
+      "dev": 0,
+      "heldout": 1,
+      "total": 1
+    },
+    "must/world": {
+      "dev": 1,
+      "heldout": 1,
+      "total": 2
+    },
+    "out/economy": {
+      "dev": 1,
+      "heldout": 0,
+      "total": 1
+    },
+    "out/india": {
+      "dev": 5,
+      "heldout": 4,
+      "total": 9
+    },
+    "out/science": {
+      "dev": 1,
+      "heldout": 2,
+      "total": 3
+    },
+    "out/sports": {
+      "dev": 8,
+      "heldout": 8,
+      "total": 16
+    },
+    "out/tech": {
+      "dev": 1,
+      "heldout": 1,
+      "total": 2
+    },
+    "out/world": {
+      "dev": 3,
+      "heldout": 3,
+      "total": 6
+    }
+  },
+  "total": 122,
+  "version": 1
+}
