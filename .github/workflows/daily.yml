@@ -137,7 +137,9 @@ jobs:
           git -C data commit -q --allow-empty -m "data: orphan root (issue O2)"
           auth=$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)
           echo "::add-mask::$auth"
-          git -C data -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push -q origin HEAD:refs/heads/data
+          # The header goes in through the environment, not `git -c`, so it is never on a command line.
+          GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
+            GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth" git -C data push -q origin HEAD:refs/heads/data
       - name: Check out the data branch
         id: checkout
         if: steps.data.outputs.present == 'true'
@@ -230,14 +232,22 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           DATE: ${{ steps.plan.outputs.date }}
           OUT: ${{ steps.plan.outputs.out }}
+          MODE: ${{ inputs.mode }}
         run: |
+          # A rerun reads v<n>/ ($OUT) and writes v<n+1>/: name the folder written when it exists.
+          written="$OUT"
+          if [ "$MODE" = "rerun" ]; then
+            dir="${OUT%/}"
+            next="${dir%/v*}/v$(( ${dir##*/v} + 1 ))/"
+            if [ -d "$next" ]; then written="$next"; fi
+          fi
           auth=$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)
           echo "::add-mask::$auth"
           trap 'git -C data config --unset-all http.https://github.com/.extraheader || true' EXIT
           git -C data config http.https://github.com/.extraheader "AUTHORIZATION: basic $auth"
           mkdir -p artifacts
           python -m pipeline.datawriter --data data --artifacts artifacts \
-            --message "run $DATE $OUT ($GITHUB_EVENT_NAME, run $GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT)"
+            --message "run $DATE $written ($GITHUB_EVENT_NAME, run $GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT)"
       # Published (exit 0, 5 or 6) and committed: a failed deploy leaves the edition committed, and
       # the next run resumes after publish and only redeploys (TDD section 10).
       - name: Deploy to production
