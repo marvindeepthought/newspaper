@@ -23,7 +23,8 @@ How it works (the contract pipeline/tests/test_deploy.py is written from):
     number from 1, no leading zero; `EDITION_NAME`) directly in it are editions; anything else
     there (other names, sub-folders) is ignored and logged once per name.
   - `--out <dir>`: the site folder to write. It must not exist or be empty.
-  - `--project <name>`: the Pages project name (`<project>.pages.dev`). Not a secret.
+  - `--project <name>`: the Pages project name. Not a secret. Its address is `<subdomain>.pages.dev`,
+    and the subdomain can differ from the name (project `newspaper` is `newspaper-6e7.pages.dev`).
   - `--branch <name>`: the Pages branch. `PRODUCTION_BRANCH` (`main`) is production and also needs
     `--production`; any other name is a preview (TDD section 9: previews always deploy with a
     non-production branch name). `--production` with any other branch is a usage error.
@@ -85,7 +86,7 @@ How it works (the contract pipeline/tests/test_deploy.py is written from):
 
 - **Owner step, once, before the first real upload** (the project is a new service and host, gate G7;
   agents never create it). In the Cloudflare dashboard: Workers & Pages, Create, Pages, "Use
-  direct upload", project name as chosen on his card (it fixes the `<project>.pages.dev` address),
+  direct upload", project name as chosen on his card (Cloudflare picks the `<subdomain>.pages.dev` address from it: `newspaper` became `newspaper-6e7`),
   production branch `main`; upload nothing (cancel after naming, or upload any placeholder
   folder). Then add `CLOUDFLARE_API_TOKEN` (Account, Cloudflare Pages, Edit) and
   `CLOUDFLARE_ACCOUNT_ID` as repo secrets if `secrets-check.yml` says they are missing. This

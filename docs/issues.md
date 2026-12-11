@@ -333,6 +333,7 @@ Criterion 35's run-missing part is built in P9 as a script; O3 only wires it to 
 - Check: only this workflow names `ANTHROPIC_API_KEY` (guard passes).
 - CI (on the PR): a `pull_request` dry-run job runs the workflow's steps on recorded replies with no key and no deploy.
 - Post-merge check: one owner-started dry run on `main` completes.
+- 🆕 Post-merge check (moved from O1b by his card, 11 Dec): after the first two production deploys, a dashboard rollback (Workers & Pages → `newspaper` → Deployments → Rollback to this deployment) restores the earlier deploy; the result goes in `docs/known-limits.md`.
 **Depends on:** P8b, P9, O1. **Eval type:** code only. **Needs you:** `approved-by-owner`, real review, one dispatch.
 
 ### O3 watchdog.yml
