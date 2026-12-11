@@ -90,8 +90,9 @@ STEPS: tuple[str, ...] = ("score", "summaries")
 
 RUN_CAP_USD: Mapping[str, float] = {"score": 1.00, "summaries": 6.00}
 """Each sub-eval's run cap. `score` keeps the $1 cap. `summaries` $6.00 inside `pick` only (Kirushanth's
-card, 11 Dec, "Yes, $6 cap and $10 dev limit"; Locked line in docs/decisions.md): about $3.1 (Haiku) to $4.4 (Sonnet) [guess]
-plus the meter's last reservation (about $0.17 for an Opus judge call). Plain `summaries` keeps $1."""
+card, 11 Dec, "Yes, $6 cap and $10 dev limit"; Locked line in docs/decisions.md): about $3.1 (Haiku) to
+$4.4 (Sonnet) [guess] plus the meter's last reservation (about $0.17 for an Opus judge call).
+Plain `summaries` keeps $1."""
 
 ROOM_USD = 0.35
 """'Under $1 with room' (issue E4): the projected worst-case day (`WORST_CASE_STORIES` summaries)
