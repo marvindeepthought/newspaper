@@ -161,7 +161,11 @@ def context(args: argparse.Namespace, rerun: Rerun | None = None) -> RunContext:
     and the run folder `rerun.out_dir`; without, the run folder is `--out` and the version comes from
     its name (`version_from_out`: `v<n>` → n, any other name → 1). Either way the artifact folder is
     `ARTIFACTS/<date>/v<version>`, with the edition date from `--now`. The date-folder check
-    (`check_date_folder`) is `main`'s, before this is called."""
+    (`check_date_folder`) is `main`'s, before this is called.
+
+    O5: `--month-costs <dir>` (repeatable) becomes `RunContext.month_cost_dirs`, in order, and
+    `llm.make_meter` passes it as `Meter(extra_cost_roots=...)` (pipeline/devcost.py). A folder
+    that doesn't exist counts 0."""
     now = parse_now(args.now)
 
     def path(value: str | None) -> Path | None:
@@ -182,6 +186,7 @@ def context(args: argparse.Namespace, rerun: Rerun | None = None) -> RunContext:
         dump_dir=path(args.dump_requests),
         artifacts_dir=ARTIFACTS / edition_date(now).isoformat() / f"v{version}",
         out_dir=out_dir,
+        month_cost_dirs=tuple(Path(d) for d in getattr(args, "month_costs", None) or ()),
     )
 
 

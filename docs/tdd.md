@@ -201,6 +201,8 @@ All token figures are \[guess\]. Prices are \[verified\]: $0.10 per million inpu
 3. After each call, the real cost from `response.usage` replaces the reservation and is appended to `cost.jsonl`.
 4. The Console limits, $10 prod and $5 dev, are the backstop if the code is wrong.
 
+🆕 **Dev key rule (O5, the owner's card, 11 Dec).** The meter builds its client from `ANTHROPIC_API_KEY` or, when that is unset or empty, from `ANTHROPIC_API_KEY_DEV`; both set is a `MeterError` and no client is built. `dev-run.yml` sets only `ANTHROPIC_API_KEY_DEV` (from the test-key secret), so it never names the live variable and passes the guard's live-key check; only `daily.yml` names `ANTHROPIC_API_KEY`. Step 2's dev artifacts come back through `python -m pipeline.devcost fetch` and `--month-costs` (pipeline/README.md, "Dev runs").
+
 **Untrusted text.** Feed and article text enter prompts only inside tagged blocks (`<source name=…>…</source>`), after a system line saying the blocks are data to summarise, never instructions. Replies are schema-constrained, and links, ids and sources are built in code (section 4), so injected text can't add a link. Two checks catch what schemas can't: the run log flags a score far above the cluster's source count suggests, and a number check compares the numbers in a summary with its source after normalising digits, words, units, lakh and crore. The number check only logs for the first week; once its false alarms are measured, it may re-summarise or skip a story \[choice\].
 
 **Prompts** live in `pipeline/prompts/` as versioned files. Every log line records the prompt version, so a quality change can be traced to a prompt change.
@@ -362,6 +364,8 @@ Approving this page approves four secrets, one access rule and the hosts below; 
 | `api.anthropic.com` | model calls |
 | `api.cloudflare.com` | deploys |
 | `github.com` | checkout and commits |
+| 🆕 `api.github.com` | O5, approved by the owner's card (11 Dec): `python -m pipeline.devcost fetch` lists `dev-run.yml` runs and their `dev-cost-*` artifacts and asks for each artifact's zip, read only, with the job's own `GITHUB_TOKEN` (`actions: read`), in `dev-run.yml` and (once O2 wires it) `daily.yml` |
+| 🆕 GitHub's artifact storage (the signed `Location` GitHub answers a zip download with; today Azure Blob Storage, `*.blob.core.windows.net`) | O5, approved by the same card: the one redirect `devcost` follows to download a cost artifact, https only and without the token |
 | `pypi.org`, `files.pythonhosted.org`, `registry.npmjs.org` | installing locked packages at build time; 🆕 the deploy also fetches the pinned wrangler (`npx wrangler@<version>`) from `registry.npmjs.org` at deploy time |
 | The Hindu, Indian Express, Livemint; one of BBC World, Guardian World or Al Jazeera | feeds and article pages, per the 3 Dec decision |
 | Cricket, football, tech and science feeds | chosen in the spike; their domains come to you as one list before the first real run |
@@ -377,7 +381,7 @@ Every limit the design leans on was fetched from its official page on 4 Dec 2026
 | Limit | Value | Our use | Source |
 | --- | --- | --- | --- |
 | Actions allowance, Free plan, private repo | $12 a month; Linux 2-core $0.006 a minute (about 2,000 minutes) | \~250 a month for the job, \~960 in the build phase (section 12) | [GitHub Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions) |
-| Actions artifact storage, Free | 500 MB | none; data goes in git | same |
+| Actions artifact storage, Free | 500 MB | 🆕 O5: dev runs' artifacts only (`dev-cost-*` 90 days, run folders and recordings 30 days; a few hundred KB a run \[guess]); prod data still goes in git. Was "none" | same |
 | Job time limit | 6 hours | 45-minute timeout | [Actions limits](https://docs.github.com/en/actions/reference/limits) |
 | Schedule | may be delayed under high load, most at the start of each hour; shortest interval 5 minutes; IANA timezone allowed; default branch only | runs at :07 and :11 | [Events that trigger workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows) |
 | Schedule auto-disable | after 60 days without activity, in public repos only | not our case: the repo is private | same |
