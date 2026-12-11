@@ -20,6 +20,8 @@ def parser() -> argparse.ArgumentParser:
     run.add_argument("--health", help="per-feed consecutive failure counts (JSON)")
     run.add_argument("--dump-requests", dest="dump_requests", help="tests: write each model request here")
     run.add_argument("--out", required=True, help="run folder to write")
+    run.add_argument("--month-costs", dest="month_costs", action="append", default=[],
+                     help="more folders whose cost.jsonl count toward the month cap (repeatable; O5)")
     run.add_argument("--rerun", action="store_true", help="start the next edition version")
     run.add_argument("--from", dest="from_stage", choices=runner.STAGES, help="with --rerun: redo from this stage")
     run.add_argument("--kill-after", dest="kill_after", choices=runner.STAGES,
