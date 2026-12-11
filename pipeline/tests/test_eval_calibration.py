@@ -480,8 +480,13 @@ def test_c1_seed_no_key_names_a_grade_verdict_issue_model_or_prompt(tmp_path: Pa
 
 
 def test_c1_seed_holds_nothing_from_verdicts_jsonl(tmp_path: Path, capsys):
-    sc = build(tmp_path, judge_issues={"daa": [MINOR_CAVEAT], "dab": [MAJOR_INVENTED], "dac": [MINOR_SIDE]})
+    sc = build(tmp_path)
+    # plant on rows of the bundle's order, so every needle below is certainly in verdicts.jsonl
+    a, b, c = sc.order()[:3]
+    planted = {a: [MINOR_CAVEAT], b: [MAJOR_INVENTED], c: [MINOR_SIDE]}
+    plant(sc, planted)
     seed = make_seed(sc, capsys)
+    assert_planted_in_bundle(sc, planted)
     text = sc.seed.read_text(encoding="utf-8")
     verdict_lines = read_jsonl(sc.bundle / "verdicts.jsonl")
     needles = {JUDGE_MODEL, JUDGE_PROMPT, sha_file(RUBRIC), sha_file(sc.bundle / "verdicts.jsonl"),
@@ -495,8 +500,12 @@ def test_c1_seed_holds_nothing_from_verdicts_jsonl(tmp_path: Path, capsys):
 
 def test_c1_seed_is_identical_whatever_the_judge_said(tmp_path: Path, capsys):
     a = build(tmp_path / "a")
-    b = build(tmp_path / "b", judge_issues={n: [MAJOR_INVENTED, MINOR_CAVEAT] for n in names("d", 10)})
+    b = build(tmp_path / "b")
+    # plant on rows of the bundle's order, so the judge really said something different in b
+    planted = {n: [MAJOR_INVENTED, MINOR_CAVEAT] for n in b.order()[:10]}
+    plant(b, planted)
     seed_a, seed_b = make_seed(a, capsys), make_seed(b, capsys)
+    assert_planted_in_bundle(b, planted)
     assert seed_a["items"] == seed_b["items"], "the seed's items depend on the judge's verdicts"
 
 
