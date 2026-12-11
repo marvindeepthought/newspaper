@@ -1,8 +1,8 @@
-"""`python -m pipeline.eval score ...`: the eval CLI (issue E1a; pipeline/README.md, "Scoring eval (E1a)").
+"""`python -m pipeline.eval score|summaries ...`: the eval CLI (issues E1a and E1b; pipeline/README.md,
+"Scoring eval (E1a)" and "Summary faithfulness eval (E1b)").
 
-E1b adds its own subcommand beside `score`.
-
-The runner is pipeline/eval/scoring.py; its docstring has the exit codes and the result format.
+The runners are pipeline/eval/scoring.py and pipeline/eval/faithfulness.py; their docstrings have
+the exit codes and the result formats.
 """
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from pipeline.eval import scoring
+from pipeline.eval import faithfulness, scoring
 
 
 def parser() -> argparse.ArgumentParser:
@@ -38,6 +38,28 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--month-costs", dest="month_costs", action="append", default=[],
                    help="more folders whose cost.jsonl count toward the month cap (repeatable; O5)")
     s.add_argument("--dump-requests", dest="dump_requests", help="tests: write each model request here")
+    f = sub.add_parser("summaries", help="the summary faithfulness eval: code check and Opus 5.5 judge (E1b)")
+    f.add_argument("--now", required=True, help="the eval's clock, ISO time with offset; names the result file")
+    f.add_argument("--out", required=True,
+                   help="eval folder: summary.jsonl, log.jsonl, checks.jsonl, judge.jsonl, cost.jsonl")
+    f.add_argument("--split", choices=("heldout", "dev"), default="heldout",
+                   help="which half of the labels (default heldout)")
+    f.add_argument("--model", help="summary model id; default pipeline.llm.MODEL")
+    f.add_argument("--prompt", help="summarise prompt version; default pipeline.summarise.PROMPT_VERSION")
+    f.add_argument("--judge-prompt", dest="judge_prompt",
+                   help="judge rubric version, pipeline/eval/<version>.md; default pipeline.eval.judge.PROMPT_VERSION")
+    f.add_argument("--limit", type=int, help="only the first n usable stories (never a passing eval under 60)")
+    f.add_argument("--labels", default="config/testset/labels.jsonl", help="the owner's labels")
+    f.add_argument("--manifest", default="pipeline/eval/heldout/split.json", help="the frozen held-out ids")
+    f.add_argument("--bars", default="pipeline/eval/bars.yaml", help="the approved bars")
+    f.add_argument("--results", default="eval/results", help="where the result file is written")
+    f.add_argument("--artifacts", help="page-text cache; default artifacts/eval/<name of --out>/ (never committed)")
+    f.add_argument("--sources", default="config/sources.yaml", help="feed list (allowed article hosts)")
+    f.add_argument("--replies", help="recorded replies, summarise-<id>.json and judge-<id>.json; offline")
+    f.add_argument("--pages", help="offline pages, <label id>.html; no request is made")
+    f.add_argument("--month-costs", dest="month_costs", action="append", default=[],
+                   help="more folders whose cost.jsonl count toward the month cap (repeatable; O5)")
+    f.add_argument("--dump-requests", dest="dump_requests", help="tests: write each model request here")
     return p
 
 
@@ -68,6 +90,13 @@ def main(argv: list[str]) -> int:
     args = parser().parse_args(argv)
     if not logging.getLogger().handlers:
         logging.basicConfig(level=logging.INFO, stream=sys.stderr, format="%(levelname)s %(name)s: %(message)s")
+    if args.command == "summaries":
+        try:
+            summaries_config = faithfulness.config_from(args)
+        except scoring.EvalError as e:
+            print(f"error: {e}")
+            return scoring.EXIT_BAD_INPUT
+        return faithfulness.run(summaries_config)
     try:
         config = config_from(args)
     except scoring.EvalError as e:

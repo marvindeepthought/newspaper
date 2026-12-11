@@ -217,3 +217,20 @@ def check_scoring(bars: Bars, metrics: object) -> list[BarResult]:
             results.append(BarResult(section, key, bars.values[section][key], None, None, None,
                                      "not_in_this_eval", f"checked by {LATER[section]}"))
     return results
+
+
+def check_summaries(bars: Bars, metrics: object) -> list[BarResult]:
+    """🆕 E1b (step-0 contract; pipeline/README.md, "Summary faithfulness eval (E1b)"). One
+    `BarResult` per key of `bars.values["summaries"]`, in `KEYS` order, from a
+    `pipeline.eval.faithfulness.SummariesMetrics`, then one `"not_in_this_eval"` result per
+    `scoring` key (E1a) and `judge` key (E3):
+
+    - `unsupported_numbers_max`: pass when `unsupported_numbers <= bar`; not measurable when no
+      story was summarised.
+    - `invented_facts_max`, `minor_issues_max`: pass when the judge's total `<= bar`; not
+      measurable when none was judged.
+    - `judged_summaries`: value = judged (a count); pass when `judged >= bar`, else `fail` with
+      note `only <n> judged`.
+
+    Totals, never scaled."""
+    raise NotImplementedError("E1b step 3")

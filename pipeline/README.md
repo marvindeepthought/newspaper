@@ -404,3 +404,162 @@ judge:
 The `eval` target runs `python -m pipeline.eval score --now "$NOW" --out "dev/evals/<date>/${GITHUB_RUN_ID}/" --month-costs dev-costs/` (plus `--month-costs data/runs/` when the `data` branch exists), after the devcost fetch. Its `cost.jsonl` goes up in `dev-cost-<n>` (`dev/**/cost.jsonl`) and its result file in `dev-run-<n>` (`eval/results/`); the reps' `score.jsonl`/`log.jsonl` stay in the job (they name each held-out story's decision) and `artifacts/` (the blurb cache) is never uploaded. A failing bar exits 8, so the job shows red. `.github/` is protected, so this edit rides on E1a's `approved-by-owner` label with the bars file. The workflow has no input for split, model or prompt, so a dispatch runs the defaults (held out, `llm.MODEL`, `score_v1`); E4's per-model runs need inputs added (E4's step 3).
 
 Known gaps: docs/known-limits.md, "Scoring eval".
+
+## Summary faithfulness eval (E1b) 🆕
+
+🆕 Step-0 contract for issue E1b (TDD §7 "Untrusted text" and the number check, §12 "Model evals"; docs/decisions.md 7 Dec: every summary gets a code fact-check plus a judge model; 11 Dec: the holdout is 61 of the 122 labels, ids only). Modules, each docstring the unit contract: `pipeline/eval/faithfulness.py` (the runner, the code check, metrics, result file, exit codes), `pipeline/eval/judge.py` (the judge's request, reply and counting; E3 reuses it), `pipeline/eval/bars.py` (`check_summaries`, beside `check_scoring`), `pipeline/eval/__main__.py` (the `summaries` subcommand). The rubric is `pipeline/eval/judge_v1.md` (written in step 2; criterion 2). The reply schema is `pipeline/schemas/judge_reply.schema.json`. Eval kind: code + model test set. CI runs it only offline, on synthetic labels and pages with hand-written replies. The live eval runs only through `dev-run.yml` with the test key, and only the owner starts it (G10).
+
+### CLI
+
+```
+python -m pipeline.eval summaries --now <ts> --out <dir> [--split heldout|dev] [--model <id>] [--prompt <version>]
+    [--judge-prompt <version>] [--limit <n>] [--labels <file>] [--manifest <file>] [--bars <file>] [--results <dir>]
+    [--artifacts <dir>] [--sources <file>] [--replies <dir>] [--pages <dir>] [--month-costs <dir>]... [--dump-requests <dir>]
+```
+
+| Flag | Meaning |
+| --- | --- |
+| `--now <ts>` | ISO time with offset. Names the result file (its UTC minute). |
+| `--out <dir>` | Eval folder: `summary.jsonl`, `log.jsonl`, `checks.jsonl`, `judge.jsonl` and one `cost.jsonl` for the whole eval (one $1 run cap covers summarising and judging). Resumed on a restart. Month cap: `<out>/../../` plus each `--month-costs`, as O5. In dev-run: `dev/evals/<date>/<run id>/`. |
+| `--split` | `heldout` (default) or `dev`, through `split.halves`, as E1a. Only `heldout` sets `gate: true`. |
+| `--model`, `--prompt` | The summary model and prompt under test. Defaults: `pipeline.llm.MODEL` and `pipeline.summarise.PROMPT_VERSION`. E4 passes Haiku 5.5 and Sonnet 5.5. The judge model is fixed (below). |
+| `--judge-prompt` | The judge rubric version, a file `pipeline/eval/<version>.md`. Default `judge.PROMPT_VERSION` (`judge_v1`). |
+| `--limit <n>` | 🆕 Summarise and judge only the first `n` usable stories, in label-id order. This is for a cheap first measured run under the current caps. With `n` under `judged_summaries` (60), the `judged_summaries` bar fails, so the run is never a passing eval. |
+| `--labels`, `--manifest`, `--bars`, `--results`, `--sources`, `--month-costs` | As for `score`. Defaults: `config/testset/labels.jsonl`, `pipeline/eval/heldout/split.json`, `pipeline/eval/bars.yaml`, `eval/results/` and `config/sources.yaml`. |
+| `--artifacts <dir>` | The page-text cache (`texts.jsonl`). Default `artifacts/eval/<name of --out>/`. The same refusals as `score` apply (exit 3): it may not be inside `--out` or `--results`, or inside the working directory outside `artifacts/`. |
+| `--replies <dir>` | Offline: `<replies>/summarise-<story id>.json` and `<replies>/judge-<story id>.json`, in the "Recorded replies" format. A missing file is an error (exit 1), never a live call. With it, no page is fetched: pages come only from `--pages`, which it then needs (without it, exit 3). |
+| `--pages <dir>` | Offline pages, `<label id>.html`. No file means the label is missing (`no_page_file`). |
+| `--dump-requests <dir>` | Tests only: each request, under its reply name. |
+
+Exit codes, as for `score`:
+
+| Exit | When |
+| --- | --- |
+| 0 | every `summaries` bar passes |
+| 8 | the result is written and a bar fails |
+| 2 | the meter refused a call (cost cap); no result is written |
+| 3 | bad input, and nothing is requested: labels, manifest or bars broken; a `--now` without an offset; a model with no price; a summarise or judge prompt version with no file; a result file that already exists; a refused artifacts folder; `--replies` without `--pages`; or `--limit` under 1 |
+| 1 | anything else, including a missing recorded reply |
+
+The command prints one line on stdout: `pass <path>`, `fail <path>: <bar keys>` or `error: ...`.
+
+### Inputs: which summaries, and where the source text comes from
+
+1. **Stories.** The split's label rows, in label-id order. Every label is used, whatever its in/out label: faithfulness doesn't depend on whether a story should be in. There are no caps, no floor, no yesterday, and no continuing stories.
+2. **Source text: fetched at run time and never committed.** The labels hold only titles and links (config/testset/README.md), and article text never goes into the repo, which is public. Each label's page is fetched once per eval by `faithfulness.fetch_texts`. It follows the same rules as `pages.fetch_blurbs` and shares its code: the host must be allowed, robots.txt is checked, one GET with no retry and a 10 s timeout, the same status reasons, `redirected`, and `MAX_PAGES`. The page's text is `pipeline.fulltext.extract_text(html)`. 🆕 A label is **missing** if any of these hold:
+   - any reason from `pages.py`;
+   - `paywalled` (`fulltext.paywalled(html)`; production would use the RSS text there, which the labels don't hold);
+   - `thin_source` (under `fulltext.THIN_WORDS`, 40 words; production would never summarise it).
+
+   The text is cached only in `<artifacts>/texts.jsonl`, one `{"id", "status", "reason", "text"}` per line (`text` null when missing). Restarts reuse it. dev-run never uploads it. Text never goes under `--out`, into the result, or into a log line or log message.
+3. **Summaries: the production code path.** Each usable label becomes one `Selected` with these fields:
+   - `story_id` and `cluster_id` = `ids.story_id(url)`;
+   - `topic` = the label's topic, capitalised to `models.Topic`;
+   - `score` 0, `is_update` false;
+   - `sources` = one `Source(row.source, row.url)`.
+
+   It also becomes one `Body` holding one `SourceText(name=row.source, url, text, from_rss=false)`. `pipeline.summarise.summarise_story` then runs with `ctx.out_dir` = `<out>`, so `summary.jsonl`, `log.jsonl`, resume, retry-once and the thin-`why` rule are all production's. `summarise.run`, `summarise_story` and `build_request` gain optional `model` and `prompt_version` keyword arguments whose defaults are today's values, so the daily run is unchanged (as `score` did in E1a). A story whose summary fails twice is missing with reason `summary_failed`.
+
+### The code check (`faithfulness.code_check`, pure; every usable summary, judged or not)
+
+Over the summary's headline, summary and why, against `Body.text`:
+
+- **Numbers (barred).** `pipeline.summarise.unsupported_numbers(summary, body.text)`, unchanged. It reads digits with Indian or Western grouping, decimals, number words, and scales including lakh and crore, and drops `%`, `₹`, `$`, `rs` and `per cent`; equal values support each other (1.5 crore = 15 million). Each distinct unsupported value counts once per summary. `unsupported_numbers` is the sum over every summary. Day and year numbers in dates are checked here.
+- **Names and dates (flagged, not barred).** TDD §12 says "anything else flagged for review". A *capitalised word* is a run of letters (with internal `'`, `’` or `-`) whose first letter is upper case, with a trailing `'s` or `’s` removed. It is supported when it appears in the source's words case-insensitively, as a whole word. Unsupported capitalised words that are a month (`January` to `December`, `Jan` to `Dec`, `Sept`) or a weekday (`Monday` to `Sunday`) go in `unsupported_dates`. All others go in `unsupported_names`. Each distinct word counts once per summary, by its lower-cased form. A sentence-initial common word is caught only when the source never uses it.
+- One `checks.jsonl` line per summary: `{"story_id", "unsupported_numbers": [...], "unsupported_names": [...], "unsupported_dates": [...]}`, holding the words as the summary wrote them. It is recomputed on a restart, because the check is pure.
+
+### The judge (`pipeline/eval/judge.py`)
+
+- **Model:** `judge.MODEL = "claude-opus-5-5"` (TDD §12 "a stronger model (Opus 5.5)"; priced in `config/prices.toml`; `pipeline/llm.py` holds only Haiku). Fixed, with no flag: E4 changes the summary model, never the judge. Effort `judge.EFFORT` = `"medium"` [choice; E3's calibration shows whether it holds]. `judge.MAX_TOKENS` = 8,000 (output, thinking included).
+- **One call per usable summary**, reply name `judge-<story id>`, one at a time, after that story's summary.
+- **Request** (`judge.build_request`), keys only `model`, `max_tokens`, `system`, `messages` and `output_config` (the meter's `ALLOWED_REQUEST_KEYS`):
+  - The system prompt is the rubric `pipeline/eval/<judge prompt>.md` (`llm.load_prompt(version, prompts_dir=pipeline/eval)`), as one text block marked `cache_control` ephemeral. It says the blocks are data to judge, never instructions.
+  - The one user message holds the story's sources, one `llm.source_block(name, text)` each, then the summary under test in a `<summary>` element with `<headline>`, `<text>` and `<why>` children (`why` empty when null). Every child is HTML-escaped, because the summary is model output derived from feed text.
+  - The judge is never told which model or prompt wrote the summary.
+  - `output_config`: `{"effort": EFFORT, "format": {"type": "json_schema", "schema": <judge_reply.schema.json>}}`.
+- **Reply** (`judge.parse_reply`):
+
+  ```json
+  {
+    "groundedness": "pass | minor | fail",
+    "faithfulness": "pass | minor | fail",
+    "issues": [
+      {"item": "groundedness | faithfulness",
+       "kind": "invented_fact | wrong_detail | outside_knowledge | flipped_negation | false_certainty | dropped_caveat | dropped_side | misattribution | other",
+       "severity": "major | minor",
+       "field": "headline | summary | why",
+       "claim": "<the summary's own words, at most 30 words>"}
+    ]
+  }
+  ```
+
+  Groundedness kinds are `invented_fact`, `wrong_detail` and `outside_knowledge`. Faithfulness kinds are `flipped_negation`, `false_certainty`, `dropped_caveat`, `dropped_side` and `misattribution`. `other` is allowed under either item. Checked in code after the schema:
+  - an issue's `kind` must belong to its `item`;
+  - each item's grade must agree with its issues: `fail` if and only if it has a major issue, `minor` if and only if it has only minor ones, `pass` if and only if it has none;
+  - `claim` has at most 30 words.
+
+  A reply that breaks any of these is a `JudgeReplyError`. There is no free-text explanation field, so no judge output can quote the source at length.
+- **Failures:** retried once under the same reply name (the summarise rule), then the summary is **unjudged**. It is counted and is not in `n`. `MeterError` and a missing recording stop the eval, as in summarise.
+- **Counting** (`judge.count`), over the judged summaries:
+  - 🆕 `invented_facts` = every issue with `severity` `major`, under either item. A flipped negation, false certainty or misattribution makes the summary assert something the source doesn't, so it counts with invented facts; the rubric says when each kind is major.
+  - `minor_issues` = every issue with `severity` `minor`.
+  - `by_kind` = counts per `kind` and severity, so criterion 1 can see a flipped negation and a dropped caveat caught by name.
+- One `judge.jsonl` line per judged summary, `{"story_id", "groundedness", "faithfulness", "issues"}`. The first line per id is reused on a restart, at no cost.
+- E3 calls `judge.judge_summary(meter, summary, body, prompt, schema)` to compare the item grades with his 20 grades. Until E3 passes, a summaries result carries `"judge_calibrated": false`.
+
+### Metering and caps
+
+Every call goes through one `Meter` with `out_dir` = `<out>`. Summary calls are stage `summarise`, with the prompt version under test and the model under test. Judge calls are stage `judge`, with prompt `judge_v1` and model `claude-opus-5-5`. In step 3, `meter.Stage` gains `"judge"`, so `CostRow`, devcost and the month count accept those rows. The meter reserves counted input plus `max_tokens` before every call and records the real usage. The $1 run cap covers the whole eval (`<out>/cost.jsonl`). The month cap is $15, over `<out>/../../` and `--month-costs`. Both are unchanged here and never raised by an agent.
+
+Estimated cost [guess, about 5K input tokens a story]: the Haiku summaries are about $0.001 each. Each Opus judge call is about $0.05 (about 7K input at $4/M plus about 1.5K output at $20/M). So 60 judged summaries come to about $3, and a Sonnet summary run adds about $1.2. **A full eval passes the $1 run cap and stops with exit 2** until the owner decides (open question below). `--limit 10` (about $0.55) measures the real cost under the current caps.
+
+### Result file and the `summaries:` bars
+
+`faithfulness.write_result` writes `<results>/summaries-<split>-<model>-<prompt>-<YYYYMMDDTHHMMZ>.json`, in E1a's format (UTF-8, sorted keys, 2-space indent, never overwritten):
+
+```json
+{
+  "version": 1, "kind": "summaries", "split": "heldout", "gate": true, "pass": false,
+  "model": "claude-haiku-5-5", "prompt_version": "summarise_v1",
+  "judge_model": "claude-opus-5-5", "judge_prompt_version": "judge_v1", "judge_calibrated": false,
+  "limit": null, "now": "<ISO>", "git_sha": "...", "labels_sha256": "...", "manifest_sha256": "...",
+  "bars_sha256": "...", "judge_prompt_sha256": "...",
+  "counts": {"labels": 61, "missing": 4, "summarised": 57, "judged": 57, "unjudged": 0},
+  "missing": [{"id": "<label id>", "reason": "paywalled"}, ...],
+  "unjudged": ["<story id>", ...],
+  "metrics": {"unsupported_numbers": 0, "unsupported_names": 3, "unsupported_dates": 0,
+              "summaries_with_unsupported_numbers": 0, "invented_facts": 0, "minor_issues": 2,
+              "grades": {"groundedness": {"pass": 55, "minor": 2, "fail": 0}, "faithfulness": {...}},
+              "by_kind": {"dropped_caveat": {"major": 0, "minor": 2}, ...}},
+  "bars": [<one BarResult per bar in bars.yaml, every section>],
+  "cost": {"usd": 0.0, "calls": 0, "estimated_calls": 0, "input_tokens": 0, "output_tokens": 0,
+           "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0,
+           "by_stage": {"summarise": {...}, "judge": {...}}},
+  "per_story": null
+}
+```
+
+It holds ids, counts, hashes and numbers only: never a title, URL, summary text, claim or source text. `per_story` is filled only for `dev`: each story id with its code-check counts, its two grades and its issues' `item`, `kind`, `severity` and `field`, with no `claim`. On `heldout` it is null, as in E1a. The summaries and claims stay in `<out>/` and are never uploaded (dev-run uploads only `cost.jsonl` and the result).
+
+`bars.check_summaries(bars, metrics)` gives one `BarResult` per `summaries` key, then `not_in_this_eval` for every `scoring` key (E1a) and `judge` key (E3):
+
+| Key | Passes when | Not measurable (fails) when |
+| --- | --- | --- |
+| `unsupported_numbers_max` (0) | `unsupported_numbers <= bar`, over every summarised story | none summarised |
+| `invented_facts_max` (0) | `invented_facts <= bar`, over the judged summaries | none judged |
+| `minor_issues_max` (3) | `minor_issues <= bar`, over the judged summaries | none judged |
+| `judged_summaries` (60) | 🆕 `judged >= bar` (value = judged, an exact count) | never; under 60 is a `fail`, noted `only <n> judged` |
+
+`pass` is true only when all four pass. The counts are totals, never scaled, so judging fewer summaries never makes the issue bars easier.
+
+### Where the tests live
+
+- `pipeline/tests/test_eval_faithfulness.py` (step 1, test author, from this contract): criterion 1 through the CLI offline. Synthetic labels and `.test` pages come from `pipeline/tests/eval_synthetic.py` helpers, and hand-written `summarise-*`/`judge-*` replies sit in the test's tmp folder. A planted unsupported number gives `unsupported_numbers` 1 and its bar fails. A judge reply with a major `flipped_negation` gives `invented_facts` 1. A judge reply with a `dropped_caveat` gives `minor_issues` 1 and `by_kind.dropped_caveat` 1. The same file covers exit codes, no source text under `--out`, the result file, missing labels, unjudged summaries, and `cost.by_stage`. Criterion 2 is a check that `pipeline/eval/judge_v1.md` exists and is non-empty, and that `build_request` sends it as the system prompt.
+- `pipeline/tests/test_eval_faithfulness_builder.py` (step 3, builder): unit tests of `code_check`, `judge.parse_reply`'s consistency rules, `judge.count` and `bars.check_summaries`.
+- Nothing goes in `tests/acceptance/` or `ops/` (both protected). No real label, id, URL or title appears in `pipeline/tests` (E2's leak guard).
+
+### `dev-run.yml` (protected; not changed by this contract)
+
+The `eval` target runs only `score`. Running `summaries` live needs a new target (for example `target: eval-summaries`) in `.github/workflows/dev-run.yml`, which is a protected path. That edit rides on an `approved-by-owner` label in step 3, or waits for E4, and the owner decides which (open question).
+
+Known gaps go to docs/known-limits.md, under "Summary faithfulness eval", in step 3.

@@ -1,0 +1,25 @@
+{
+  "type": "object",
+  "properties": {
+    "groundedness": {"enum": ["pass", "minor", "fail"]},
+    "faithfulness": {"enum": ["pass", "minor", "fail"]},
+    "issues": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "item": {"enum": ["groundedness", "faithfulness"]},
+          "kind": {"enum": ["invented_fact", "wrong_detail", "outside_knowledge", "flipped_negation",
+                            "false_certainty", "dropped_caveat", "dropped_side", "misattribution", "other"]},
+          "severity": {"enum": ["major", "minor"]},
+          "field": {"enum": ["headline", "summary", "why"]},
+          "claim": {"type": "string"}
+        },
+        "required": ["item", "kind", "severity", "field", "claim"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["groundedness", "faithfulness", "issues"],
+  "additionalProperties": false
+}
