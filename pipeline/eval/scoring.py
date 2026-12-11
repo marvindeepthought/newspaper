@@ -420,18 +420,24 @@ def write_result(result: Mapping[str, object], path: Path) -> Path:
     return path
 
 
-def _check_folders(config: EvalConfig) -> None:
-    """Refuse an artifacts folder that could be committed or uploaded (pages.py, "Cache")."""
-    art = Path(config.artifacts_dir).resolve()
-    for name, other in (("--out", config.out_dir), ("--results", config.results_dir)):
+def check_folders(artifacts_dir: Path, out_dir: Path, results_dir: Path, replies_dir: Path | None,
+                  pages_dir: Path | None) -> None:
+    """Refuse an artifacts folder that could be committed or uploaded (pages.py, "Cache"), and
+    `--replies` without `--pages`. Shared by `score` and `summaries` (E1b)."""
+    art = Path(artifacts_dir).resolve()
+    for name, other in (("--out", out_dir), ("--results", results_dir)):
         if art.is_relative_to(Path(other).resolve()):
-            raise EvalError(f"--artifacts {config.artifacts_dir} is inside {name} {other}")
+            raise EvalError(f"--artifacts {artifacts_dir} is inside {name} {other}")
     cwd = Path.cwd().resolve()
     if art.is_relative_to(cwd) and not art.is_relative_to(cwd / "artifacts"):
-        raise EvalError(f"--artifacts {config.artifacts_dir} is in the working tree outside artifacts/ "
+        raise EvalError(f"--artifacts {artifacts_dir} is in the working tree outside artifacts/ "
                         "(only artifacts/ is git-ignored)")
-    if config.replies_dir is not None and config.pages_dir is None:
+    if replies_dir is not None and pages_dir is None:
         raise EvalError("--replies needs --pages: a recorded eval fetches no page")
+
+
+def _check_folders(config: EvalConfig) -> None:
+    check_folders(config.artifacts_dir, config.out_dir, config.results_dir, config.replies_dir, config.pages_dir)
 
 
 @dataclass(frozen=True)

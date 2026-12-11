@@ -99,7 +99,7 @@ The workflow copies `summary.txt` to the run's summary page, which GitHub's fail
 
 ## Watchdog
 
-`python -m ops.watchdog --now <ts> --data <dir> --site <base-url>` (script built in P9, scheduled by O3's `watchdog.yml` at 06:11 and 07:11 IST):
+`python -m ops.watchdog --now <ts> --data <dir> --site <base-url>` (script built in P9, scheduled by O3's `watchdog.yml` at 06:11 and 07:11 IST; 🆕 workflow contract in "Watchdog workflow (`watchdog.yml`), issue O3" below):
 
 - `--data <dir>`: a checkout of the `data` branch; it reads `runs/<date>/` for today's IST date.
 - `--site <base-url>`: where the edition is served (`https://newspaper-6e7.pages.dev` in production, 🆕 the subdomain Cloudflare gave project `newspaper`; tests pass a `file://` folder URL, since CI has no network). It reads `<base-url>/editions/<date>.json`.
@@ -332,6 +332,82 @@ Either way, if a ruleset or branch protection covers `data`, `GITHUB_TOKEN` (`gi
 - **The article-text artifact is public for 3 days.** Artifacts in a public repo can be downloaded by any signed-in GitHub user (TDD §6 accepted this).
 - **A newer pending run cancels an older pending one** in `pages-production` (already noted for O4).
 
+## Watchdog workflow (`watchdog.yml`), issue O3 🆕
+
+🆕 Step-0 contract for `.github/workflows/watchdog.yml` (TDD §6 workflow table, §11 "Run missing" and the blind spot, §14 schedule limits; decisions.md: run-missing check at 6:11 (8 Dec), the watchdog runs on GitHub-hosted runners (8 Dec), the watchdog's logic lives in `pipeline/watchdog.py` with `ops/watchdog.py` as its entry point (10 Dec), the live site `https://newspaper-6e7.pages.dev` (11 Dec), the `DAILY_LIVE` switch (11 Dec)). The workflow file is written in O3's step 3 and merges only under the owner's `approved-by-owner` label (`.github/` is protected, gates.md G4). No Python changes: the script is P9's `python -m ops.watchdog` ("Watchdog" above), and every decision about "missing" is made there. The workflow only gives it a clock, a `data` checkout and the site, and turns its exit code into the run's result, so a failure emails the owner (TDD §11; who receives it is fixed by his disable/re-enable at go-live, G10).
+
+### Triggers
+
+| Event | Value | Runs |
+| --- | --- | --- |
+| `schedule` | two entries, `cron: "11 6 * * *"` and `cron: "11 7 * * *"`, each with `timezone: Asia/Kolkata` | `watch`, 🆕 only when the repo variable `DAILY_LIVE` is `true` (below); otherwise every job is skipped and the run is green |
+| `workflow_dispatch` | 🆕 no inputs | `watch`, on `main` only, whatever `DAILY_LIVE` says (his click, G10: lets him see a real check, and a failure, on demand) |
+| `pull_request` | `branches: [main]`, `paths: [".github/workflows/watchdog.yml", "ops/watchdog.py", "pipeline/watchdog.py", "pipeline/fetch.py", "requirements-ci.txt"]` | `simulate` only |
+
+Never `push`, `workflow_run`, `workflow_call`, `repository_dispatch`, `pull_request_target`, issue or comment events (TDD §9). No `${{ }}` inside a `run:` script; values reach scripts through `env:`.
+
+🆕 **Reading: the watchdog follows `daily.yml`'s off switch.** A schedule is live as soon as the file reaches `main`, but until he sets `DAILY_LIVE` (after E4) there is no `data` branch and no edition, so an ungated watchdog would fail twice a day for weeks and teach the inbox to ignore it. So `watch` runs on a schedule only when `vars.DAILY_LIVE == 'true'`, the same variable (no new one). The cost: if `DAILY_LIVE` is never set, the watchdog never checks anything, so it can't warn that the switch was forgotten. Once it is set, a `daily.yml` that never runs is still caught, because the gate is the variable, not `daily.yml` having run. His card, 11 Dec, chose this gate (Locked line).
+
+### Jobs
+
+Top-level `permissions: contents: read`, and no job raises it. No `secrets.` anywhere in the file (not even `GITHUB_TOKEN`: checkout uses its default token, read-only), no `environment:`, no `concurrency:` block (the watchdog never joins `pages-production`, so it can never queue behind or cancel a publish). Actions pinned to the same commit SHAs as `daily.yml` (`checkout` v4.3.0 with `persist-credentials: false` on every checkout, `setup-python` v5.6.0 with 3.12). Both jobs `runs-on: ubuntu-latest`, literally, never `vars.NEWS_RUNNER`: 🆕 the watchdog must stay on hosted runners even if `NEWS_RUNNER` later moves the daily job to the Mac (Locked 8 Dec), so a dead Mac still sends an email.
+
+1. **`watch`** (`timeout-minutes: 5`; `if: github.ref == 'refs/heads/main' && ((github.event_name == 'schedule' && vars.DAILY_LIVE == 'true') || github.event_name == 'workflow_dispatch')`):
+   1. Check out `main` at the run's SHA.
+   2. **Probe the `data` branch** (`id: data`), as in `daily.yml` step 3: `git ls-remote --exit-code --heads origin data`; exit 0 → output `present=true`, exit 2 → `present=false`, any other exit fails the job (a failed probe is a failed run, which also emails).
+   3. Check out `data` at `./data/` (`ref: data`, `fetch-depth: 1`, `persist-credentials: false`) only `if: steps.data.outputs.present == 'true'`. Read only: no git identity, no push, no token in its config.
+   4. `setup-python` 3.12 with no `cache:` (a restored cache is state this job did not build; the job decides an alert), then `pip install --require-hashes -r requirements-ci.txt` (the script imports `pipeline.fetch`; docs/known-limits.md, P9 note).
+   5. **Check** (`id: check`), the only step that runs the script:
+
+          NOW=$(TZ=Asia/Kolkata date --iso-8601=seconds)
+          code=0
+          python -m ops.watchdog --now "$NOW" --data "$DATA" --site "$SITE" > "$RUNNER_TEMP/watchdog.out" || code=$?
+
+      with env `SITE: https://newspaper-6e7.pages.dev` (literal, Locked 11 Dec) and `DATA` = `data` when present is `true`, else 🆕 an empty folder `$RUNNER_TEMP/no-data` that the step creates (a missing `data` branch means no run started, so the script says `missing-run`; the workflow never decides that itself). `NOW` is the job's own start time, not the cron's nominal time, so a check that GitHub starts late judges the morning as it is when it actually runs (a 06:11 check started after 07:11 also checks the edition, as the script's rules say). The step writes the script's one line and its exit code to outputs `line` and `code` and exits 0.
+   6. **Summary** (`if: always()`): `watchdog: <line>` (or `watchdog: no result (the check did not run)`) to `$GITHUB_STEP_SUMMARY`, the page the failure email links to.
+   7. **Result** (`if: always()`): exits with the script's code (0 → green; 1 → red, `::error::<line>`, so GitHub emails); a missing code (the check step never ran) or any other code (2, usage error) fails too. No other logic: the workflow never reads `runs/`, never fetches the edition, never compares dates or times.
+
+2. **`simulate`** (the PR check; `if: github.event_name == 'pull_request'`; `timeout-minutes: 10`; PR code runs here, so: hosted runner, read-only token, no secret, no environment, no network beyond the package install). Runs the same script, through the same command line as `watch` step 5, against a simulated day on the fixed clock date `2026-12-11` with `file://` sites (CI has no network for the site; TDD §11 "the watchdog has its own test, a simulated missing run"):
+   1. Check out the PR head; `setup-python` 3.12 (`cache: pip` allowed here: no secrets); `pip install --require-hashes -r requirements-ci.txt`.
+   2. **Make the simulated day** (shell `mkdir` and one `printf` only, under `$RUNNER_TEMP/sim`): `empty/` (no `runs/`: the missing day), `started/runs/2026-12-11/v1/`, `no-site/` (no `editions/`), and `site/editions/2026-12-11.json` holding `{"edition_date": "2026-12-11"}`.
+   3. **Three cases**, each its own step that runs `python -m ops.watchdog --now "$NOW" --data "$DATA" --site "$SITE"`, records the exit code (never stops on it) and then compares both the code and the whole stdout to the expected values, failing the step with `::error::case <name>: expected <code> "<line>", got <code> "<line>"` on any difference:
+
+      | Case | `NOW` | `DATA` | `SITE` | Expected exit | Expected stdout (exactly, one line) |
+      | --- | --- | --- | --- | --- | --- |
+      | `missing-day` (the criterion) | `2026-12-11T06:11:00+05:30` | `sim/empty` | `file://<sim>/no-site/` | 1 | `missing-run 2026-12-11` |
+      | `missing-edition` | `2026-12-11T07:11:00+05:30` | `sim/started` | `file://<sim>/no-site/` | 1 | `missing-edition 2026-12-11` |
+      | `ok` | `2026-12-11T07:11:00+05:30` | `sim/started` | `file://<sim>/site/` | 0 | `ok 2026-12-11` |
+
+      🆕 Reading of "fails as expected": the script fails (exit 1 with the right line) and the `simulate` job passes because it did; the job goes red if the script passes, fails with another code, or prints anything else. The two extra cases are there so a script that always fails, or never reads the site, can't pass the check.
+   4. **Summary** (`if: always()`): one line per case, `<case>: <got code> <got line>`, to `$GITHUB_STEP_SUMMARY`.
+
+### Inputs and outputs
+
+- **Reads:** the repo at `main` (`watch`) or the PR head (`simulate`); the `data` branch, read only (`watch`); `https://newspaper-6e7.pages.dev/editions/<date>.json`, one GET from 07:11 and only once a run folder exists (the script's rule).
+- **Writes:** nothing outside the runner: no commit, no push, no artifact, no deploy, no comment, no status. Its only outputs are the run's result (which is the email) and the step summary.
+- **Secrets and hosts:** none new. No secret is named. Hosts are already approved (TDD §13): `github.com` (checkout and probe), package indexes, `newspaper-6e7.pages.dev`. Never calls a paid API.
+- **Minutes:** about 1 to 2 a run on a hosted runner, free in a public repo (TDD §15 estimated about 60 a month).
+
+### Where the checks live
+
+- `tests/workflows/test_watchdog.py` (new; reads the file as text with the same small indentation reader as `tests/workflows/test_daily.py`, and FAILS, never skips, with `watchdog.yml does not exist yet` until step 3):
+  - the criterion "check": exactly two `schedule` entries, `11 6 * * *` and `11 7 * * *`, each with `timezone: Asia/Kolkata`; triggers exactly `schedule`, `workflow_dispatch` (no inputs) and `pull_request` with the branches and paths above, none of the never-events;
+  - "no secrets": the text has no `secrets.` and no `environment:`, the guard's `LIVE_KEY` pattern (`ops.guard_cli`) doesn't match, top-level `permissions` is exactly `contents: read` and no job sets `permissions:`; every checkout has `persist-credentials: false`; every `uses:` is pinned to a 40-hex SHA; no `concurrency:`; both jobs `runs-on: ubuntu-latest`; no `${{ }}` inside any `run:`;
+  - "logic only in the script": the only Python the file runs is `pip install` and `python -m ops.watchdog`; no `python -c`, heredoc, `curl`, `wget`, `jq` or `date` comparison anywhere; the `watch` check step and every `simulate` case use the identical command line `python -m ops.watchdog --now "$NOW" --data "$DATA" --site "$SITE"`; `SITE` in `watch` is the literal `https://newspaper-6e7.pages.dev`; the result step exits with the script's code;
+  - `if:` conditions evaluated, not pattern-matched (the evaluator from `test_daily.py`, imported or copied): `watch` runs for schedule with `DAILY_LIVE` `true` on `main`, and for a dispatch on `main`; is skipped for a schedule with `DAILY_LIVE` unset or `false`, for a pull request, and off `main`; `simulate` runs only for a pull request; the `data` checkout only when the probe says `present=true`;
+  - the PR check, run locally: the `simulate` steps' `run:` scripts executed under bash in a temp folder with the real `ops.watchdog` (install step skipped, `$RUNNER_TEMP`, `$GITHUB_OUTPUT`, `$GITHUB_STEP_SUMMARY` set to temp files) pass, and the three expected tuples are the ones in the table; with `python` stubbed to print `ok 2026-12-11` and exit 0 (and, separately, to exit 1 with `missing-run 2026-12-11` for every case) the case steps fail; the `watch` probe, check and result steps run under bash with `git` stubbed (exit 0, exit 2, exit 128) and the real script give `missing-run` and exit 1 when the branch is missing.
+- `pipeline/tests/test_watchdog_unit.py` and the acceptance `tests/acceptance/pipeline/test_alerts.py` (P9) stay as they are; O3 changes no Python.
+- The criterion "CI (on the PR)" is the `simulate` job's own run on O3's PR (the file adds itself to its `paths`). It is not in `ops/expected-checks.txt` (protected, and a path-filtered workflow there would block every PR that doesn't touch those paths); `ci.yml` still runs the unit and acceptance tests on every PR.
+- Post-merge (his, G10, on the go-live checklist, L1): disable and re-enable `watchdog.yml` in the Actions tab so its emails reach him, as for `daily.yml`.
+
+### Limits (go to `docs/known-limits.md` in step 3)
+
+- **Missing-run false alarm while a run is still going** (P9 note, revisited here and kept): the run folder lands on `data` at the run's end, so a 5:07 run that GitHub starts late and is still working at 06:11 (or a 6:07 retry when the 5:07 never ran) raises `missing-run`. Closing it needs the Actions API (an in-progress `daily.yml` run), which means a token in the workflow and logic outside the script; not done, by the criterion "no secrets; logic only in the script".
+- **A late 06:11 start can merge the two checks.** If GitHub starts the 06:11 check after 07:11 it also checks the edition, and the 07:11 check may then send a second email for the same problem.
+- **The `timezone:` key** was accepted by GitHub for `daily.yml` (run 48742883985, docs/known-limits.md); if it were ever rejected, the fallback is UTC crons `41 0 * * *` and `41 1 * * *` (06:11 and 07:11 IST).
+- **Gated on `DAILY_LIVE`** (reading above): while it is not `true`, no scheduled check runs, by design.
+- **Scheduler stall and the 60-day pause** stay as in the harness notes: the watchdog is a schedule too.
+
 ## Scoring eval (E1a) 🆕
 
 🆕 Issue E1a (TDD §12 "Model evals"; docs/decisions.md 11 Dec: the holdout is 61 of the 122 labels, only ids in `pipeline/eval/heldout/split.json`, `labels.jsonl` whole; and his card of 11 Dec: he tags the excluded ids, every bar holds on every rep, the held-out half is the gate). Modules, each docstring the unit contract: `pipeline/eval/scoring.py` (the runner, metrics, result file, exit codes), `pipeline/eval/pages.py` (blurbs fetched at run time), `pipeline/eval/bars.py` (the bars file), `pipeline/eval/__main__.py` (the CLI). Eval kind: code only. CI runs it only offline, on synthetic labels with recorded replies; the live eval runs only through `dev-run.yml` with the test key, started by the owner (G10).
@@ -404,3 +480,165 @@ judge:
 The `eval` target runs `python -m pipeline.eval score --now "$NOW" --out "dev/evals/<date>/${GITHUB_RUN_ID}/" --month-costs dev-costs/` (plus `--month-costs data/runs/` when the `data` branch exists), after the devcost fetch. Its `cost.jsonl` goes up in `dev-cost-<n>` (`dev/**/cost.jsonl`) and its result file in `dev-run-<n>` (`eval/results/`); the reps' `score.jsonl`/`log.jsonl` stay in the job (they name each held-out story's decision) and `artifacts/` (the blurb cache) is never uploaded. A failing bar exits 8, so the job shows red. `.github/` is protected, so this edit rides on E1a's `approved-by-owner` label with the bars file. The workflow has no input for split, model or prompt, so a dispatch runs the defaults (held out, `llm.MODEL`, `score_v1`); E4's per-model runs need inputs added (E4's step 3).
 
 Known gaps: docs/known-limits.md, "Scoring eval".
+
+## Summary faithfulness eval (E1b) 🆕
+
+🆕 Issue E1b (step-0 contract, built in step 3; TDD §7 "Untrusted text" and the number check, §12 "Model evals"; docs/decisions.md 7 Dec: every summary gets a code fact-check plus a judge model; 11 Dec: the holdout is 61 of the 122 labels, ids only). Modules, each docstring the unit contract: `pipeline/eval/faithfulness.py` (the runner, the code check, metrics, result file, exit codes), `pipeline/eval/judge.py` (the judge's request, reply and counting; E3 reuses it), `pipeline/eval/bars.py` (`check_summaries`, beside `check_scoring`), `pipeline/eval/__main__.py` (the `summaries` subcommand). The rubric is `pipeline/eval/judge_v1.md` (criterion 2), loaded by `judge.load_prompt` from `judge.PROMPTS_DIR` (`pipeline/eval/`), never from `pipeline/prompts/`. The reply schema is `pipeline/schemas/judge_reply.schema.json`. Eval kind: code + model test set. CI runs it only offline, on synthetic labels and pages with hand-written replies. The live eval runs only through `dev-run.yml` with the test key, and only the owner starts it (G10).
+
+### CLI
+
+```
+python -m pipeline.eval summaries --now <ts> --out <dir> [--split heldout|dev] [--model <id>] [--prompt <version>]
+    [--judge-prompt <version>] [--limit <n>] [--labels <file>] [--manifest <file>] [--bars <file>] [--results <dir>]
+    [--artifacts <dir>] [--sources <file>] [--replies <dir>] [--pages <dir>] [--month-costs <dir>]... [--dump-requests <dir>]
+```
+
+| Flag | Meaning |
+| --- | --- |
+| `--now <ts>` | ISO time with offset. Names the result file (its UTC minute). |
+| `--out <dir>` | Eval folder: `summary.jsonl`, `log.jsonl`, `checks.jsonl`, `judge.jsonl` and one `cost.jsonl` for the whole eval (one $1 run cap covers summarising and judging). Resumed on a restart, 🆕 only with the same summary model, summary prompt and judge prompt (exit 3 otherwise; below). Month cap: `<out>/../../` plus each `--month-costs`, as O5. In dev-run: `dev/evals/<date>/<run id>/`. |
+| `--split` | `heldout` (default) or `dev`, through `split.halves`, as E1a. Only `heldout` sets `gate: true`. |
+| `--model`, `--prompt` | The summary model and prompt under test. Defaults: `pipeline.llm.MODEL` and `pipeline.summarise.PROMPT_VERSION`. E4 passes Haiku 5.5 and Sonnet 5.5. The judge model is fixed (below). |
+| `--judge-prompt` | The judge rubric version, a file `pipeline/eval/<version>.md`. Default `judge.PROMPT_VERSION` (`judge_v1`). |
+| `--limit <n>` | 🆕 Summarise and judge only the first `n` usable stories, in label-id order. This is for a cheap first measured run under the current caps. A *usable* story is one whose source text is ok; a story within the first `n` that then fails to summarise (`summary_failed`) is not replaced by the next one. The stories after the first `n` are neither missing nor summarised: `counts.labels` is still the whole split, so `labels - missing - summarised` is the number not run. With `n` under `judged_summaries` (60), the `judged_summaries` bar fails, so the run is never a passing eval. |
+| `--labels`, `--manifest`, `--bars`, `--results`, `--sources`, `--month-costs` | As for `score`. Defaults: `config/testset/labels.jsonl`, `pipeline/eval/heldout/split.json`, `pipeline/eval/bars.yaml`, `eval/results/` and `config/sources.yaml`. |
+| `--artifacts <dir>` | The page-text cache (`texts.jsonl`). Default `artifacts/eval/<name of --out>/`. The same refusals as `score` apply (exit 3): it may not be inside `--out` or `--results`, or inside the working directory outside `artifacts/`. |
+| `--replies <dir>` | Offline: `<replies>/summarise-<story id>.json` and `<replies>/judge-<story id>.json`, in the "Recorded replies" format. A missing file is an error (exit 1), never a live call. With it, no page is fetched: pages come only from `--pages`, which it then needs (without it, exit 3). |
+| `--pages <dir>` | Offline pages, `<label id>.html`. No file means the label is missing (`no_page_file`). |
+| `--dump-requests <dir>` | Tests only: each request, under its reply name. |
+
+Exit codes, as for `score`:
+
+| Exit | When |
+| --- | --- |
+| 0 | every `summaries` bar passes |
+| 8 | the result is written and a bar fails |
+| 2 | the meter refused a call (cost cap); no result is written |
+| 3 | bad input, and nothing is requested: labels, manifest or bars broken; a `--now` without an offset; a model with no price; a summarise or judge prompt version with no file; a result file that already exists; a refused artifacts folder; `--replies` without `--pages`; `--limit` under 1; or 🆕 an `--out` folder from an earlier run with another summary model, summary prompt or judge prompt (below) |
+| 1 | anything else, including a missing recorded reply |
+
+The command prints one line on stdout: `pass <path>`, `fail <path>: <bar keys>` or `error: ...`.
+
+🆕 **Resume only into a matching `--out`.** Before any page is fetched or any model is called, the runner reads `<out>/cost.jsonl`, the record of every call made into that folder. If any `summarise` row's `model` or `prompt_version` differs from `--model`/`--prompt`, or any `judge` row's `prompt_version` differs from `--judge-prompt` (or its `model` from `judge.MODEL`), the run stops with exit 3 and `error: ...` naming which of the three differs. Nothing under `--out` is written, appended or rewritten (`summary.jsonl`, `judge.jsonl`, `checks.jsonl`, `log.jsonl` and `cost.jsonl` stay byte for byte), nothing is requested, and no result is written, so the lines of two runs are never mixed. A folder with no `cost.jsonl`, or whose rows all match, resumes as before. Use a new `--out` for another model or prompt.
+
+### Inputs: which summaries, and where the source text comes from
+
+1. **Stories.** The split's label rows, in label-id order. Every label is used, whatever its in/out label: faithfulness doesn't depend on whether a story should be in. There are no caps, no floor, no yesterday, and no continuing stories.
+2. **Source text: fetched at run time and never committed.** The labels hold only titles and links (config/testset/README.md), and article text never goes into the repo, which is public. Each label's page is fetched once per eval by `faithfulness.fetch_texts`. It follows the same rules as `pages.fetch_blurbs` and shares its code (`pages._Online.page`, which `blurb` now calls): the host must be allowed, robots.txt is checked, one GET with no retry and a 10 s timeout, the same status reasons, `redirected`, and `MAX_PAGES`. The page's text is `pipeline.fulltext.extract_text(html)`. 🆕 `fetch_texts(rows, config, *, get=None)` takes an optional page getter (`pages.PageGetter`) for builder tests; without one, the live getter is built only when a page must be requested. A label is **missing** if any of these hold:
+   - any reason from `pages.py`;
+   - `paywalled` (`fulltext.paywalled(html)`; production would use the RSS text there, which the labels don't hold);
+   - `thin_source` (under `fulltext.THIN_WORDS`, 40 words; production would never summarise it).
+
+   The text is cached only in `<artifacts>/texts.jsonl`, one `{"id", "status", "reason", "text"}` per line (`text` null when missing). Restarts reuse it. dev-run never uploads it. Text never goes under `--out`, into the result, or into a log line or log message.
+3. **Summaries: the production code path.** Each usable label becomes one `Selected` with these fields:
+   - `story_id` and `cluster_id` = `ids.story_id(url)`;
+   - `topic` = the label's topic, capitalised to `models.Topic`;
+   - `score` 0, `is_update` false;
+   - `sources` = one `Source(row.source, row.url)`.
+
+   It also becomes one `Body` holding one `SourceText(name=row.source, url, text, from_rss=false)`. `pipeline.summarise.summarise_story` then runs with `ctx.out_dir` = `<out>`, so `summary.jsonl`, `log.jsonl`, resume, retry-once and the thin-`why` rule are all production's. `summarise.run`, `summarise_story` and `build_request` gain optional `model` and `prompt_version` keyword arguments whose defaults are today's values, so the daily run is unchanged (as `score` did in E1a). A story whose summary fails twice is missing with reason `summary_failed`.
+
+### The code check (`faithfulness.code_check`, pure; every usable summary, judged or not)
+
+Over the summary's headline, summary and why, against `Body.text`:
+
+- **Numbers (barred).** `pipeline.summarise.unsupported_numbers(summary, body.text)`, unchanged. It reads digits with Indian or Western grouping, decimals, number words, and scales including lakh and crore, and drops `%`, `₹`, `$`, `rs` and `per cent`; equal values support each other (1.5 crore = 15 million). Each distinct unsupported value counts once per summary. `unsupported_numbers` is the sum over every summary. Day and year numbers in dates are checked here.
+- **Names and dates (flagged, not barred).** TDD §12 says "anything else flagged for review". A *capitalised word* is a run of letters (with internal `'`, `’` or `-`) whose first letter is upper case, with a trailing `'s` or `’s` removed. It is supported when it appears in the source's words case-insensitively, as a whole word. Unsupported capitalised words that are a month (`January` to `December`, `Jan` to `Dec`, `Sept`) or a weekday (`Monday` to `Sunday`) go in `unsupported_dates`. All others go in `unsupported_names`. Each distinct word counts once per summary, by its lower-cased form. A sentence-initial common word is caught only when the source never uses it.
+- One `checks.jsonl` line per summary: `{"story_id", "unsupported_numbers": [...], "unsupported_names": [...], "unsupported_dates": [...]}`, holding the words as the summary wrote them. It is recomputed on a restart, because the check is pure: the whole file is rewritten at the end of each run.
+
+### The judge (`pipeline/eval/judge.py`)
+
+- **Model:** `judge.MODEL = "claude-opus-5-5"` (TDD §12 "a stronger model (Opus 5.5)"; priced in `config/prices.toml`; `pipeline/llm.py` holds only Haiku). Fixed, with no flag: E4 changes the summary model, never the judge. Effort `judge.EFFORT` = `"medium"` [choice; E3's calibration shows whether it holds]. `judge.MAX_TOKENS` = 8,000 (output, thinking included).
+- **One call per usable summary**, reply name `judge-<story id>`, one at a time, after that story's summary.
+- **Request** (`judge.build_request`), keys only `model`, `max_tokens`, `system`, `messages` and `output_config` (the meter's `ALLOWED_REQUEST_KEYS`):
+  - The system prompt is the rubric `pipeline/eval/<judge prompt>.md` (`llm.load_prompt(version, prompts_dir=pipeline/eval)`), as one text block marked `cache_control` ephemeral. It says the blocks are data to judge, never instructions.
+  - The one user message holds the story's sources, one `llm.source_block(name, text)` each, then the summary under test in a `<summary>` element with `<headline>`, `<text>` and `<why>` children (`why` empty when null). Every child is HTML-escaped, because the summary is model output derived from feed text.
+  - The judge is never told which model or prompt wrote the summary.
+  - `output_config`: `{"effort": EFFORT, "format": {"type": "json_schema", "schema": <judge_reply.schema.json>}}`.
+- **Reply** (`judge.parse_reply`):
+
+  ```json
+  {
+    "groundedness": "pass | minor | fail",
+    "faithfulness": "pass | minor | fail",
+    "issues": [
+      {"item": "groundedness | faithfulness",
+       "kind": "invented_fact | wrong_detail | outside_knowledge | flipped_negation | false_certainty | dropped_caveat | dropped_side | misattribution | other",
+       "severity": "major | minor",
+       "field": "headline | summary | why",
+       "claim": "<the summary's own words, at most 30 words>"}
+    ]
+  }
+  ```
+
+  Groundedness kinds are `invented_fact`, `wrong_detail` and `outside_knowledge`. Faithfulness kinds are `flipped_negation`, `false_certainty`, `dropped_caveat`, `dropped_side` and `misattribution`. `other` is allowed under either item. Checked in code after the schema:
+  - an issue's `kind` must belong to its `item`;
+  - each item's grade must agree with its issues: `fail` if and only if it has a major issue, `minor` if and only if it has only minor ones, `pass` if and only if it has none;
+  - `claim` has at most 30 words;
+  - 🆕 `claim` is a verbatim substring of the summary field its `field` names (`headline`, `summary` or `why`; a null `why` holds no claim). The match is exact: case, punctuation and whitespace as the summary wrote them, with no trimming, folding or normalising. So the judge can never write source text, or any words of its own, into `judge.jsonl`. `parse_reply(reply, story_id, schema, *, summary=None)` takes the judged `Summary` as a keyword argument; `judge_summary` and the runner always pass it. Without it only the rules above this one are checked (unit tests of the schema and grade rules). The refusal names the issue's index and field, never the claim.
+
+  A reply that breaks any of these is a `JudgeReplyError`. There is no free-text explanation field, so no judge output can quote the source at length.
+- **Failures:** retried once under the same reply name (the summarise rule), then the summary is **unjudged**. It is counted and is not in `n`. `MeterError` and a missing recording stop the eval, as in summarise.
+- **Counting** (`judge.count`), over the judged summaries:
+  - 🆕 `invented_facts` = every issue with `severity` `major`, under either item. A flipped negation, false certainty or misattribution makes the summary assert something the source doesn't, so it counts with invented facts; the rubric says when each kind is major.
+  - `minor_issues` = every issue with `severity` `minor`.
+  - `by_kind` = counts per `kind` and severity, so criterion 1 can see a flipped negation and a dropped caveat caught by name.
+- One `judge.jsonl` line per judged summary, `{"story_id", "groundedness", "faithfulness", "issues"}`. The first line per id is reused on a restart, at no cost.
+- E3 calls `judge.judge_summary(meter, summary, body, prompt, schema)` to compare the item grades with his 20 grades. Until E3 passes, a summaries result carries `"judge_calibrated": false`.
+
+### Metering and caps
+
+Every call goes through one `Meter` with `out_dir` = `<out>`. Summary calls are stage `summarise`, with the prompt version under test and the model under test. Judge calls are stage `judge`, with prompt `judge_v1` and model `claude-opus-5-5`. `meter.Stage` has `"judge"` (added in E1b's step 3), so `CostRow`, devcost and the month count accept those rows. The meter reserves counted input plus `max_tokens` before every call and records the real usage. The $1 run cap covers the whole eval (`<out>/cost.jsonl`). The month cap is $15, over `<out>/../../` and `--month-costs`. Both are unchanged here and never raised by an agent.
+
+Estimated cost [guess, about 5K input tokens a story]: the Haiku summaries are about $0.001 each. Each Opus judge call is about $0.05 (about 7K input at $4/M plus about 1.5K output at $20/M). So 60 judged summaries come to about $3, and a Sonnet summary run adds about $1.2. **A full eval passes the $1 run cap and stops with exit 2** until the owner decides (open question below). `--limit 10` (about $0.55) measures the real cost under the current caps.
+
+### Result file and the `summaries:` bars
+
+`faithfulness.write_result` writes `<results>/summaries-<split>-<model>-<prompt>-<YYYYMMDDTHHMMZ>.json`, in E1a's format (UTF-8, sorted keys, 2-space indent, never overwritten):
+
+```json
+{
+  "version": 1, "kind": "summaries", "split": "heldout", "gate": true, "pass": false,
+  "model": "claude-haiku-5-5", "prompt_version": "summarise_v1",
+  "judge_model": "claude-opus-5-5", "judge_prompt_version": "judge_v1", "judge_calibrated": false,
+  "limit": null, "now": "<ISO>", "git_sha": "...", "labels_sha256": "...", "manifest_sha256": "...",
+  "bars_sha256": "...", "judge_prompt_sha256": "...",
+  "counts": {"labels": 61, "missing": 4, "summarised": 57, "judged": 57, "unjudged": 0},
+  "missing": [{"id": "<label id>", "reason": "paywalled"}, ...],
+  "unjudged": ["<story id>", ...],
+  "metrics": {"unsupported_numbers": 0, "unsupported_names": 3, "unsupported_dates": 0,
+              "summaries_with_unsupported_numbers": 0, "invented_facts": 0, "minor_issues": 2,
+              "grades": {"groundedness": {"pass": 55, "minor": 2, "fail": 0}, "faithfulness": {...}},
+              "by_kind": {"dropped_caveat": {"major": 0, "minor": 2}, ...}},
+  "bars": [<one BarResult per bar in bars.yaml, every section>],
+  "cost": {"usd": 0.0, "calls": 0, "estimated_calls": 0, "input_tokens": 0, "output_tokens": 0,
+           "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0,
+           "by_stage": {"summarise": {"calls": 0, "usd": 0.0}, "judge": {"calls": 0, "usd": 0.0}}},
+  "per_story": null
+}
+```
+
+🆕 `missing[].id` is the label id (the 12-character id in labels.jsonl); `unjudged` lists story ids, in label-id order. `cost.by_stage` always has both `summarise` and `judge`, each `{"calls", "usd"}` summed from `<out>/cost.jsonl`. It holds ids, counts, hashes and numbers only: never a title, URL, summary text, claim or source text. `per_story` is filled only for `dev`: each story id with its `label_id`, its code-check counts, its two grades (null when unjudged) and its issues' `item`, `kind`, `severity` and `field`, with no `claim`. On `heldout` it is null, as in E1a. The summaries and claims stay in `<out>/` and are never uploaded (dev-run uploads only `cost.jsonl` and the result).
+
+`bars.check_summaries(bars, metrics)` gives one `BarResult` per `summaries` key, then `not_in_this_eval` for every `scoring` key (E1a) and `judge` key (E3):
+
+| Key | Passes when | Not measurable (fails) when |
+| --- | --- | --- |
+| `unsupported_numbers_max` (0) | `unsupported_numbers <= bar`, over every summarised story | none summarised |
+| `invented_facts_max` (0) | `invented_facts <= bar`, over the judged summaries | none judged |
+| `minor_issues_max` (3) | `minor_issues <= bar`, over the judged summaries | none judged |
+| `judged_summaries` (60) | 🆕 `judged >= bar` (value = judged, an exact count) | never; under 60 is a `fail`, noted `only <n> judged` |
+
+`pass` is true only when all four pass. The counts are totals, never scaled, so judging fewer summaries never makes the issue bars easier.
+
+### Where the tests live
+
+- `pipeline/tests/test_eval_faithfulness.py` (step 1, test author, from this contract): criterion 1 through the CLI offline. Synthetic labels and `.test` pages come from `pipeline/tests/eval_synthetic.py` helpers, and hand-written `summarise-*`/`judge-*` replies sit in the test's tmp folder. A planted unsupported number gives `unsupported_numbers` 1 and its bar fails. A judge reply with a major `flipped_negation` gives `invented_facts` 1. A judge reply with a `dropped_caveat` gives `minor_issues` 1 and `by_kind.dropped_caveat` 1. The same file covers exit codes, no source text under `--out`, 🆕 the verbatim-claim rule and the refused resume into another run's `--out`, the result file, missing labels, unjudged summaries, and `cost.by_stage`. Criterion 2 is a check that `pipeline/eval/judge_v1.md` exists and is non-empty, and that `build_request` sends it as the system prompt.
+- `pipeline/tests/test_eval_faithfulness_builder.py` (step 3, builder): unit tests of `code_check`'s word rules, `judge.parse_reply`'s consistency rules, `judge.count`, `bars.check_summaries`, the texts cache, online fetching through the getter seam, and `summarise`'s new `model`/`prompt_version` arguments.
+- Nothing goes in `tests/acceptance/` or `ops/` (both protected). No real label, id, URL or title appears in `pipeline/tests` (E2's leak guard).
+
+### `dev-run.yml` (protected; not changed by this contract)
+
+The `eval` target runs only `score`. Running `summaries` live needs a new target (for example `target: eval-summaries`) in `.github/workflows/dev-run.yml`, which is a protected path. That edit rides on an `approved-by-owner` label in step 3, or waits for E4, and the owner decides which (open question).
+
+Known gaps: docs/known-limits.md, "Summary faithfulness eval".
