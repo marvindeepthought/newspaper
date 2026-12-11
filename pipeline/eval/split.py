@@ -3,8 +3,8 @@
 Source of truth
 ---------------
 `config/testset/labels.jsonl` keeps all of the owner's labels, held-out rows
-included, and is not edited by E2 (TDD section 2 lists `config/testset/` as
-"labels.jsonl (yours), holdout ids"; Locked 4 Dec and 7 Dec: the owner owns the
+included, and is not edited by E2 (TDD section 2: the held-out ids are recorded in
+`pipeline/eval/heldout/split.json`; Locked 4 Dec and 7 Dec: the owner owns the
 labelled set). What "moves" to `pipeline/eval/heldout/` is the held-out
 membership: one manifest, `pipeline/eval/heldout/split.json`, holding the seed
 and the held-out ids. Both paths are protected (docs/gates.md G4), so the
