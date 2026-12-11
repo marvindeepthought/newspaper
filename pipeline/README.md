@@ -346,7 +346,7 @@ Either way, if a ruleset or branch protection covers `data`, `GITHUB_TOKEN` (`gi
 
 Never `push`, `workflow_run`, `workflow_call`, `repository_dispatch`, `pull_request_target`, issue or comment events (TDD §9). No `${{ }}` inside a `run:` script; values reach scripts through `env:`.
 
-🆕 **Reading: the watchdog follows `daily.yml`'s off switch.** A schedule is live as soon as the file reaches `main`, but until he sets `DAILY_LIVE` (after E4) there is no `data` branch and no edition, so an ungated watchdog would fail twice a day for weeks and teach the inbox to ignore it. So `watch` runs on a schedule only when `vars.DAILY_LIVE == 'true'`, the same variable (no new one). The cost: if he sets `DAILY_LIVE` and `daily.yml` still never runs, the watchdog catches it (it is gated on the same variable, not on `daily.yml` having run). Listed for his card in the PR; the alternative is no gate.
+🆕 **Reading: the watchdog follows `daily.yml`'s off switch.** A schedule is live as soon as the file reaches `main`, but until he sets `DAILY_LIVE` (after E4) there is no `data` branch and no edition, so an ungated watchdog would fail twice a day for weeks and teach the inbox to ignore it. So `watch` runs on a schedule only when `vars.DAILY_LIVE == 'true'`, the same variable (no new one). The cost: if `DAILY_LIVE` is never set, the watchdog never checks anything, so it can't warn that the switch was forgotten. Once it is set, a `daily.yml` that never runs is still caught, because the gate is the variable, not `daily.yml` having run. Listed for his card in the PR; the alternative is no gate.
 
 ### Jobs
 
@@ -404,7 +404,7 @@ Top-level `permissions: contents: read`, and no job raises it. No `secrets.` any
 
 - **Missing-run false alarm while a run is still going** (P9 note, revisited here and kept): the run folder lands on `data` at the run's end, so a 5:07 run that GitHub starts late and is still working at 06:11 (or a 6:07 retry when the 5:07 never ran) raises `missing-run`. Closing it needs the Actions API (an in-progress `daily.yml` run), which means a token in the workflow and logic outside the script; not done, by the criterion "no secrets; logic only in the script".
 - **A late 06:11 start can merge the two checks.** If GitHub starts the 06:11 check after 07:11 it also checks the edition, and the 07:11 check may then send a second email for the same problem.
-- **The `timezone:` key** is as unproven here as in `daily.yml` (O2 note); if GitHub rejects it, the fallback is UTC crons `41 0 * * *` and `41 1 * * *` (06:11 and 07:11 IST).
+- **The `timezone:` key** was accepted by GitHub for `daily.yml` (run 48742883985, docs/known-limits.md); if it were ever rejected, the fallback is UTC crons `41 0 * * *` and `41 1 * * *` (06:11 and 07:11 IST).
 - **Gated on `DAILY_LIVE`** (reading above): while it is not `true`, no scheduled check runs, by design.
 - **Scheduler stall and the 60-day pause** stay as in the harness notes: the watchdog is a schedule too.
 
