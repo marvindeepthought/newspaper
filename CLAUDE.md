@@ -14,7 +14,7 @@
 - Never add or remove `approved-by-owner`; it is his alone. 🆕 Agents apply `ready` to an issue from the approved list (docs/issues.md) once its dependencies have merged; a new or changed issue needs his OK first. After he labels a PR, a further push needs a new card.
 - Always his: specs and Locked lines; new or changed issues; 🆕 every high-risk merge; protected paths (approved-by-owner); spend and caps; prompt or model changes (link a passing eval); new accounts, secrets, hosts or feeds; anything outward-facing; force-pushes, deletions and settings changes; test-set labels, grades and eval bars; steps only his login can do (re-enabling schedules, starting any workflow by hand, including dev-run and reruns).
 - Everything pushed is public. If unsure whether something is personal or third-party content, ask first.
-- 🆕 Two or more high-risk PRs ready at once reach him as one `claude/batch-<date>` PR, rebuilt from main, with full CI and a fresh review (docs/agent-loop.md, Batch PRs). Never say "merge in either order".
+- 🆕 Two or more high-risk PRs ready at once reach him as one `claude/batch-<date>-<n>` PR built on the latest main, never force-pushed, with full CI and a fresh review (docs/agent-loop.md, Batch PRs). Never hand him several PRs that touch the same files at once.
 - Ask with one decision card and one recommendation; batch asks. 🆕 Merge asks go in the 7 AM digest, not as pings. Walk him through setup one step at a time.
 - Everything else that can be undone after he sees it: do it, then report.
 
