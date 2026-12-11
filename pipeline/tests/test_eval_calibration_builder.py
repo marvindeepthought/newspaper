@@ -25,12 +25,13 @@ from pipeline.eval.bars import load_bars
 from pipeline.eval.judge import Grade
 from pipeline.models import Summary
 from pipeline.tests import eval_synthetic as syn
-from pipeline.tests.test_eval_calibration import (  # noqa: F401  (_offline is an autouse fixture)
+from pipeline.tests.test_eval_calibration import (  # noqa: F401  (_offline, _synthetic_hosts: autouse fixtures)
     FF,
     PP,
     RUBRIC,
     SECOND_HOST,
     _offline,
+    _synthetic_hosts,
     agreeing,
     all_pass_answers,
     build,
@@ -148,10 +149,28 @@ def _current() -> dict[str, str]:
             "prompt_sha256": sha(RUBRIC.read_bytes()), "effort": judge.EFFORT}
 
 
+GRADES_BYTES = b'{"grades": "committed"}\n'
+VERDICTS_BYTES = b'{"verdicts": "committed"}\n'
+
+
+@pytest.fixture
+def committed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A work folder (the working directory) with grades and verdicts at their default paths,
+    as the committed files sit in the checkout; `_passing()` carries their hashes."""
+    work = tmp_path / "work"
+    for rel, data in ((calibration.GRADES_PATH, GRADES_BYTES),
+                      (calibration.verdicts_path(judge.PROMPT_VERSION), VERDICTS_BYTES)):
+        (work / rel).parent.mkdir(parents=True, exist_ok=True)
+        (work / rel).write_bytes(data)
+    monkeypatch.chdir(work)
+    return work
+
+
 def _passing(**over: object) -> dict[str, object]:
     base: dict[str, object] = {"version": 1, "kind": "calibration", "pass": True, "rule": "both_items_equal",
                                "judge_model": judge.MODEL, "judge_prompt_version": judge.PROMPT_VERSION,
-                               "judge_prompt_sha256": sha(RUBRIC.read_bytes()), "judge_effort": judge.EFFORT}
+                               "judge_prompt_sha256": sha(RUBRIC.read_bytes()), "judge_effort": judge.EFFORT,
+                               "grades_sha256": sha(GRADES_BYTES), "verdicts_sha256": sha(VERDICTS_BYTES)}
     base.update(over)
     return base
 
@@ -159,12 +178,12 @@ def _passing(**over: object) -> dict[str, object]:
 @pytest.mark.parametrize("bad", [
     {"pass": "true"}, {"pass": 1}, {"version": 2}, {"rule": "lenient"}, {"kind": "summaries"},
 ])
-def test_calibrated_ignores_results_that_are_not_exactly_a_passing_v1_calibration(tmp_path: Path, bad):
+def test_calibrated_ignores_results_that_are_not_exactly_a_passing_v1_calibration(tmp_path: Path, bad, committed: Path):
     (tmp_path / f"calibration-judge_v1-{syn.NOW_STAMP}.json").write_text(json.dumps(_passing(**bad)))
     assert calibration.calibrated(tmp_path, **_current()) is False
 
 
-def test_calibrated_reads_only_calibration_files_and_skips_broken_ones(tmp_path: Path):
+def test_calibrated_reads_only_calibration_files_and_skips_broken_ones(tmp_path: Path, committed: Path):
     (tmp_path / "calibration-judge_v1-a.json").write_text("{not json")
     (tmp_path / "calibration-judge_v1-b.json").write_text('{"pass": true, "pass": true}')  # repeated key
     (tmp_path / "other-judge_v1.json").write_text(json.dumps(_passing()))
@@ -174,6 +193,34 @@ def test_calibrated_reads_only_calibration_files_and_skips_broken_ones(tmp_path:
     assert calibration.calibrated(tmp_path, **_current()) is True
 
 
+@pytest.mark.parametrize("over", [{"grades_sha256": "0" * 64}, {"verdicts_sha256": "0" * 64},
+                                  {"grades_sha256": None}])
+def test_calibrated_false_when_the_result_hashes_are_not_the_committed_files(tmp_path: Path, committed: Path,
+                                                                             over: dict[str, object]):
+    results = tmp_path / "results"
+    results.mkdir()
+    (results / f"calibration-judge_v1-{syn.NOW_STAMP}.json").write_text(json.dumps(_passing(**over)))
+    assert calibration.calibrated(results, **_current()) is False
+
+
+def test_calibrated_false_when_the_verdicts_default_is_for_another_prompt_version(tmp_path: Path,
+                                                                                committed: Path):
+    """The default verdicts file is named by the judge prompt version asked about."""
+    results = tmp_path / "results"
+    results.mkdir()
+    (results / f"calibration-judge_v9-{syn.NOW_STAMP}.json").write_text(
+        json.dumps(_passing(judge_prompt_version="judge_v9")))
+    assert calibration.calibrated(results, **{**_current(), "prompt_version": "judge_v9"}) is False
+
+
+def test_calibrated_false_not_an_error_for_a_verdicts_path_that_is_a_folder(tmp_path: Path, committed: Path):
+    results = tmp_path / "results"
+    results.mkdir()
+    (results / f"calibration-judge_v1-{syn.NOW_STAMP}.json").write_text(json.dumps(_passing()))
+    assert calibration.calibrated(results, **_current(), verdicts=tmp_path) is False
+    assert calibration.calibrated(results, **_current(), grades=tmp_path / "absent") is False
+
+
 def _summaries_config(results: Path, judge_prompt: str = judge.PROMPT_VERSION) -> faithfulness.SummariesConfig:
     return faithfulness.SummariesConfig(
         now=syn.NOW, out_dir=results / "out", split="heldout", model="m", prompt_version="p",
@@ -181,7 +228,7 @@ def _summaries_config(results: Path, judge_prompt: str = judge.PROMPT_VERSION) -
         results_dir=results, artifacts_dir=results / "a", sources_file=results)
 
 
-def test_judge_calibrated_follows_the_results_folder(tmp_path: Path):
+def test_judge_calibrated_follows_the_results_folder(tmp_path: Path, committed: Path):
     config = _summaries_config(tmp_path)
     assert faithfulness.judge_calibrated(config) is False
     (tmp_path / f"calibration-judge_v1-{syn.NOW_STAMP}.json").write_text(json.dumps(_passing()))
@@ -189,7 +236,7 @@ def test_judge_calibrated_follows_the_results_folder(tmp_path: Path):
     assert faithfulness.judge_calibrated(_summaries_config(tmp_path, "judge_v404")) is False  # no such rubric
 
 
-def test_judge_calibrated_false_when_the_rubric_bytes_change(tmp_path: Path):
+def test_judge_calibrated_false_when_the_rubric_bytes_change(tmp_path: Path, committed: Path):
     (tmp_path / f"calibration-judge_v1-{syn.NOW_STAMP}.json").write_text(
         json.dumps(_passing(judge_prompt_sha256="0" * 64)))
     assert faithfulness.judge_calibrated(_summaries_config(tmp_path)) is False
@@ -267,6 +314,9 @@ BAD: dict[str, tuple[bool, Callable[[Any], None]]] = {
         '{"version": 1, "version": 1}', encoding="utf-8")),
     "manifest_extra_key": (False, lambda sc: _rewrite_manifest(sc, _set(["extra"], 1))),
     "manifest_wrong_kind": (False, lambda sc: _rewrite_manifest(sc, _set(["kind"], "recordings"))),
+    "manifest_hosts_not_a_list": (False, lambda sc: _rewrite_manifest(sc, _set(["hosts"], syn.HOST))),
+    "manifest_hosts_not_text": (False, lambda sc: _rewrite_manifest(sc, _set(["hosts"], [1]))),
+    "manifest_hosts_off_the_limit": (False, lambda sc: _rewrite_manifest(sc, _set(["hosts"], ["www.bbc.co.uk"]))),
     "item_repeated": (False, lambda sc: _rewrite_manifest(sc, lambda m: m["items"].__setitem__(1, m["items"][0]))),
     "item_label_unknown": (False, lambda sc: _rewrite_manifest(sc, _set(["items", 0, "label_id"], "0" * 12))),
     "item_words_not_a_count": (False, lambda sc: _rewrite_manifest(sc, _set(["items", 0, "text_words"], "7"))),
@@ -297,6 +347,21 @@ def test_load_bundle_refuses(tmp_path: Path, capsys, case: str):
     with pytest.raises(scoring.EvalError):
         calibration.load_bundle(sc.bundle, need_verdicts=need_verdicts, labels_path=sc.labels,
                                 manifest_path=sc.manifest)
+
+
+def test_load_bundle_reads_the_locked_hosts_when_it_runs(tmp_path: Path, capsys, monkeypatch: pytest.MonkeyPatch):
+    """The limit is the module attribute at call time; the error names the story id only."""
+    sc = build(tmp_path)
+    code, out = make_bundle(sc, capsys)
+    assert code == 0, out
+    calibration.load_bundle(sc.bundle, need_verdicts=True, labels_path=sc.labels, manifest_path=sc.manifest)
+    monkeypatch.setattr(calibration, "HOSTS", (SECOND_HOST,))
+    _rewrite_manifest(sc, _set(["hosts"], [SECOND_HOST]))  # only the items' URLs are off the limit now
+    first = bundle_manifest(sc)["items"][0]["story_id"]
+    with pytest.raises(scoring.EvalError, match=f"item 0: story {first} is off the Locked") as e:
+        calibration.load_bundle(sc.bundle, need_verdicts=False, labels_path=sc.labels, manifest_path=sc.manifest)
+    row = next(r for r in sc.dev if r.id == bundle_manifest(sc)["items"][0]["label_id"])
+    assert row.title not in str(e.value) and row.url not in str(e.value)
 
 
 def test_load_bundle_refuses_a_file_over_the_size_cap(tmp_path: Path, capsys, monkeypatch: pytest.MonkeyPatch):

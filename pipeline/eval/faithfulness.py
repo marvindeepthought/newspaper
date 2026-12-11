@@ -414,7 +414,9 @@ def judge_calibrated(config: SummariesConfig) -> bool:
     """🆕 E3: True only when `config.results_dir` (default `eval/results/`, the committed results)
     holds a passing `calibration-*.json` result for exactly this judge: `judge.MODEL`, the judge
     prompt version, the SHA-256 of that rubric file's current bytes, and `judge.EFFORT`
-    (`calibration.calibrated`). Any change to one of the four makes it false again (G6)."""
+    (`calibration.calibrated`), whose `grades_sha256` and `verdicts_sha256` match the committed
+    grades and verdicts files at their default paths (from the working folder). Any change to one
+    of the four makes it false again (G6)."""
     from pipeline.eval import calibration  # calibration imports this module
 
     path = judge_prompt_path(config)

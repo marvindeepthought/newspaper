@@ -4,7 +4,8 @@ The full contract (flow, bundle, desk, import, agreement rule, result file, exit
 dev-run.yml change, tests) is pipeline/README.md, "Judge calibration (E3)"; this docstring is its
 summary. His four decisions (card, 11 Dec, "Yes, all four"; docs/decisions.md): `RUN_CAP_USD` $1.50
 for `calibration-bundle` only; agreement = both grades equal (`agrees`); his grades at `GRADES_PATH`
-(protected); `HOSTS` The Hindu and Mint only. Unit tests: pipeline/tests/test_eval_calibration.py
+(protected); `HOSTS` The Hindu and Mint only, a hard limit read at call time (`--hosts` may only
+narrow it; `load_bundle` refuses any item or manifest host off it). Unit tests: pipeline/tests/test_eval_calibration.py
 and test_eval_calibration_builder.py. Known gaps: docs/known-limits.md, "Judge calibration".
 
 Commands (pipeline/eval/__main__.py)
@@ -435,6 +436,12 @@ def load_bundle(path: Path, *, need_verdicts: bool, labels_path: Path, manifest_
         raise EvalError(f"{mpath}: summary_prompt_sha256 is not the current summary prompt's")
     if m["judge_prompt_sha256"] != _prompt_sha(judge.PROMPTS_DIR, str(m["judge_prompt_version"]), "judge prompt"):
         raise EvalError(f"{mpath}: judge_prompt_sha256 is not the current judge rubric's")
+    locked = frozenset(HOSTS)  # read at call time: a hard limit, never widened
+    m_hosts = m["hosts"]
+    if not isinstance(m_hosts, list) or not all(isinstance(h, str) for h in m_hosts):
+        raise EvalError(f"{mpath}: hosts is not a list of host names")
+    if any(h not in locked for h in m_hosts):
+        raise EvalError(f"{mpath}: hosts leave the Locked calibration hosts ({', '.join(HOSTS)})")
     raw_items = m["items"]
     if not isinstance(raw_items, list) or not raw_items:
         raise EvalError(f"{mpath}: items is not a non-empty list")
@@ -461,6 +468,8 @@ def load_bundle(path: Path, *, need_verdicts: bool, labels_path: Path, manifest_
         sid = _str(raw, "story_id", where)
         if sid != story_id_of(row.url):
             raise EvalError(f"{where}: story_id is not the story id of its label's URL")
+        if pages._host(row.url) not in locked:
+            raise EvalError(f"{where}: story {sid} is off the Locked calibration hosts ({', '.join(HOSTS)})")
         if sid in seen:
             raise EvalError(f"{where}: story_id repeats")
         seen.add(sid)
@@ -561,17 +570,39 @@ def compute_metrics(grades: Sequence[OwnerGrade], verdicts: Mapping[str, Strippe
 # --- what a pass unlocks ----------------------------------------------------------------------------------
 
 
-def calibrated(results_dir: Path, *, model: str, prompt_version: str, prompt_sha256: str, effort: str) -> bool:
+def _sha_or_none(path: Path) -> str | None:
+    try:
+        if not path.is_file():
+            return None
+        return _sha_file(path)
+    except OSError:
+        return None
+
+
+def calibrated(results_dir: Path, *, model: str, prompt_version: str, prompt_sha256: str, effort: str,
+               grades: Path | str = GRADES_PATH, verdicts: Path | str | None = None) -> bool:
     """True when `results_dir` holds a `kind: calibration` result with `pass: true` for exactly this
-    judge (model, rubric version, rubric SHA-256, effort). Read by `faithfulness.build_result`.
+    judge (model, rubric version, rubric SHA-256, effort), whose `grades_sha256` and
+    `verdicts_sha256` equal the SHA-256 of `grades` (default `GRADES_PATH`) and `verdicts`
+    (default `verdicts_path(prompt_version)`), relative paths read from the working folder. A
+    missing or unreadable file is false, never an error. Read by `faithfulness.build_result`.
+    (`grades` and `verdicts` also take `str`, so a `**dict[str, str]` of the four judge fields
+    type-checks beside them.)
 
     Only `calibration-*.json` files are read; one that doesn't parse, or isn't a version-1
     `both_items_equal` calibration result, is ignored (it never makes the judge calibrated)."""
     folder = Path(results_dir)
     if not folder.is_dir():
         return False
+    try:
+        verdicts_file = verdicts_path(prompt_version) if verdicts is None else Path(verdicts)
+    except EvalError:
+        return False
+    grades_sha, verdicts_sha = _sha_or_none(Path(grades)), _sha_or_none(verdicts_file)
+    if grades_sha is None or verdicts_sha is None:
+        return False
     want = {"judge_model": model, "judge_prompt_version": prompt_version, "judge_prompt_sha256": prompt_sha256,
-            "judge_effort": effort}
+            "judge_effort": effort, "grades_sha256": grades_sha, "verdicts_sha256": verdicts_sha}
     for path in sorted(folder.glob("calibration-*.json")):
         try:
             if path.is_symlink() or not path.is_file():
@@ -694,6 +725,10 @@ def _bundle_inputs(args: argparse.Namespace) -> _BundleInputs:
         unknown = [h for h in hosts if h not in allowed]
         if unknown:
             raise EvalError(f"--hosts {', '.join(unknown)}: not an article host of the feed list")
+        outside = [h for h in hosts if h not in HOSTS]
+        if outside:
+            raise EvalError(f"--hosts {', '.join(outside)}: outside the Locked calibration hosts "
+                            f"({', '.join(HOSTS)}); --hosts may only narrow them")
         labels = split.load_labels(config.labels_path)
         heldout_ids = split.load_heldout_ids(config.manifest_path)
         dev, _held = split.halves(labels, heldout_ids)
