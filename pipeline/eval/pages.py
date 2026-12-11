@@ -258,25 +258,33 @@ class _Online:
             self._robots = fulltext.Robots(plain)
         return self._robots
 
-    def blurb(self, row: LabelRow) -> Blurb:
+    def page(self, row: LabelRow) -> tuple[str | None, str | None]:
+        """`(html, None)` for a page fetched by "Fetching" steps 2 to 4, else `(None, reason)`.
+        The host check (step 1) is the caller's. Shared with the summary eval (faithfulness.py)."""
         if not self.robots().allowed(row.url):
-            return _gone(row.id, "robots")
+            return None, "robots"
         if self.requests >= MAX_PAGES:
-            return _gone(row.id, "page_cap")
+            return None, "page_cap"
         self.requests += 1
         try:
             r = self.getter()(row.url, dict(fulltext.PAGE_HEADERS), PAGE_TIMEOUT_S)
         except Exception as e:  # any transport failure; one GET, no retry
             log.info("eval pages: %s: %s", row.id, type(e).__name__)
-            return _gone(row.id, "network")
+            return None, "network"
         reason = _status_reason(r.status)
         if reason is None and _redirected(row.url, r.final_url):
             reason = "redirected"
         if reason is None and len(r.content) > MAX_PAGE_BYTES:
             reason = "too_large"
         if reason is not None:
-            return _gone(row.id, reason)
-        return _from_html(row.id, r.content.decode("utf-8", errors="replace"))
+            return None, reason
+        return r.content.decode("utf-8", errors="replace"), None
+
+    def blurb(self, row: LabelRow) -> Blurb:
+        html, reason = self.page(row)
+        if html is None:
+            return _gone(row.id, reason or "network")
+        return _from_html(row.id, html)
 
 
 def fetch_blurbs(

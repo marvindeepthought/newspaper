@@ -135,16 +135,17 @@ def story_line(story: Selected, body: Body) -> str:
 
 
 def build_request(story: Selected, body: Body, previous: Sequence[tuple[str, str]], prompt: llm.Prompt,
-                  schema: Mapping[str, object]) -> dict[str, object]:
+                  schema: Mapping[str, object], *, model: str = llm.MODEL) -> dict[str, object]:
     """The request for one story (see the module docstring): `model`, `max_tokens`, `system` (the
-    prompt, cached), `messages` (one user message), `output_config` (effort and JSON schema)."""
+    prompt, cached), `messages` (one user message), `output_config` (effort and JSON schema).
+    `model` is for the summary eval (E1b); it defaults to the daily run's."""
     parts = [score.yesterday_block(previous), "Summarise this story.", story_line(story, body)]
     if story.is_update and story.new_fact is not None:
         # Model output derived from feed text: data, escaped like the source blocks.
         parts.append(f"<new_fact>{escape(story.new_fact)}</new_fact>")
     parts.append("\n".join(llm.source_block(s.name, s.text) for s in body.sources))
     return {
-        "model": llm.MODEL,
+        "model": model,
         "max_tokens": MAX_TOKENS,
         # The prompt is the stable prefix, marked for caching (TDD section 7).
         "system": [{"type": "text", "text": prompt.text, "cache_control": {"type": "ephemeral"}}],
@@ -360,16 +361,18 @@ def _read_done(ctx: RunContext, wanted: set[str]) -> dict[str, Summary]:
 
 def summarise_story(ctx: RunContext, meter: Meter, story: Selected, body: Body,
                     previous: Sequence[tuple[str, str]], prompt: llm.Prompt,
-                    schema: Mapping[str, object]) -> Summary | None:
+                    schema: Mapping[str, object], *, model: str = llm.MODEL,
+                    prompt_version: str = PROMPT_VERSION) -> Summary | None:
     """One story: a call and at most one retry. Appends the Summary to summary.jsonl and logs the
-    number check, or appends one `summary_failed` line to log.jsonl and returns None."""
+    number check, or appends one `summary_failed` line to log.jsonl and returns None. `model` and
+    `prompt_version` default to the daily run's; the summary eval (E1b) passes its own."""
     name = reply_name(story.story_id)
     thin = is_thin(body)
-    request = build_request(story, body, previous, prompt, schema)
+    request = build_request(story, body, previous, prompt, schema, model=model)
     why = ""
     for attempt in (1, 2):
         try:
-            reply = meter.call(stage="summarise", prompt_version=PROMPT_VERSION, reply_name=name, request=request)
+            reply = meter.call(stage="summarise", prompt_version=prompt_version, reply_name=name, request=request)
             got = parse_reply(reply, story.story_id, thin, schema)
         except (MeterError, FileNotFoundError):
             raise  # the cost cap, a refused request or a missing recording stops the run
@@ -389,8 +392,11 @@ def summarise_story(ctx: RunContext, meter: Meter, story: Selected, body: Body,
 
 
 def run(ctx: RunContext, selected: SelectOutput, bodies: FullTextOutput, thin: ThinOutput,
-        meter: Meter | None = None) -> SummariseOutput:
-    """Summarise every kept story (see the module docstring)."""
+        meter: Meter | None = None, *, model: str = llm.MODEL,
+        prompt_version: str = PROMPT_VERSION) -> SummariseOutput:
+    """Summarise every kept story (see the module docstring). `model` and `prompt_version` (the
+    file `pipeline/prompts/<prompt_version>.md`) default to the daily run's; the summary eval (E1b)
+    passes its own."""
     stories = {s.story_id: s for s in selected.stories}
     by_id = {b.story_id: b for b in bodies.bodies}
     kept = [sid for sid in thin.kept if sid in stories]
@@ -410,11 +416,12 @@ def run(ctx: RunContext, selected: SelectOutput, bodies: FullTextOutput, thin: T
         plan.append((stories[sid], by_id[sid]))
     if plan:
         meter = meter or llm.make_meter(ctx)
-        prompt = llm.load_prompt(PROMPT_VERSION)
+        prompt = llm.load_prompt(prompt_version)
         schema = llm.load_schema(REPLY_SCHEMA)
         previous = score.yesterday(ctx)
         for story, body in plan:  # one at a time: at most 1 call in flight
-            got = summarise_story(ctx, meter, story, body, previous, prompt, schema)
+            got = summarise_story(ctx, meter, story, body, previous, prompt, schema, model=model,
+                                  prompt_version=prompt_version)
             if got is not None:
                 done[story.story_id] = got
     out = SummariseOutput(summaries=[done[sid] for sid in kept if sid in done])
