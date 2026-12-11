@@ -33,8 +33,10 @@ anything else. One stdout line: `pick <path> score=<model|none> summaries=<model
 `pick-import` (agent's session) and `cost-report` (agent's session, pure)
 -------------------------------------------------------------------------
 `pick-import` checks the unzipped `dev-run-<n>` artifact he attaches and copies its result files
-byte for byte into `eval/results/`. `cost-report` writes `docs/cost.md` from the committed pick
-file, its sub-results' cost and the committed real recording (`RECORDING`).
+byte for byte into `eval/results/`. Its leak scan allows a held-out label or story id only as a whole
+entry of a result's three id-list fields (`missing[].id`, `unjudged`, `from_blurb.story_ids`); a
+held-out id anywhere else, or a held-out title or URL anywhere, is refused. `cost-report` writes
+`docs/cost.md` from the committed pick file, its sub-results' cost and the committed real recording (`RECORDING`).
 """
 from __future__ import annotations
 
@@ -54,7 +56,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from pipeline import datawriter, llm, meter, score, summarise
+from pipeline import datawriter, ids, llm, meter, score, summarise
 from pipeline.eval import faithfulness, judge, leak, scoring, split
 from pipeline.eval.faithfulness import SummariesConfig
 from pipeline.eval.scoring import (
@@ -845,6 +847,44 @@ def _heldout_rows() -> tuple[LabelRow, ...]:
     return tuple(held)
 
 
+ID_LIST_PLACEHOLDER = "<held-out id>"
+"""What an allowed held-out id is replaced by before the leak scan reads a result."""
+
+
+def _heldout_ids(rows: Iterable[LabelRow]) -> frozenset[str]:
+    """Every held-out label id and story id (`pipeline.ids.story_id` of its URL)."""
+    out: set[str] = set()
+    for row in rows:
+        out.add(row.id)
+        with contextlib.suppress(ValueError):
+            out.add(ids.story_id(row.url))
+    return frozenset(out)
+
+
+def _without_listed_ids(result: Mapping[str, Any], allowed: frozenset[str]) -> dict[str, Any]:
+    """A copy of a score or summaries result in which every entry of its three id-list fields
+    (`missing[].id`, `unjudged`, `from_blurb.story_ids`) that is exactly a held-out label or story id
+    is replaced by `ID_LIST_PLACEHOLDER` (README, "Held-out ids in id-list fields"). Anything else in
+    those fields (a title, a URL, an id with more text) is left for the leak scan, as is every other field."""
+    out: dict[str, Any] = json.loads(json.dumps(result))
+
+    def keep(v: Any) -> Any:
+        return ID_LIST_PLACEHOLDER if isinstance(v, str) and v in allowed else v
+
+    missing = out.get("missing")
+    if isinstance(missing, list):
+        for entry in missing:
+            if isinstance(entry, dict) and "id" in entry:
+                entry["id"] = keep(entry["id"])
+    unjudged = out.get("unjudged")
+    if isinstance(unjudged, list):
+        out["unjudged"] = [keep(v) for v in unjudged]
+    blurb = out.get("from_blurb")
+    if isinstance(blurb, dict) and isinstance(blurb.get("story_ids"), list):
+        blurb["story_ids"] = [keep(v) for v in blurb["story_ids"]]
+    return out
+
+
 def check_artifact(artifact: Path, results: Path) -> dict[str, bytes]:
     """`pick-import`'s checks (README, "`pick-import`"); the files to copy by name. `PickError`
     names the file and the rule, never a line of it."""
@@ -912,9 +952,15 @@ def check_artifact(artifact: Path, results: Path) -> dict[str, bytes]:
     if pick.get("per_story") is not None:
         raise PickError(f"{pick_name}: per_story is not null")
     rows = _heldout_rows()
+    allowed = _heldout_ids(rows)
     take = {n: files[n] for n in [pick_name, *sorted(named)]}
     for name, data in take.items():
-        leaks = leak.scan_text(Path(_RESULTS_REL) / name, data.decode("utf-8"), rows)
+        text = data.decode("utf-8")
+        if name != pick_name:
+            # Held-out ids are allowed in a result's three id-list fields only; the pick file has none.
+            scanned = _without_listed_ids(_parse(name, data), allowed)
+            text = json.dumps(scanned, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
+        leaks = leak.scan_text(Path(_RESULTS_REL) / name, text, rows)
         if leaks:
             kinds = ", ".join(sorted({f"{x.kind} (line {x.line})" for x in leaks}))
             raise PickError(f"{name}: names a held-out story ({kinds}); refused")
