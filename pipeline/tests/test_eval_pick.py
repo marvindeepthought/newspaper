@@ -1,0 +1,1284 @@
+"""E4 red tests: the model pick (Haiku 5.5 first, Sonnet 5.5 only on a real quality-bar failure),
+`pick-import` and the measured-cost report.
+
+Written from issue E4 (GitHub #44), PRD criteria 22 and 23, TDD section 12 ("Model evals": the
+cheapest model that meets every bar wins, chosen per step), docs/decisions.md and the step-0
+contract only (pipeline/README.md "Model pick (E4)"; the docstrings of pipeline/eval/pick.py and the
+`pick`, `pick-import` and `cost-report` subcommands, commit bf62e3f). Never from an implementation.
+
+Every pick input is synthetic: invented labels on `.test` hosts (pipeline/tests/eval_synthetic.py),
+invented page text and hand-written `score-*`, `summarise-*` and `judge-*` replies under
+`<replies>/<step>-<model>/`, all in each test's tmp folder. The only real data read is the committed
+11 Dec recording (pipeline/tests/fixtures/recorded/real/2026-12-11), for `cost-report`; it is copied
+into tmp only to tamper with it. No paid API and no network: sockets are disabled for the session
+(pyproject.toml), and the `_offline` fixture makes building a live model transport or page getter
+fail the test.
+
+The judge's calibration is E3's: `calibration.calibrated(...)` (through
+`faithfulness.judge_calibrated`) reads the committed calibration result, grades and verdicts. These
+tests replace `calibration.calibrated` with a stub (`_judge` fixture) so a test sets the judge
+calibrated or not without a real calibration.
+
+Criteria (issue E4):
+  C22 Eval: the chosen scoring model meets every scoring bar on the held-out set. Tests `test_c22_*`.
+  C23 Eval: the chosen summary model meets the faithfulness bars on 60 judged summaries, with the
+      judge calibrated. Tests `test_c23_*`.
+  CC  Check: a measured cost per run, under $1 with room, is written into docs/cost.md with a Locked
+      line proposal. Tests `test_cost_*` (and `test_reading_room_*`).
+Plus the contract: pre-flight refusals (`test_preflight_*`), the stop rules (`test_stop_*`), the
+pick file (`test_pickfile_*`), `pick-import` (`test_import_*`) and the units named in pick.py's
+docstrings (`test_unit_*`).
+
+Owner readings still open (his card may change them, so each is isolated in `test_reading_*`):
+  R1 the summaries sub-eval inside `pick` has a $6.00 run cap; score keeps $1; plain `summaries`
+     keeps $1 (decision 1).
+  R2 "under $1 with room" = the projected worst-case 20-story day is at most $0.35 (decision 3).
+Tests outside `test_reading_*` keep every sub-eval under $1, and their cost-cap stop uses a first
+call above the $15 month cap, so they hold whatever caps he picks.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import shutil
+import subprocess
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from pipeline import fetch, meter
+from pipeline.eval import calibration, pick
+from pipeline.eval import pages as pages_mod
+from pipeline.eval.__main__ import main
+from pipeline.eval.split import LabelRow
+from pipeline.ids import story_id
+from pipeline.tests import eval_synthetic as syn
+
+REPO = Path(__file__).resolve().parents[2]
+RECORDING = REPO / pick.RECORDING
+FAKE_SHA = "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c"  # not a commit of this repo
+
+HAIKU = "claude-haiku-5-5"
+SONNET = "claude-sonnet-5-5"
+JUDGE_MODEL = "claude-opus-5-5"
+SCORE_PROMPT = "score_v1"
+SUM_PROMPT = "summarise_v1"
+JUDGE_PROMPT = "judge_v1"
+STAMP = syn.NOW_STAMP  # 20261211T0130Z
+
+EXIT_PASS, EXIT_ERROR, EXIT_COST_CAP, EXIT_BAD_INPUT, EXIT_NO_PICK = 0, 1, 2, 3, 8
+
+SMALL = {"input_tokens": 100, "output_tokens": 50, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0}
+# $20.00 on Haiku in one call: past the $1 and $6 run caps and the $15 month cap, whatever he picks.
+HUGE = {"input_tokens": 100, "output_tokens": 40_000_000, "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0}
+
+SOURCE_MARK = "vellichorsourcemark"
+SUMMARY_MARK = "brindlesummarymark"
+
+PICK_KEYS = {"version", "kind", "now", "git_sha", "split", "candidates", "judge_calibrated", "judge", "runs",
+             "chosen", "stopped", "measured", "cost_usd"}
+RUN_KEYS = {"step", "model", "exit", "result", "result_sha256", "pass", "failing", "cost_usd"}
+MEASURED_KEYS = {"stage", "model", "calls", "input_tokens", "output_tokens", "cache_read_input_tokens",
+                 "cache_creation_input_tokens", "usd"}
+
+
+@pytest.fixture(autouse=True)
+def _offline(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No live model transport and no live page getter can be built in these tests."""
+
+    def refuse(*_a: object, **_k: object) -> None:
+        raise AssertionError("a live transport or getter was built; the E4 tests are offline only")
+
+    monkeypatch.setattr(meter.AnthropicTransport, "__init__", refuse)
+    monkeypatch.setattr(fetch, "httpx_getter", refuse)
+    if hasattr(fetch, "httpx_final_getter"):
+        monkeypatch.setattr(fetch, "httpx_final_getter", refuse)
+    monkeypatch.setattr(pages_mod, "_live_getter", refuse)
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("ANTHROPIC_API_KEY_TEST", raising=False)
+    monkeypatch.setenv("GITHUB_SHA", FAKE_SHA)
+
+
+@dataclass
+class Judge:
+    calibrated: bool = True
+
+
+@pytest.fixture(autouse=True)
+def _judge(monkeypatch: pytest.MonkeyPatch) -> Judge:
+    """E3's `calibration.calibrated`, replaced: true unless a test sets `_judge.calibrated = False`."""
+    state = Judge()
+
+    def fake(*_a: object, **_k: object) -> bool:
+        return state.calibrated
+
+    monkeypatch.setattr(calibration, "calibrated", fake)
+    return state
+
+
+# --- synthetic text (lower case; the only number is 42, in source and summary) -----------------------
+
+
+def source_text(tag: str) -> str:
+    return (f"{SOURCE_MARK} {tag.lower()} the quillmoor lantern council said that 42 lanterns would be lit along "
+            "the river walk this winter. the council did not approve a new tax for the fair, officials said, and "
+            "the plan may still change if the weather turns. residents near the old mill asked for quieter "
+            "evenings and the council agreed to review the hours. traders welcomed the decision while some "
+            "neighbours said the crowds were already too large for the narrow lanes near the water.")
+
+
+def page_html(name: str) -> str:
+    """One page serves both steps: a meta description (the score eval's blurb) and an article body
+    (the summaries eval's source text)."""
+    return (f'<html><head><title>x</title><meta property="og:description" content="{syn.blurb_for(name)}">'
+            f"</head><body><article><p>{source_text(name)}</p></article></body></html>")
+
+
+HEADLINE = "quillmoor council to light 42 lanterns this winter"
+WHY = "the fair shapes winter evenings for residents near the old mill and traders along the river walk."
+CLEAN = (f"{SUMMARY_MARK} the quillmoor lantern council will light 42 lanterns along the river walk this winter "
+         "and did not approve a new tax for the fair. officials said the plan may still change if the weather "
+         "turns. residents near the old mill asked for quieter evenings and the council agreed to review the "
+         "hours, while traders welcomed the decision and neighbours worried about crowds in the narrow lanes.")
+NUMBER = CLEAN.replace("42 lanterns", "97 lanterns")  # 97 is in no source: an unsupported number
+
+
+def recorded(text: str, *, model: str, prompt: str, request_id: str, usage: Mapping[str, int]) -> dict[str, Any]:
+    return {"prompt_version": prompt, "model": model, "request_id": request_id,
+            "response": {"content": [{"type": "text", "text": text}], "stop_reason": "end_turn",
+                         "usage": dict(usage)}}
+
+
+def write_json(path: Path, data: object) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, indent=2), encoding="utf-8")
+
+
+# --- the synthetic pick on disk --------------------------------------------------------------------------
+
+Decision = tuple[int, bool]
+
+
+@dataclass
+class Scenario:
+    """61 held-out labels (M1-M4 must, I1-I45 in, O1-O12 out; O1 and O2 about an excluded topic)
+    and 2 dev labels (D1 in, D2 out, excluded), each with a page unless named in `missing`."""
+
+    root: Path
+    by_name: dict[str, LabelRow]
+    heldout: list[LabelRow]
+    missing: list[str]
+
+    labels = property(lambda self: self.root / "inputs" / "labels.jsonl")
+    manifest = property(lambda self: self.root / "inputs" / "split.json")
+    bars = property(lambda self: self.root / "inputs" / "bars.yaml")
+    excluded_ids = property(lambda self: self.root / "inputs" / "excluded_ids.json")
+    sources = property(lambda self: self.root / "inputs" / "sources.yaml")
+    pages = property(lambda self: self.root / "inputs" / "pages")
+    replies = property(lambda self: self.root / "inputs" / "replies")
+    out = property(lambda self: self.root / "evals" / "2026-12-11" / "pick-1")
+    results = property(lambda self: self.root / "results")
+    artifacts = property(lambda self: self.root / "cache" / "pick-1")
+
+    def row(self, name: str) -> LabelRow:
+        return self.by_name[name]
+
+    def sent(self) -> list[LabelRow]:
+        gone = {self.by_name[n].id for n in self.missing}
+        return [r for r in self.heldout if r.id not in gone]
+
+    def argv(self, *extra: str, steps: str | None = None, excluded: bool = True,
+             results: Path | None = None) -> list[str]:
+        args = ["pick", "--now", syn.NOW_ARG, "--out", str(self.out),
+                "--labels", str(self.labels), "--manifest", str(self.manifest), "--bars", str(self.bars),
+                "--excluded-ids", str(self.excluded_ids if excluded else self.root / "inputs" / "absent.json"),
+                "--results", str(results or self.results), "--artifacts", str(self.artifacts),
+                "--sources", str(self.sources), "--replies", str(self.replies), "--pages", str(self.pages)]
+        if steps is not None:
+            args += ["--steps", steps]
+        return args + list(extra)
+
+    # score replies: <replies>/score-<model>/rep-<k>/score-<n>.json
+
+    def correct(self) -> dict[str, Decision]:
+        return {r.id: ((8, False) if r.label in ("must", "in") else (2, False)) for r in self.sent()}
+
+    def leaky(self) -> dict[str, Decision]:
+        """Correct but for O1 (excluded topic) let in on every rep: only `excluded_leaks_max` fails."""
+        d = self.correct()
+        d[self.row("O1").id] = (9, False)
+        return d
+
+    def write_score(self, model: str, decisions: Mapping[str, Decision] | None = None,
+                    usage: Mapping[str, int] = SMALL, first_usage: Mapping[str, int] | None = None) -> None:
+        got = dict(decisions if decisions is not None else self.correct())
+        ordered = sorted(self.sent(), key=syn.cluster_id)
+        for k in (1, 2, 3):
+            rep = self.replies / f"score-{model}" / f"rep-{k}"
+            for n in range(0, len(ordered), 15):
+                entries = []
+                for row in ordered[n:n + 15]:
+                    value, excluded = got[row.id]
+                    entries.append({"cluster_id": syn.cluster_id(row), "topic": "India", "score": value,
+                                    "excluded": excluded, "reason": f"6: {syn.REASON_MARK} for a test story",
+                                    "continues": None, "new_fact": None})
+                use = first_usage if (first_usage is not None and k == 1 and n == 0) else usage
+                write_json(rep / f"score-{n // 15}.json",
+                           recorded(json.dumps({"scores": entries}), model=model, prompt=SCORE_PROMPT,
+                                    request_id=f"req_synthetic_score_{model}_{k}_{n // 15}", usage=use))
+
+    # summaries replies: <replies>/summaries-<model>/summarise-<story id>.json and judge-<story id>.json
+
+    def write_summaries(self, model: str, *, bad: Iterable[str] = (), usage: Mapping[str, int] = SMALL,
+                        judge_usage: Mapping[str, int] = SMALL) -> None:
+        folder = self.replies / f"summaries-{model}"
+        bad_ids = {self.row(n).id for n in bad}
+        for row in self.sent():
+            sid = story_id(row.url)
+            text = NUMBER if row.id in bad_ids else CLEAN
+            write_json(folder / f"summarise-{sid}.json",
+                       recorded(json.dumps({"headline": HEADLINE, "summary": text, "why": WHY}), model=model,
+                                prompt=SUM_PROMPT, request_id=f"req_synthetic_sum_{model}_{sid}", usage=usage))
+            verdict = {"groundedness": "pass", "faithfulness": "pass", "issues": []}
+            write_json(folder / f"judge-{sid}.json",
+                       recorded(json.dumps(verdict), model=JUDGE_MODEL, prompt=JUDGE_PROMPT,
+                                request_id=f"req_synthetic_judge_{model}_{sid}", usage=judge_usage))
+
+
+def build(root: Path, *, missing: Sequence[str] = ()) -> Scenario:
+    inputs = root / "inputs"
+    inputs.mkdir(parents=True)
+    by_name: dict[str, LabelRow] = {}
+    for i in range(1, 5):
+        by_name[f"M{i}"] = syn.make_row(f"M{i}", "must")
+    for i in range(1, 46):
+        by_name[f"I{i}"] = syn.make_row(f"I{i}", "in")
+    for i in range(1, 13):
+        by_name[f"O{i}"] = syn.make_row(f"O{i}", "out")
+    by_name["D1"] = syn.make_row("D1", "in")
+    by_name["D2"] = syn.make_row("D2", "out")
+    heldout = [r for n, r in by_name.items() if not n.startswith("D")]
+    assert len(heldout) == 61
+    sc = Scenario(root=root, by_name=by_name, heldout=heldout, missing=list(missing))
+    syn.write_sources(sc.sources)
+    syn.write_labels(sc.labels, list(by_name.values()))
+    syn.write_manifest(sc.manifest, heldout)
+    sc.bars.write_text(syn.BARS_FIXTURE.read_text(encoding="utf-8"), encoding="utf-8")
+    syn.write_excluded(sc.excluded_ids, [by_name["O1"], by_name["O2"], by_name["D2"]])
+    sc.pages.mkdir()
+    for name, row in by_name.items():
+        if name not in missing:
+            (sc.pages / f"{row.id}.html").write_text(page_html(name), encoding="utf-8")
+    return sc
+
+
+def happy(tmp_path: Path) -> Scenario:
+    """Haiku passes both steps; no Sonnet reply exists, so any Sonnet call would be an error."""
+    sc = build(tmp_path)
+    sc.write_score(HAIKU)
+    sc.write_summaries(HAIKU)
+    return sc
+
+
+def run_pick(sc: Scenario, capsys: pytest.CaptureFixture[str], *extra: str, **kw: Any) -> tuple[int, str]:
+    code = main(sc.argv(*extra, **kw))
+    return code, capsys.readouterr().out
+
+
+def score_name(model: str) -> str:
+    return f"score-heldout-{model}-{SCORE_PROMPT}-{STAMP}.json"
+
+
+def summaries_name(model: str) -> str:
+    return f"summaries-heldout-{model}-{SUM_PROMPT}-{STAMP}.json"
+
+
+PICK_NAME = f"pick-{STAMP}.json"
+
+
+def read(path: Path) -> dict[str, Any]:
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert isinstance(data, dict)
+    return data
+
+
+def pick_file(results: Path) -> tuple[Path, dict[str, Any]]:
+    found = sorted(results.glob("pick-*.json"))
+    assert [p.name for p in found] == [PICK_NAME], f"expected one pick file, found {[p.name for p in found]}"
+    return found[0], read(found[0])
+
+
+def runs_of(data: Mapping[str, Any]) -> list[tuple[str, str]]:
+    return [(r["step"], r["model"]) for r in data["runs"]]
+
+
+def all_cost_rows(root: Path) -> list[dict[str, Any]]:
+    rows = []
+    for path in sorted(root.rglob("cost.jsonl")):
+        rows += [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x.strip()]
+    return rows
+
+
+def sha_file(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def bar_of(result: Mapping[str, Any], key: str) -> dict[str, Any]:
+    found: list[dict[str, Any]] = [b for b in result["bars"] if b["key"] == key]
+    assert len(found) == 1, f"bar {key} not in the result once"
+    return found[0]
+
+
+# --- C22: the chosen scoring model meets every scoring bar on the held-out set ---------------------------
+
+
+def test_c22_haiku_passing_is_the_score_pick_and_sonnet_never_runs(tmp_path: Path, capsys):
+    assert pick.STEPS == ("score", "summaries")
+    assert pick.CANDIDATES == (HAIKU, SONNET)  # cheapest first
+    sc = happy(tmp_path)
+    code, stdout = run_pick(sc, capsys)
+    path, data = pick_file(sc.results)
+    assert code == EXIT_PASS
+    assert stdout == f"pick {path} score={HAIKU} summaries={HAIKU}\n"
+    assert data["chosen"]["score"] == HAIKU
+    assert ("score", SONNET) not in runs_of(data)
+    assert not (sc.results / score_name(SONNET)).exists()
+    assert not any(r["model"] == SONNET for r in all_cost_rows(sc.root)), "a Sonnet call was made"
+
+
+def test_c22_chosen_score_result_is_heldout_gate_and_meets_every_scoring_bar(tmp_path: Path, capsys):
+    sc = happy(tmp_path)
+    run_pick(sc, capsys)
+    _path, data = pick_file(sc.results)
+    result = read(sc.results / score_name(data["chosen"]["score"]))
+    assert (result["split"], result["gate"], result["pass"]) == ("heldout", True, True)
+    assert (result["model"], result["prompt_version"]) == (HAIKU, SCORE_PROMPT)
+    scoring = [b for b in result["bars"] if b["section"] == "scoring"]
+    assert {b["key"] for b in scoring} == {"agreement_min_pct", "must_include_min_pct", "excluded_leaks_max",
+                                           "flips_max_pct"}
+    assert all(b["status"] == "pass" for b in scoring)
+
+
+def test_c22_haiku_failing_a_quality_bar_runs_sonnet_and_picks_it(tmp_path: Path, capsys):
+    sc = build(tmp_path)
+    sc.write_score(HAIKU, sc.leaky())
+    sc.write_score(SONNET)
+    sc.write_summaries(HAIKU)
+    code, stdout = run_pick(sc, capsys)
+    path, data = pick_file(sc.results)
+    assert code == EXIT_PASS
+    assert stdout == f"pick {path} score={SONNET} summaries={HAIKU}\n"
+    assert runs_of(data)[:2] == [("score", HAIKU), ("score", SONNET)]
+    haiku_run = data["runs"][0]
+    assert (haiku_run["exit"], haiku_run["pass"], haiku_run["failing"]) == (EXIT_NO_PICK, False,
+                                                                          ["excluded_leaks_max"])
+    assert bar_of(read(sc.results / score_name(HAIKU)), "excluded_leaks_max")["status"] == "fail"
+    sonnet = read(sc.results / score_name(SONNET))
+    assert (sonnet["model"], sonnet["pass"], sonnet["gate"]) == (SONNET, True, True)
+    assert data["chosen"]["score"] == SONNET
+
+
+def test_c22_both_models_failing_leaves_score_without_a_pick_and_summaries_still_runs(tmp_path: Path, capsys):
+    sc = build(tmp_path)
+    sc.write_score(HAIKU, sc.leaky())
+    sc.write_score(SONNET, sc.leaky())
+    sc.write_summaries(HAIKU)
+    code, stdout = run_pick(sc, capsys)
+    path, data = pick_file(sc.results)
+    assert code == EXIT_NO_PICK
+    assert stdout == f"pick {path} score=none summaries={HAIKU}\n"
+    assert data["chosen"] == {"score": None, "summaries": HAIKU}
+    assert runs_of(data) == [("score", HAIKU), ("score", SONNET), ("summaries", HAIKU)]
+    assert data["stopped"] is None
+
+
+def test_c22_not_measurable_score_bar_runs_no_next_model(tmp_path: Path, capsys):
+    """Every must-include page missing: `must_include_min_pct` is not_measurable, which no model fixes."""
+    sc = build(tmp_path, missing=["M1", "M2", "M3", "M4"])
+    sc.write_score(HAIKU)
+    sc.write_score(SONNET)  # present, so only the fallback rule can keep Sonnet from running
+    code, stdout = run_pick(sc, capsys, steps="score")
+    path, data = pick_file(sc.results)
+    assert code == EXIT_NO_PICK
+    assert stdout == f"pick {path} score=none summaries=none\n"
+    assert bar_of(read(sc.results / score_name(HAIKU)), "must_include_min_pct")["status"] == "not_measurable"
+    assert runs_of(data) == [("score", HAIKU)]
+    assert data["chosen"]["score"] is None
+    assert not (sc.results / score_name(SONNET)).exists()
+    assert not any(r["model"] == SONNET for r in all_cost_rows(sc.root))
+
+
+def test_c22_score_sub_eval_runs_into_its_own_folder_with_its_own_cost_file(tmp_path: Path, capsys):
+    sc = happy(tmp_path)
+    run_pick(sc, capsys)
+    rows = [json.loads(x) for x in (sc.out / f"score-{HAIKU}" / "cost.jsonl").read_text(
+        encoding="utf-8").splitlines() if x.strip()]
+    assert len(rows) == 15  # 61 labels in batches of 15, 3 reps
+    assert all((r["stage"], r["model"], r["prompt_version"]) == ("score", HAIKU, SCORE_PROMPT) for r in rows)
+
+
+# --- C23: the chosen summary model meets the faithfulness bars on 60 judged summaries, judge calibrated -----
+
+
+def test_c23_haiku_passing_is_the_summaries_pick_on_at_least_60_judged(tmp_path: Path, capsys):
+    sc = happy(tmp_path)
+    run_pick(sc, capsys)
+    _path, data = pick_file(sc.results)
+    assert data["chosen"]["summaries"] == HAIKU
+    result = read(sc.results / summaries_name(HAIKU))
+    assert (result["split"], result["gate"], result["pass"]) == ("heldout", True, True)
+    assert result["counts"]["judged"] >= 60
+    summaries = [b for b in result["bars"] if b["section"] == "summaries"]
+    assert {b["key"] for b in summaries} == {"unsupported_numbers_max", "invented_facts_max", "minor_issues_max",
+                                             "judged_summaries"}
+    assert all(b["status"] == "pass" for b in summaries)
+    assert ("summaries", SONNET) not in runs_of(data)
+    assert not (sc.results / summaries_name(SONNET)).exists()
+
+
+def test_c23_every_summaries_result_carries_judge_calibrated_true(tmp_path: Path, capsys):
+    sc = build(tmp_path)
+    sc.write_score(HAIKU)
+    sc.write_summaries(HAIKU, bad=["I3"])
+    sc.write_summaries(SONNET)
+    run_pick(sc, capsys)
+    _path, data = pick_file(sc.results)
+    assert data["judge_calibrated"] is True
+    for model in (HAIKU, SONNET):
+        result = read(sc.results / summaries_name(model))
+        assert result["judge_calibrated"] is True
+        assert (result["judge_model"], result["judge_prompt_version"]) == (JUDGE_MODEL, JUDGE_PROMPT)
+
+
+def test_c23_haiku_failing_a_quality_bar_runs_sonnet_and_picks_it(tmp_path: Path, capsys):
+    sc = build(tmp_path)
+    sc.write_score(HAIKU)
+    sc.write_summaries(HAIKU, bad=["I3"])  # one unsupported number
+    sc.write_summaries(SONNET)
+    code, stdout = run_pick(sc, capsys)
+    path, data = pick_file(sc.results)
+    assert code == EXIT_PASS
+    assert stdout == f"pick {path} score={HAIKU} summaries={SONNET}\n"
+    assert runs_of(data) == [("score", HAIKU), ("summaries", HAIKU), ("summaries", SONNET)]
+    assert data["runs"][1]["failing"] == ["unsupported_numbers_max"]
+    sonnet = read(sc.results / summaries_name(SONNET))
+    assert (sonnet["model"], sonnet["pass"]) == (SONNET, True)
+    assert data["chosen"] == {"score": HAIKU, "summaries": SONNET}
+
+
+def test_c23_the_judge_never_changes_only_the_summary_model_does(tmp_path: Path, capsys):
+    sc = build(tmp_path)
+    sc.write_score(HAIKU)
+    sc.write_summaries(HAIKU, bad=["I3"])
+    sc.write_summaries(SONNET)
+    run_pick(sc, capsys)
+    for model in (HAIKU, SONNET):
+        rows = all_cost_rows(sc.out / f"summaries-{model}")
+        assert {(r["stage"], r["model"], r["prompt_version"]) for r in rows} == {
+            ("summarise", model, SUM_PROMPT), ("judge", JUDGE_MODEL, JUDGE_PROMPT)}
+
+
+def test_c23_short_judged_count_runs_no_next_model_and_score_keeps_its_pick(tmp_path: Path, capsys):
+    """Two held-out pages missing: 59 can be judged, `judged_summaries` fails, no model fixes it."""
+    sc = build(tmp_path, missing=["I44", "I45"])
+    sc.write_score(HAIKU)
+    sc.write_summaries(HAIKU)
+    sc.write_summaries(SONNET)  # present, so only the fallback rule can keep Sonnet from running
+    code, stdout = run_pick(sc, capsys)
+    path, data = pick_file(sc.results)
+    assert code == EXIT_NO_PICK
+    assert stdout == f"pick {path} score={HAIKU} summaries=none\n"
+    result = read(sc.results / summaries_name(HAIKU))
+    assert bar_of(result, "judged_summaries")["status"] == "fail"
+    assert runs_of(data) == [("score", HAIKU), ("summaries", HAIKU)]
+    assert data["chosen"] == {"score": HAIKU, "summaries": None}
+    assert not (sc.results / summaries_name(SONNET)).exists()
+    assert not any(r["model"] == SONNET for r in all_cost_rows(sc.root))
+
+
+def test_c23_both_summary_models_failing_leaves_no_pick_with_exit_8(tmp_path: Path, capsys):
+    sc = build(tmp_path)
+    sc.write_score(HAIKU)
+    sc.write_summaries(HAIKU, bad=["I3"])
+    sc.write_summaries(SONNET, bad=["I4"])
+    code, stdout = run_pick(sc, capsys)
+    path, data = pick_file(sc.results)
+    assert code == EXIT_NO_PICK
+    assert stdout == f"pick {path} score={HAIKU} summaries=none\n"
+    assert data["chosen"] == {"score": HAIKU, "summaries": None}
+    assert runs_of(data) == [("score", HAIKU), ("summaries", HAIKU), ("summaries", SONNET)]
+
+
+def test_c23_uncalibrated_judge_is_refused_before_any_request(tmp_path: Path, capsys, _judge: Judge):
+    _judge.calibrated = False
+    sc = happy(tmp_path)
+    code, stdout = run_pick(sc, capsys)
+    assert code == EXIT_BAD_INPUT
+    assert stdout.startswith("error:")
+    assert list(sc.root.rglob("cost.jsonl")) == [], "a model was called with an uncalibrated judge"
+    assert not sc.results.exists() or list(sc.results.iterdir()) == []
+
+
+def test_c23_uncalibrated_judge_does_not_block_a_score_only_pick(tmp_path: Path, capsys, _judge: Judge):
+    _judge.calibrated = False
+    sc = happy(tmp_path)
+    code, stdout = run_pick(sc, capsys, steps="score")
+    path, data = pick_file(sc.results)
+    assert code == EXIT_PASS
+    assert stdout == f"pick {path} score={HAIKU} summaries=none\n"
+    assert runs_of(data) == [("score", HAIKU)]
+    assert not (sc.out / f"summaries-{HAIKU}").exists()
+
+
+def test_c23_summaries_only_pick_runs_no_score_sub_eval(tmp_path: Path, capsys):
+    sc = happy(tmp_path)
+    code, _stdout = run_pick(sc, capsys, steps="summaries")
+    _path, data = pick_file(sc.results)
+    assert code == EXIT_PASS
+    assert runs_of(data) == [("summaries", HAIKU)]
+    assert not (sc.results / score_name(HAIKU)).exists()
+
+
+# --- pre-flight: refused with exit 3 before any page fetch or model call ----------------------------------
+
+
+def assert_nothing_requested(sc: Scenario) -> None:
+    assert list(sc.root.rglob("cost.jsonl")) == [], "a model was called"
+    assert not sc.artifacts.exists() or not any(p.is_file() for p in sc.artifacts.rglob("*")), "a page was cached"
+
+
+def test_preflight_missing_excluded_ids_file_is_exit_3_with_no_request(tmp_path: Path, capsys):
+    sc = happy(tmp_path)
+    code, stdout = run_pick(sc, capsys, excluded=False)
+    assert code == EXIT_BAD_INPUT
+    assert stdout.startswith("error:")
+    assert_nothing_requested(sc)
+    assert not sc.results.exists() or list(sc.results.iterdir()) == []
+
+
+def test_preflight_candidate_without_a_price_is_exit_3_with_no_request(tmp_path: Path, capsys,
+                                                                      monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(pick, "CANDIDATES", (HAIKU, "claude-unpriced-9-9"))
+    sc = happy(tmp_path)
+    code, stdout = run_pick(sc, capsys)
+    assert code == EXIT_BAD_INPUT
+    assert stdout.startswith("error:")
+    assert_nothing_requested(sc)
+
+
+@pytest.mark.parametrize("existing", [PICK_NAME, score_name(HAIKU), summaries_name(HAIKU)])
+def test_preflight_existing_result_file_is_exit_3_kept_and_no_request(tmp_path: Path, capsys, existing: str):
+    sc = happy(tmp_path)
+    sc.results.mkdir()
+    planted = sc.results / existing
+    planted.write_text('{"planted": true}\n', encoding="utf-8")
+    code, stdout = run_pick(sc, capsys)
+    assert code == EXIT_BAD_INPUT
+    assert stdout.startswith("error:")
+    assert planted.read_text(encoding="utf-8") == '{"planted": true}\n'
+    assert sorted(p.name for p in sc.results.iterdir()) == [existing]
+    assert_nothing_requested(sc)
+
+
+@pytest.mark.parametrize("steps", ["score,cluster", "summarise", "", "score,,summaries"])
+def test_preflight_steps_naming_anything_but_score_and_summaries_is_exit_3(tmp_path: Path, capsys, steps: str):
+    sc = happy(tmp_path)
+    code, stdout = run_pick(sc, capsys, steps=steps)
+    assert code == EXIT_BAD_INPUT
+    assert stdout.startswith("error:")
+    assert_nothing_requested(sc)
+
+
+# --- the stop rules: a cost cap or an error stops everything; a failing step stops nothing -----------------
+
+
+def test_stop_cost_cap_in_score_stops_the_pick_with_exit_2_and_no_later_sub_eval(tmp_path: Path, capsys):
+    sc = build(tmp_path)
+    sc.write_score(HAIKU, first_usage=HUGE)
+    sc.write_score(SONNET)
+    sc.write_summaries(HAIKU)
+    code, _stdout = run_pick(sc, capsys)
+    _path, data = pick_file(sc.results)
+    assert code == EXIT_COST_CAP
+    assert data["stopped"] == {"exit": EXIT_COST_CAP, "step": "score", "model": HAIKU}
+    assert runs_of(data) == [("score", HAIKU)]
+    assert data["runs"][0]["exit"] == EXIT_COST_CAP
+    assert data["chosen"] == {"score": None, "summaries": None}
+    rows = all_cost_rows(sc.root)
+    assert len(rows) == 1, "a call was made after the cost cap"
+    assert not (sc.out / f"score-{SONNET}").exists() and not (sc.out / f"summaries-{HAIKU}").exists()
+
+
+def test_stop_cost_cap_in_summaries_keeps_the_score_pick_and_runs_no_sonnet(tmp_path: Path, capsys):
+    sc = build(tmp_path)
+    sc.write_score(HAIKU)
+    sc.write_summaries(HAIKU, usage=HUGE)
+    sc.write_summaries(SONNET)
+    code, _stdout = run_pick(sc, capsys)
+    _path, data = pick_file(sc.results)
+    assert code == EXIT_COST_CAP
+    assert data["stopped"] == {"exit": EXIT_COST_CAP, "step": "summaries", "model": HAIKU}
+    assert runs_of(data) == [("score", HAIKU), ("summaries", HAIKU)]
+    assert data["chosen"]["score"] == HAIKU and data["chosen"]["summaries"] is None
+    assert not (sc.results / summaries_name(HAIKU)).exists()
+    assert not (sc.out / f"summaries-{SONNET}").exists()
+
+
+def test_stop_error_in_a_sub_eval_stops_the_pick_with_exit_1(tmp_path: Path, capsys):
+    """A missing recorded reply is the offline stand-in for an API error (exit 1)."""
+    sc = build(tmp_path)
+    sc.write_score(HAIKU)
+    sc.write_score(SONNET)
+    sc.write_summaries(HAIKU)
+    (sc.replies / f"score-{HAIKU}" / "rep-2" / "score-0.json").unlink()
+    code, _stdout = run_pick(sc, capsys)
+    _path, data = pick_file(sc.results)
+    assert code == EXIT_ERROR
+    assert data["stopped"] == {"exit": EXIT_ERROR, "step": "score", "model": HAIKU}
+    assert runs_of(data) == [("score", HAIKU)]
+    assert not (sc.out / f"score-{SONNET}").exists() and not (sc.out / f"summaries-{HAIKU}").exists()
+    assert not any(r["model"] in (SONNET, JUDGE_MODEL) for r in all_cost_rows(sc.root))
+
+
+def test_stop_each_sub_eval_has_its_own_cost_file(tmp_path: Path, capsys):
+    sc = build(tmp_path)
+    sc.write_score(HAIKU, sc.leaky())
+    sc.write_score(SONNET)
+    sc.write_summaries(HAIKU, bad=["I3"])
+    sc.write_summaries(SONNET)
+    run_pick(sc, capsys)
+    files = sorted(p.relative_to(sc.out).as_posix() for p in sc.out.rglob("cost.jsonl"))
+    assert files == [f"score-{HAIKU}/cost.jsonl", f"score-{SONNET}/cost.jsonl", f"summaries-{HAIKU}/cost.jsonl",
+                     f"summaries-{SONNET}/cost.jsonl"]
+    assert {r["model"] for r in all_cost_rows(sc.out / f"score-{SONNET}")} == {SONNET}
+
+
+# --- the pick file ------------------------------------------------------------------------------------------
+
+
+def test_pickfile_keys_and_header(tmp_path: Path, capsys):
+    sc = happy(tmp_path)
+    run_pick(sc, capsys)
+    _path, data = pick_file(sc.results)
+    assert set(data) == PICK_KEYS
+    assert (data["version"], data["kind"], data["split"]) == (1, "pick", "heldout")
+    assert data["candidates"] == [HAIKU, SONNET]
+    assert data["git_sha"] == FAKE_SHA
+    assert data["now"] and data["stopped"] is None
+    assert data["judge"]["model"] == JUDGE_MODEL
+    assert data["judge"]["prompt_version"] == JUDGE_PROMPT
+    assert data["judge"]["effort"] == "medium"
+    assert data["judge"]["prompt_sha256"] == sha_file(REPO / "pipeline" / "eval" / "judge_v1.md")
+
+
+def test_pickfile_runs_name_their_results_with_matching_hashes_and_costs(tmp_path: Path, capsys):
+    sc = build(tmp_path)
+    sc.write_score(HAIKU, sc.leaky())
+    sc.write_score(SONNET)
+    sc.write_summaries(HAIKU)
+    run_pick(sc, capsys)
+    _path, data = pick_file(sc.results)
+    assert len(data["runs"]) == 3
+    for run in data["runs"]:
+        assert set(run) == RUN_KEYS
+        result = sc.results / run["result"]
+        assert result.is_file()
+        assert run["result_sha256"] == sha_file(result)
+        assert run["pass"] is read(result)["pass"]
+        rows = all_cost_rows(sc.out / f"{run['step']}-{run['model']}")
+        assert run["cost_usd"] == pytest.approx(sum(r["usd"] for r in rows))
+    assert data["cost_usd"] == pytest.approx(sum(r["usd"] for r in all_cost_rows(sc.out)))
+
+
+def test_pickfile_measured_sums_every_cost_row_per_stage_and_model(tmp_path: Path, capsys):
+    sc = happy(tmp_path)
+    run_pick(sc, capsys)
+    _path, data = pick_file(sc.results)
+    got = {(m["stage"], m["model"]): m for m in data["measured"]}
+    assert all(set(m) == MEASURED_KEYS for m in data["measured"])
+    assert set(got) == {("score", HAIKU), ("summarise", HAIKU), ("judge", JUDGE_MODEL)}
+    rows = all_cost_rows(sc.out)
+    for (stage, model), m in got.items():
+        mine = [r for r in rows if (r["stage"], r["model"]) == (stage, model)]
+        assert m["calls"] == len(mine)
+        assert m["input_tokens"] == sum(r["input_tokens"] for r in mine)
+        assert m["output_tokens"] == sum(r["output_tokens"] for r in mine)
+        assert m["usd"] == pytest.approx(sum(r["usd"] for r in mine))
+    assert got[("score", HAIKU)]["calls"] == 15
+    assert got[("summarise", HAIKU)]["calls"] == 61 and got[("judge", JUDGE_MODEL)]["calls"] == 61
+
+
+def test_pickfile_format_sorted_keys_two_space_indent_trailing_newline(tmp_path: Path, capsys):
+    sc = happy(tmp_path)
+    run_pick(sc, capsys)
+    path, data = pick_file(sc.results)
+    assert path.read_text(encoding="utf-8") == json.dumps(data, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
+
+
+def test_pickfile_holds_no_title_url_summary_or_source_text(tmp_path: Path, capsys):
+    sc = happy(tmp_path)
+    run_pick(sc, capsys)
+    text = pick_file(sc.results)[0].read_text(encoding="utf-8")
+    for needle in (syn.HOST, "quillmoor", "lantern", SOURCE_MARK, SUMMARY_MARK, syn.BLURB_MARK, syn.REASON_MARK,
+                   "Invented headline"):
+        assert needle not in text
+    for row in sc.heldout:
+        assert row.id not in text and story_id(row.url) not in text
+
+
+def test_pickfile_never_overwrites_and_results_name_the_run_minute(tmp_path: Path, capsys):
+    sc = happy(tmp_path)
+    run_pick(sc, capsys)
+    assert sorted(p.name for p in sc.results.iterdir()) == sorted(
+        [PICK_NAME, score_name(HAIKU), summaries_name(HAIKU)])
+
+
+# --- pick-import ----------------------------------------------------------------------------------------------
+
+
+def head_sha() -> str:
+    done = subprocess.run(["git", "-C", str(REPO), "rev-parse", "HEAD"], capture_output=True, text=True,
+                          check=True, timeout=30)
+    return done.stdout.strip()
+
+
+def make_artifact(tmp_path: Path, capsys, monkeypatch: pytest.MonkeyPatch, *, sha: str | None = None,
+                  sonnet_score: bool = False) -> Path:
+    """The unzipped dev-run-<n> folder: an offline pick whose results went to <artifact>/eval/results/."""
+    monkeypatch.setenv("GITHUB_SHA", sha if sha is not None else head_sha())
+    sc = build(tmp_path / "run")
+    if sonnet_score:
+        sc.write_score(HAIKU, sc.leaky())
+        sc.write_score(SONNET)
+    else:
+        sc.write_score(HAIKU)
+    sc.write_summaries(HAIKU)
+    artifact = tmp_path / "unzipped" / "dev-run-7"
+    code, _out = run_pick(sc, capsys, results=artifact / "eval" / "results")
+    assert code == EXIT_PASS
+    return artifact
+
+
+def import_argv(artifact: Path, results: Path) -> list[str]:
+    return ["pick-import", "--artifact", str(artifact), "--results", str(results)]
+
+
+def run_import(artifact: Path, results: Path, capsys) -> tuple[int, str]:
+    code = main(import_argv(artifact, results))
+    return code, capsys.readouterr().out
+
+
+def rewrite(path: Path, change: Callable[[dict[str, Any]], None]) -> None:
+    data = read(path)
+    change(data)
+    path.write_text(json.dumps(data, indent=2, sort_keys=True, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def rehash(artifact: Path) -> None:
+    """Point the pick file's result_sha256 at each result's current bytes, so only the rule under test fails."""
+    folder = artifact / "eval" / "results"
+    pick_path = next(folder.glob("pick-*.json"))
+
+    def fix(data: dict[str, Any]) -> None:
+        for run in data["runs"]:
+            run["result_sha256"] = sha_file(folder / run["result"])
+
+    rewrite(pick_path, fix)
+
+
+def assert_nothing_copied(results: Path, before: Sequence[str] = ()) -> None:
+    now = sorted(p.name for p in results.iterdir()) if results.exists() else []
+    assert now == sorted(before), f"pick-import copied files: {now}"
+
+
+@pytest.fixture
+def at_repo(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(REPO)  # the git_sha ancestor check reads this checkout
+
+
+def test_import_good_artifact_is_copied_byte_for_byte(tmp_path: Path, capsys, monkeypatch, at_repo):
+    artifact = make_artifact(tmp_path, capsys, monkeypatch, sonnet_score=True)
+    results = tmp_path / "checkout-results"
+    code, _out = run_import(artifact, results, capsys)
+    assert code == EXIT_PASS
+    src = sorted((artifact / "eval" / "results").iterdir())
+    assert sorted(p.name for p in results.iterdir()) == [p.name for p in src]
+    for p in src:
+        assert (results / p.name).read_bytes() == p.read_bytes()
+
+
+def test_import_accepts_an_empty_dev_runs_folder(tmp_path: Path, capsys, monkeypatch, at_repo):
+    artifact = make_artifact(tmp_path, capsys, monkeypatch)
+    (artifact / "dev" / "runs").mkdir(parents=True)
+    results = tmp_path / "checkout-results"
+    code, _out = run_import(artifact, results, capsys)
+    assert code == EXIT_PASS
+    assert (results / PICK_NAME).is_file()
+
+
+def test_import_hash_mismatch_is_exit_3_and_copies_nothing(tmp_path: Path, capsys, monkeypatch, at_repo):
+    artifact = make_artifact(tmp_path, capsys, monkeypatch)
+    target = artifact / "eval" / "results" / score_name(HAIKU)
+    target.write_bytes(target.read_bytes() + b"\n")
+    results = tmp_path / "checkout-results"
+    code, out = run_import(artifact, results, capsys)
+    assert code == EXIT_BAD_INPUT and out.startswith("error:")
+    assert_nothing_copied(results)
+
+
+@pytest.mark.parametrize("extra", ["eval/results/notes.json", "eval/results/readme.txt", "dev/runs/x.json",
+                                   "other.json"])
+def test_import_extra_file_is_exit_3_and_copies_nothing(tmp_path: Path, capsys, monkeypatch, at_repo, extra: str):
+    artifact = make_artifact(tmp_path, capsys, monkeypatch)
+    path = artifact / extra
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text('{"version": 1, "kind": "score"}\n', encoding="utf-8")
+    results = tmp_path / "checkout-results"
+    code, out = run_import(artifact, results, capsys)
+    assert code == EXIT_BAD_INPUT and out.startswith("error:")
+    assert_nothing_copied(results)
+
+
+def test_import_symlink_is_exit_3_and_copies_nothing(tmp_path: Path, capsys, monkeypatch, at_repo):
+    artifact = make_artifact(tmp_path, capsys, monkeypatch)
+    folder = artifact / "eval" / "results"
+    target = folder / score_name(HAIKU)
+    moved = tmp_path / "elsewhere.json"
+    shutil.move(target, moved)
+    target.symlink_to(moved)
+    results = tmp_path / "checkout-results"
+    code, out = run_import(artifact, results, capsys)
+    assert code == EXIT_BAD_INPUT and out.startswith("error:")
+    assert_nothing_copied(results)
+
+
+def test_import_dev_split_result_is_exit_3_and_copies_nothing(tmp_path: Path, capsys, monkeypatch, at_repo):
+    artifact = make_artifact(tmp_path, capsys, monkeypatch)
+
+    def to_dev(d: dict[str, Any]) -> None:
+        d["split"], d["gate"] = "dev", False
+
+    rewrite(artifact / "eval" / "results" / score_name(HAIKU), to_dev)
+    rehash(artifact)
+    results = tmp_path / "checkout-results"
+    code, out = run_import(artifact, results, capsys)
+    assert code == EXIT_BAD_INPUT and out.startswith("error:")
+    assert_nothing_copied(results)
+
+
+def test_import_summaries_result_with_judge_uncalibrated_is_exit_3(tmp_path: Path, capsys, monkeypatch, at_repo):
+    artifact = make_artifact(tmp_path, capsys, monkeypatch)
+
+    def uncalibrate(d: dict[str, Any]) -> None:
+        d["judge_calibrated"] = False
+
+    rewrite(artifact / "eval" / "results" / summaries_name(HAIKU), uncalibrate)
+    rehash(artifact)
+    results = tmp_path / "checkout-results"
+    code, out = run_import(artifact, results, capsys)
+    assert code == EXIT_BAD_INPUT and out.startswith("error:")
+    assert_nothing_copied(results)
+
+
+def test_import_per_story_filled_is_exit_3(tmp_path: Path, capsys, monkeypatch, at_repo):
+    artifact = make_artifact(tmp_path, capsys, monkeypatch)
+
+    def fill(d: dict[str, Any]) -> None:
+        d["per_story"] = [{"id": "x"}]
+
+    rewrite(artifact / "eval" / "results" / score_name(HAIKU), fill)
+    rehash(artifact)
+    results = tmp_path / "checkout-results"
+    code, _out = run_import(artifact, results, capsys)
+    assert code == EXIT_BAD_INPUT
+    assert_nothing_copied(results)
+
+
+def test_import_git_sha_not_an_ancestor_of_head_is_exit_3(tmp_path: Path, capsys, monkeypatch, at_repo):
+    artifact = make_artifact(tmp_path, capsys, monkeypatch, sha=FAKE_SHA)
+    results = tmp_path / "checkout-results"
+    code, out = run_import(artifact, results, capsys)
+    assert code == EXIT_BAD_INPUT and out.startswith("error:")
+    assert_nothing_copied(results)
+
+
+def test_import_result_git_sha_differing_from_the_pick_file_is_exit_3(tmp_path: Path, capsys, monkeypatch,
+                                                                       at_repo):
+    artifact = make_artifact(tmp_path, capsys, monkeypatch)
+
+    def other_sha(d: dict[str, Any]) -> None:
+        d["git_sha"] = FAKE_SHA
+
+    rewrite(artifact / "eval" / "results" / score_name(HAIKU), other_sha)
+    rehash(artifact)
+    results = tmp_path / "checkout-results"
+    code, _out = run_import(artifact, results, capsys)
+    assert code == EXIT_BAD_INPUT
+    assert_nothing_copied(results)
+
+
+def test_import_two_pick_files_is_exit_3(tmp_path: Path, capsys, monkeypatch, at_repo):
+    artifact = make_artifact(tmp_path, capsys, monkeypatch)
+    folder = artifact / "eval" / "results"
+    shutil.copyfile(folder / PICK_NAME, folder / "pick-20261211T0131Z.json")
+    results = tmp_path / "checkout-results"
+    code, _out = run_import(artifact, results, capsys)
+    assert code == EXIT_BAD_INPUT
+    assert_nothing_copied(results)
+
+
+def test_import_file_already_in_results_is_exit_3_kept_and_nothing_else_copied(tmp_path: Path, capsys,
+                                                                                monkeypatch, at_repo):
+    artifact = make_artifact(tmp_path, capsys, monkeypatch)
+    results = tmp_path / "checkout-results"
+    results.mkdir()
+    (results / score_name(HAIKU)).write_text('{"planted": true}\n', encoding="utf-8")
+    code, out = run_import(artifact, results, capsys)
+    assert code == EXIT_BAD_INPUT and out.startswith("error:")
+    assert (results / score_name(HAIKU)).read_text(encoding="utf-8") == '{"planted": true}\n'
+    assert_nothing_copied(results, [score_name(HAIKU)])
+
+
+# --- cost-report and docs/cost.md (check: measured cost under $1 with room, Locked line proposal) ------------
+
+# The committed 11 Dec recording, priced with config/prices.toml (cache writes at the 5-minute rate):
+# computed here from its replies' usage, never from an implementation.
+REC_TOTAL = 0.022577565
+REC_CLUSTER = 0.0062305
+REC_SCORE = 0.008794325
+REC_SUMMARISE = 0.00755274
+
+
+def recording_usage() -> dict[str, dict[str, int]]:
+    """Per stage (cluster, score, summarise): calls and the four usage counts, from the replies."""
+    out: dict[str, dict[str, int]] = {}
+    for path in sorted((RECORDING / "replies").glob("*.json")):
+        stage = path.name.split("-")[0]
+        usage = read(path)["response"]["usage"]
+        acc = out.setdefault(stage, {"calls": 0, "input_tokens": 0, "output_tokens": 0,
+                                     "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0})
+        acc["calls"] += 1
+        for key in ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"):
+            acc[key] += int(usage[key])
+    return out
+
+
+def priced_recording() -> dict[str, float]:
+    """Each stage's dollars, from the replies' usage and config/prices.toml (cache writes at the 5-minute rate)."""
+    import tomllib
+
+    rates = tomllib.loads((REPO / "config" / "prices.toml").read_text(encoding="utf-8"))
+    rate = rates["models"][HAIKU]["standard"]
+    return {stage: (u["input_tokens"] * rate["input"] + u["output_tokens"] * rate["output"]
+                    + u["cache_read_input_tokens"] * rate["cache_read"]
+                    + u["cache_creation_input_tokens"] * rate["cache_write_5m"]) / 1_000_000
+            for stage, u in recording_usage().items()}
+
+
+def haiku_stages(score_calls: int = 15, summaries: int = 61) -> tuple[pick.MeasuredStage, ...]:
+    return (
+        pick.MeasuredStage("score", HAIKU, score_calls, 30_000, 20_000, 0, 0, 0.0130),
+        pick.MeasuredStage("summarise", HAIKU, summaries, 120_000, 110_000, 0, 0, 0.0671),
+        pick.MeasuredStage("judge", JUDGE_MODEL, summaries, 400_000, 90_000, 0, 0, 3.4),
+    )
+
+
+def sonnet_summary_stages() -> tuple[pick.MeasuredStage, ...]:
+    return haiku_stages() + (
+        pick.MeasuredStage("summarise", SONNET, 61, 120_000, 110_000, 0, 0, 1.3115),  # $0.0215 a summary
+        pick.MeasuredStage("judge", JUDGE_MODEL, 61, 400_000, 90_000, 0, 0, 3.4),
+    )
+
+
+def a_pick(chosen: Mapping[str, str | None], stages: tuple[pick.MeasuredStage, ...]) -> pick.PickResult:
+    runs = (
+        pick.StepRun("score", HAIKU, 0, score_name(HAIKU), "a" * 64, True, (), 0.013),
+        pick.StepRun("summaries", HAIKU, 0, summaries_name(HAIKU), "b" * 64, True, (), 3.47),
+    )
+    return pick.PickResult(now=syn.NOW_ARG, git_sha=FAKE_SHA, judge_calibrated=True, runs=runs, chosen=dict(chosen),
+                           measured=stages, cost_usd=3.483)
+
+
+def table_line(text: str, step: str) -> str:
+    found = [line for line in text.splitlines() if line.lstrip().startswith(f"| {step}")]
+    assert found, f"no table row for {step} in docs/cost.md"
+    return found[0]
+
+
+def test_cost_report_measured_table_reproduces_the_11_dec_recording():
+    text = pick.cost_report(a_pick({"score": HAIKU, "summaries": HAIKU}, haiku_stages()), RECORDING)
+    cluster = table_line(text, "Cluster")
+    for cell in ("21,180", "8,225", "$0.0062"):
+        assert cell in cluster
+    score = table_line(text, "Score")
+    for cell in ("| 9 |", "16,789", "14,280", "1,785", "13,499", "$0.0088"):
+        assert cell in score
+    summarise = table_line(text, "Summarise")
+    for cell in ("| 7 |", "8,608", "7,344", "1,224", "12,931", "$0.0076"):
+        assert cell in summarise
+    assert "$0.0226" in text and "0.022577565" in text
+
+
+def test_cost_report_has_per_call_by_model_and_a_locked_line_proposal():
+    text = pick.cost_report(a_pick({"score": HAIKU, "summaries": HAIKU}, haiku_stages()), RECORDING)
+    assert "Locked" in text
+    assert HAIKU in text or "Haiku 5.5" in text
+    assert score_name(HAIKU) in text and summaries_name(HAIKU) in text
+    assert JUDGE_MODEL in text  # the judge's measured cost a call is shown with the others
+
+
+def test_cost_report_holds_no_synthetic_or_article_text():
+    text = pick.cost_report(a_pick({"score": HAIKU, "summaries": HAIKU}, haiku_stages()), RECORDING)
+    for needle in (syn.HOST, "quillmoor", SOURCE_MARK, SUMMARY_MARK, "http://", "https://news."):
+        assert needle not in text
+
+
+def test_cost_project_daily_haiku_uses_the_recording_and_reproduces_its_total():
+    priced = priced_recording()  # this file's constants, checked against the committed recording first
+    assert priced["cluster"] == pytest.approx(REC_CLUSTER, abs=1e-12)
+    assert priced["score"] == pytest.approx(REC_SCORE, abs=1e-12)
+    assert priced["summarise"] == pytest.approx(REC_SUMMARISE, abs=1e-12)
+    assert read(RECORDING / "manifest.json")["cost_usd"] == REC_TOTAL
+    got = pick.project_daily(RECORDING, {"score": HAIKU, "summaries": HAIKU}, haiku_stages(), 7)
+    assert set(got) == {"cluster", "score", "summarise", "total"}
+    assert got["cluster"] == pytest.approx(REC_CLUSTER, abs=1e-9)
+    assert got["score"] == pytest.approx(REC_SCORE, abs=1e-9)
+    assert got["summarise"] == pytest.approx(REC_SUMMARISE, abs=1e-9)
+    assert got["total"] == pytest.approx(REC_TOTAL, abs=1e-9)
+
+
+def test_cost_project_daily_scales_summaries_by_story_count():
+    got = pick.project_daily(RECORDING, {"score": HAIKU, "summaries": HAIKU}, haiku_stages(), 20)
+    assert got["summarise"] == pytest.approx(REC_SUMMARISE / 7 * 20, abs=1e-9)
+    assert got["total"] == pytest.approx(REC_CLUSTER + REC_SCORE + REC_SUMMARISE / 7 * 20, abs=1e-9)
+    assert got["total"] < 1.0
+
+
+def test_cost_project_daily_sonnet_uses_the_evals_measured_cost_a_call():
+    got = pick.project_daily(RECORDING, {"score": HAIKU, "summaries": SONNET}, sonnet_summary_stages(), 20)
+    assert got["cluster"] == pytest.approx(REC_CLUSTER, abs=1e-9)
+    assert got["score"] == pytest.approx(REC_SCORE, abs=1e-9)
+    assert got["summarise"] == pytest.approx(20 * 1.3115 / 61, abs=1e-9)
+
+
+def test_cost_project_daily_sonnet_score_keeps_the_recordings_call_count():
+    stages = haiku_stages() + (pick.MeasuredStage("score", SONNET, 15, 30_000, 20_000, 0, 0, 0.291),)
+    got = pick.project_daily(RECORDING, {"score": SONNET, "summaries": HAIKU}, stages, 7)
+    assert got["score"] == pytest.approx(9 * 0.291 / 15, abs=1e-9)
+    assert got["summarise"] == pytest.approx(REC_SUMMARISE, abs=1e-9)
+
+
+def test_cost_measured_stage_usd_per_call():
+    assert pick.MeasuredStage("judge", JUDGE_MODEL, 4, 0, 0, 0, 0, 0.2).usd_per_call == pytest.approx(0.05)
+
+
+def write_cost_rows(path: Path, rows: Sequence[Mapping[str, Any]]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("".join(json.dumps(dict(r)) + "\n" for r in rows), encoding="utf-8")
+
+
+def cost_row(stage: str, model: str, prompt: str, usd: float, i: int = 10, o: int = 5) -> dict[str, Any]:
+    return {"stage": stage, "prompt_version": prompt, "model": model, "input_tokens": i, "output_tokens": o,
+            "cache_read_input_tokens": 1, "cache_creation_input_tokens": 2, "usd": usd,
+            "request_id": "req_synthetic", "at": "2026-12-11T01:30:00Z"}
+
+
+def test_cost_measured_sums_every_cost_file_per_stage_and_model(tmp_path: Path):
+    write_cost_rows(tmp_path / f"score-{HAIKU}" / "cost.jsonl",
+                    [cost_row("score", HAIKU, SCORE_PROMPT, 0.001), cost_row("score", HAIKU, SCORE_PROMPT, 0.002)])
+    write_cost_rows(tmp_path / f"summaries-{HAIKU}" / "cost.jsonl",
+                    [cost_row("summarise", HAIKU, SUM_PROMPT, 0.003),
+                     cost_row("judge", JUDGE_MODEL, JUDGE_PROMPT, 0.05)])
+    write_cost_rows(tmp_path / f"summaries-{SONNET}" / "cost.jsonl",
+                    [cost_row("summarise", SONNET, SUM_PROMPT, 0.02),
+                     cost_row("judge", JUDGE_MODEL, JUDGE_PROMPT, 0.07)])
+    got = {(m.stage, m.model): m for m in pick.measured(tmp_path)}
+    assert set(got) == {("score", HAIKU), ("summarise", HAIKU), ("summarise", SONNET), ("judge", JUDGE_MODEL)}
+    s = got[("score", HAIKU)]
+    assert (s.calls, s.input_tokens, s.output_tokens, s.cache_read_input_tokens, s.cache_creation_input_tokens) == (
+        2, 20, 10, 2, 4)
+    assert s.usd == pytest.approx(0.003)
+    j = got[("judge", JUDGE_MODEL)]
+    assert j.calls == 2 and j.usd == pytest.approx(0.12)
+
+
+def committed_pick(tmp_path: Path, capsys, *, score_ok: bool = True) -> tuple[Path, Path]:
+    """An offline pick (results in <tmp>/results), as the committed pick file and its sub-results."""
+    sc = build(tmp_path / "run")
+    sc.write_score(HAIKU, sc.correct() if score_ok else sc.leaky())
+    if not score_ok:
+        sc.write_score(SONNET, sc.leaky())
+    sc.write_summaries(HAIKU)
+    run_pick(sc, capsys)
+    return sc.results / PICK_NAME, sc.results
+
+
+def cost_report_argv(pick_file_: Path, results: Path, out: Path, recording: Path = RECORDING) -> list[str]:
+    return ["cost-report", "--pick", str(pick_file_), "--recording", str(recording), "--results", str(results),
+            "--out", str(out)]
+
+
+def test_cost_report_cli_writes_docs_cost_md_from_the_pick_and_the_recording(tmp_path: Path, capsys):
+    pick_path, results = committed_pick(tmp_path, capsys)
+    out = tmp_path / "docs" / "cost.md"
+    out.parent.mkdir()
+    code = main(cost_report_argv(pick_path, results, out))
+    assert code == EXIT_PASS
+    text = out.read_text(encoding="utf-8")
+    assert "0.022577565" in text and "$0.0226" in text
+    assert "Locked" in text and PICK_NAME in text and score_name(HAIKU) in text and summaries_name(HAIKU) in text
+    for needle in (syn.HOST, "quillmoor", SOURCE_MARK, SUMMARY_MARK):
+        assert needle not in text
+
+
+def test_cost_report_cli_pick_with_a_step_without_a_pick_is_exit_3(tmp_path: Path, capsys):
+    pick_path, results = committed_pick(tmp_path, capsys, score_ok=False)
+    assert read(pick_path)["chosen"]["score"] is None
+    out = tmp_path / "cost.md"
+    code = main(cost_report_argv(pick_path, results, out))
+    assert code == EXIT_BAD_INPUT
+    assert not out.exists()
+
+
+def test_cost_report_cli_existing_out_is_exit_3_and_kept(tmp_path: Path, capsys):
+    pick_path, results = committed_pick(tmp_path, capsys)
+    out = tmp_path / "cost.md"
+    out.write_text("his earlier report\n", encoding="utf-8")
+    code = main(cost_report_argv(pick_path, results, out))
+    assert code == EXIT_BAD_INPUT
+    assert out.read_text(encoding="utf-8") == "his earlier report\n"
+
+
+def test_cost_report_cli_recording_whose_usage_does_not_add_up_is_exit_3(tmp_path: Path, capsys):
+    pick_path, results = committed_pick(tmp_path, capsys)
+    copy = tmp_path / "recording"
+    shutil.copytree(RECORDING, copy)
+
+    def more_output(d: dict[str, Any]) -> None:
+        d["response"]["usage"]["output_tokens"] += 1000
+
+    rewrite(copy / "replies" / "score-3.json", more_output)
+    out = tmp_path / "cost.md"
+    code = main(cost_report_argv(pick_path, results, out, recording=copy))
+    assert code == EXIT_BAD_INPUT
+    assert not out.exists()
+
+
+# --- units named in pick.py's docstrings ------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(("step", "failing", "expected"), [
+    ("score", [("excluded_leaks_max", "fail")], True),
+    ("score", [("agreement_min_pct", "fail"), ("flips_max_pct", "fail")], True),
+    ("score", [("must_include_min_pct", "fail")], True),
+    ("score", [("must_include_min_pct", "not_measurable")], False),
+    ("score", [("agreement_min_pct", "fail"), ("excluded_leaks_max", "not_measurable")], False),
+    ("summaries", [("unsupported_numbers_max", "fail")], True),
+    ("summaries", [("invented_facts_max", "fail"), ("minor_issues_max", "fail")], True),
+    ("summaries", [("judged_summaries", "fail")], False),
+    ("summaries", [("unsupported_numbers_max", "fail"), ("judged_summaries", "fail")], False),
+    ("summaries", [("minor_issues_max", "not_measurable")], False),
+])
+def test_unit_fallback_ok(step: str, failing: list[tuple[str, str]], expected: bool):
+    assert pick.fallback_ok(step, failing) is expected
+
+
+def test_unit_pick_path_uses_the_utc_minute(tmp_path: Path):
+    assert pick.pick_path(tmp_path, syn.NOW) == tmp_path / PICK_NAME
+
+
+# --- owner readings still open ------------------------------------------------------------------------------------
+
+# Judge usage that brings one summaries eval to about $3.6 (61 x $0.058 on Opus, plus small Haiku
+# summaries): past the $1 plain cap, under $6 with the last $0.17 reservation.
+MID_JUDGE = {"input_tokens": 7_000, "output_tokens": 1_500, "cache_read_input_tokens": 0,
+             "cache_creation_input_tokens": 0}
+# About $7.1 for one summaries eval: past $6.
+HIGH_JUDGE = {"input_tokens": 7_000, "output_tokens": 4_400, "cache_read_input_tokens": 0,
+              "cache_creation_input_tokens": 0}
+
+
+def test_reading_summaries_inside_pick_runs_to_a_pass_under_6_dollars(tmp_path: Path, capsys):
+    assert dict(pick.RUN_CAP_USD) == {"score": 1.00, "summaries": 6.00}
+    assert meter.RUN_CAP_USD == 1.0
+    sc = build(tmp_path)
+    sc.write_score(HAIKU)
+    sc.write_summaries(HAIKU, judge_usage=MID_JUDGE)
+    code, _stdout = run_pick(sc, capsys)
+    _path, data = pick_file(sc.results)
+    assert code == EXIT_PASS
+    assert data["chosen"]["summaries"] == HAIKU
+    spent = sum(r["usd"] for r in all_cost_rows(sc.out / f"summaries-{HAIKU}"))
+    assert 1.0 < spent < 6.0
+
+
+def test_reading_plain_summaries_keeps_the_1_dollar_cap(tmp_path: Path, capsys):
+    """The same replies through plain `summaries` stop at the $1 cap (exit 2): only `pick` sets $6."""
+    sc = build(tmp_path)
+    sc.write_summaries(HAIKU, judge_usage=MID_JUDGE)
+    out = tmp_path / "evals" / "2026-12-11" / "plain-1"
+    code = main(["summaries", "--now", syn.NOW_ARG, "--out", str(out), "--model", HAIKU, "--prompt", SUM_PROMPT,
+                 "--labels", str(sc.labels), "--manifest", str(sc.manifest), "--bars", str(sc.bars),
+                 "--results", str(sc.results), "--artifacts", str(tmp_path / "cache" / "plain-1"),
+                 "--sources", str(sc.sources), "--replies", str(sc.replies / f"summaries-{HAIKU}"),
+                 "--pages", str(sc.pages)])
+    capsys.readouterr()
+    assert code == EXIT_COST_CAP
+    spent = sum(r["usd"] for r in all_cost_rows(out))
+    assert spent <= 1.0 + 1e-9
+    # the pick's summaries sub-eval runs the same replies to the end under its own cap
+    sc2 = build(tmp_path / "pick")
+    sc2.write_score(HAIKU)
+    sc2.write_summaries(HAIKU, judge_usage=MID_JUDGE)
+    assert run_pick(sc2, capsys)[0] == EXIT_PASS
+
+
+def test_reading_summaries_inside_pick_stops_with_exit_2_past_6_dollars(tmp_path: Path, capsys):
+    sc = build(tmp_path)
+    sc.write_score(HAIKU)
+    sc.write_summaries(HAIKU, judge_usage=HIGH_JUDGE)
+    sc.write_summaries(SONNET)
+    code, _stdout = run_pick(sc, capsys)
+    _path, data = pick_file(sc.results)
+    assert code == EXIT_COST_CAP
+    assert data["stopped"] == {"exit": EXIT_COST_CAP, "step": "summaries", "model": HAIKU}
+    spent = sum(r["usd"] for r in all_cost_rows(sc.out / f"summaries-{HAIKU}"))
+    assert 1.0 < spent <= 6.0 + 1e-9
+    assert not (sc.out / f"summaries-{SONNET}").exists()
+
+
+def test_reading_score_inside_pick_keeps_the_1_dollar_cap(tmp_path: Path, capsys):
+    """A first score call of $0.80 then $0.30 ones: past $1 on the second, so the pick stops with exit 2."""
+    sc = build(tmp_path)
+    eighty = {"input_tokens": 0, "output_tokens": 1_600_000, "cache_read_input_tokens": 0,
+              "cache_creation_input_tokens": 0}
+    thirty = {"input_tokens": 0, "output_tokens": 600_000, "cache_read_input_tokens": 0,
+              "cache_creation_input_tokens": 0}
+    sc.write_score(HAIKU, usage=thirty, first_usage=eighty)
+    sc.write_summaries(HAIKU)
+    code, _stdout = run_pick(sc, capsys)
+    _path, data = pick_file(sc.results)
+    assert code == EXIT_COST_CAP
+    assert data["stopped"] == {"exit": EXIT_COST_CAP, "step": "score", "model": HAIKU}
+    assert len(all_cost_rows(sc.out)) == 2, "a score call was made after the $1 cap was passed"
+
+
+def test_reading_room_is_a_worst_case_20_story_day_at_most_35_cents():
+    assert pick.WORST_CASE_STORIES == 20
+    assert pick.ROOM_USD == 0.35
+    haiku = pick.project_daily(RECORDING, {"score": HAIKU, "summaries": HAIKU}, haiku_stages(), pick.WORST_CASE_STORIES)
+    assert haiku["total"] <= pick.ROOM_USD
+    sonnet = pick.project_daily(RECORDING, {"score": HAIKU, "summaries": SONNET}, sonnet_summary_stages(),
+                                pick.WORST_CASE_STORIES)
+    assert sonnet["total"] > pick.ROOM_USD  # about $0.45: Sonnet summaries would not leave the room
+
+
+def test_reading_room_cost_md_states_the_35_cent_bar_and_the_20_story_projection():
+    text = pick.cost_report(a_pick({"score": HAIKU, "summaries": HAIKU}, haiku_stages()), RECORDING)
+    assert "$0.35" in text
+    assert "20" in text
+    assert "$0.037" in text or "$0.0367" in text  # the Haiku worst-case day, from the recording
