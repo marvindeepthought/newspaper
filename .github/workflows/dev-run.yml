@@ -1,6 +1,6 @@
 # Issue O5 (TDD sections 3 "Dev", 6, 7 step 2 and 13; contract: pipeline/README.md, "Dev runs").
 # One dev run with the test key (workspace newspaper-dev): the pipeline on today's live feeds,
-# or the scoring eval (E1a). Started only by the owner, from any branch: the branch picked
+# the scoring eval (E1a), or the judge calibration bundle (E3). Started only by the owner, from any branch: the branch picked
 # in "Use workflow from" is the code that runs, including its own copy of this file.
 #
 # It reads only the test key and the job token. It never publishes, never writes to the repo,
@@ -12,9 +12,9 @@ on:
   workflow_dispatch:
     inputs:
       target:
-        description: "pipeline (today's live feeds) or eval (the scoring eval, E1a)"
+        description: "pipeline (today's live feeds), eval (the scoring eval, E1a) or calibration (the E3 judge calibration bundle)"
         type: choice
-        options: [pipeline, eval]
+        options: [pipeline, eval, calibration]
         default: pipeline
       now:
         description: "--now, ISO time with offset; empty = the job's start time in IST"
@@ -80,7 +80,7 @@ jobs:
           echo "now=$now" >> "$GITHUB_OUTPUT"
           echo "out=dev/runs/$day/v1/" >> "$GITHUB_OUTPUT"
           echo "eval_out=dev/evals/$day/${GITHUB_RUN_ID}/" >> "$GITHUB_OUTPUT"
-          mkdir -p dev/feeds dev/editions dev/recordings
+          mkdir -p dev/feeds dev/editions dev/recordings dev/calibration
           if [ "$DATA_PRESENT" = true ] && [ -d data/editions ]; then cp -R data/editions/. dev/editions/; fi
       - name: Fetch earlier dev runs' costs for the month cap
         env:
@@ -108,6 +108,13 @@ jobs:
               # E1a: the scoring eval with its defaults (held-out half, llm.MODEL, score_v1); the result
               # goes to eval/results/, the blurb cache to artifacts/ (never uploaded).
               python -m pipeline.eval score --now "$NOW" --out "$EVAL_OUT" "${roots[@]}"
+              ;;
+            calibration)
+              # E3: dev-half Hindu and Mint stories, production summaries, the Opus 5.5 judge, under the
+              # $1.50 run cap of calibration-bundle alone. Bundle (model output and hashes, no source text)
+              # to dev/calibration/; working files and cost.jsonl to dev/evals/; page cache to artifacts/.
+              python -m pipeline.eval calibration-bundle --now "$NOW" --out "$EVAL_OUT" --bundle dev/calibration/ \
+                "${roots[@]}"
               ;;
             *)
               echo "error: unknown target $TARGET" >&2
@@ -141,6 +148,19 @@ jobs:
           path: dev/recordings/
           if-no-files-found: ignore
           retention-days: 30
+      # E3: the calibration bundle alone (manifest.json, summaries.jsonl, verdicts.jsonl). Nothing else is
+      # ever written to dev/calibration/.
+      - name: Upload the calibration bundle
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: dev-calibration-${{ github.run_attempt }}
+          path: |
+            dev/calibration/manifest.json
+            dev/calibration/summaries.jsonl
+            dev/calibration/verdicts.jsonl
+          if-no-files-found: ignore
+          retention-days: 30
       - name: Summary
         if: always()
         env:
@@ -150,4 +170,9 @@ jobs:
             cat "${OUT}summary.txt" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "no summary.txt (the run stopped before writing one)" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          # E3: the anchor the committed pipeline/eval/calibration/verdicts-*.jsonl is checked against.
+          if [ -f dev/calibration/verdicts.jsonl ]; then
+            echo "calibration verdicts.jsonl SHA-256: $(sha256sum dev/calibration/verdicts.jsonl | cut -d ' ' -f 1)" \
+              >> "$GITHUB_STEP_SUMMARY"
           fi
