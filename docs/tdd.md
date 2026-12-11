@@ -372,7 +372,7 @@ Approving this page approves four secrets, one access rule and the hosts below; 
 
 🆕 Wrangler's usage metrics are turned off (`WRANGLER_SEND_METRICS=false` in its environment on every deploy), so `sparrow.cloudflare.com` is never contacted.
 
-**Hosts the phone reaches:** only `<project>.pages.dev` (🆕 `newspaper-6e7.pages.dev`). Read original opens the article in Safari, outside the app.
+**Hosts the phone reaches:** only 🆕 `newspaper-6e7.pages.dev` (the Pages project `newspaper`). Read original opens the article in Safari, outside the app.
 
 ## 14. Platform limits, verified
 
