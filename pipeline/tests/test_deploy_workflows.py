@@ -608,3 +608,190 @@ def test_o4_check_preview_secret_job_has_no_cache() -> None:
                     f"job {name} holds the Cloudflare secrets; its {s[0].strip()} must have no cache: "
                     f"(a PR-scoped cache can be poisoned by the PR's own code): {bad}"
                 )
+
+
+# --- review follow-up 2: deploy-app builds in one job and deploys in another --------------------
+#
+# `npm ci` and `npm run build` run the app's dependency tree's install scripts and build plugins.
+# In the same job as the deploy step, a compromised dependency could append to $GITHUB_ENV or
+# $GITHUB_PATH, or plant a package under ~/.npm/_npx (pipeline.deploy runs `npx --yes wrangler@...`),
+# and so run code in the later step that holds CLOUDFLARE_API_TOKEN. Each job gets a fresh hosted
+# runner, so the fix is two jobs: `build` (no secrets) uploads `app/dist/` as an artifact; `deploy`
+# (`needs: build`) downloads it and runs no npm command, and only its deploy step holds the secrets.
+# The deploy job must not restore a cache either: the build job's npm could poison a saved ~/.npm.
+#
+# The production group moves to the workflow level, so the whole run (build and deploy) holds
+# `pages-production`. With the group on the deploy job alone, an older push whose build is slow
+# could deploy after a newer one and put stale app code live. The same group must not also be
+# set on a job: a job waiting on a group its own run holds never starts.
+
+NPM_TOOL = re.compile(r"(?<![\w./-])(npm|npx|yarn|pnpm)(?![\w-])")
+NPM_COMMAND = re.compile(r"(?<![\w./-])(npm|yarn|pnpm)\s+(ci|install|i|add|run|run-script|exec|rebuild|test|start)\b")
+
+
+def job_text(job: list[str]) -> str:
+    return joined("\n".join(job))
+
+
+def runs_npm(job: list[str]) -> bool:
+    return bool(NPM_TOOL.search(job_text(job)))
+
+
+def step_uses(step: list[str], action: str) -> bool:
+    return any(re.search(rf"uses:\s*{re.escape(action)}@", ln) for ln in step)
+
+
+def step_with(step: list[str], key: str) -> str | None:
+    """The value of `key` under the step's `with:` block."""
+    first = step[0]
+    key_indent = indent(first) + 2
+    as_lines = [" " * key_indent + first.strip()[2:], *step[1:]]
+    for i, line in enumerate(as_lines):
+        if re.match(rf"^ {{{key_indent}}}with:\s*$", line):
+            for ln in child_block(as_lines, i):
+                m = re.match(rf"^\s*{re.escape(key)}:\s*(.+)$", ln)
+                if m:
+                    return norm(m.group(1))
+    return None
+
+
+def dist_path(value: str | None) -> str | None:
+    return None if value is None else value.rstrip("/")
+
+
+def deploy_app_jobs() -> dict[str, list[str]]:
+    jobs = load(DEPLOY_APP).jobs()
+    assert {"build", "deploy"} <= set(jobs), (
+        f"{DEPLOY_APP}: want a `build` job (npm, no secrets) and a separate `deploy` job, got {sorted(jobs)}"
+    )
+    return jobs
+
+
+def test_o4_check_deploy_app_has_separate_build_and_deploy_jobs() -> None:
+    deploy_app_jobs()
+
+
+def test_o4_check_deploy_app_build_job_has_no_secrets() -> None:
+    build = "\n".join(deploy_app_jobs()["build"])
+    assert "secrets" not in build, f"{DEPLOY_APP}: the build job runs npm and must see no secrets"
+    assert "CLOUDFLARE" not in build, f"{DEPLOY_APP}: the build job names a Cloudflare secret"
+
+
+def test_o4_check_deploy_app_build_job_runs_npm_ci_and_build() -> None:
+    text = job_text(deploy_app_jobs()["build"])
+    assert re.search(r"\bnpm ci\b", text), f"{DEPLOY_APP}: the build job does not run npm ci"
+    assert re.search(r"\bnpm run build\b", text), f"{DEPLOY_APP}: the build job does not run npm run build"
+
+
+def test_o4_check_deploy_app_build_job_uploads_dist_artifact() -> None:
+    build = deploy_app_jobs()["build"]
+    uploads = [s for s in steps(build) if step_uses(s, "actions/upload-artifact")]
+    assert len(uploads) == 1, f"{DEPLOY_APP}: the build job must upload app/dist once, found {len(uploads)} uploads"
+    assert dist_path(step_with(uploads[0], "path")) == "app/dist", (
+        f"{DEPLOY_APP}: the upload's path must be app/dist: {step_with(uploads[0], 'path')!r}"
+    )
+    assert step_with(uploads[0], "name"), f"{DEPLOY_APP}: the dist artifact has no name:"
+
+
+def test_o4_check_deploy_app_build_job_checks_pages_project_before_npm() -> None:
+    build = steps(deploy_app_jobs()["build"])
+    check = [i for i, s in enumerate(build) if "PAGES_PROJECT is not set" in "\n".join(s)]
+    npm = [i for i, s in enumerate(build) if NPM_TOOL.search(joined("\n".join(s)))]
+    assert check, f"{DEPLOY_APP}: the build job must fail with 'PAGES_PROJECT is not set' before any build"
+    assert npm, f"{DEPLOY_APP}: the build job runs no npm"
+    assert check[0] < npm[0], f"{DEPLOY_APP}: the PAGES_PROJECT check must come before npm runs"
+
+
+def test_o4_check_deploy_app_deploy_job_needs_build() -> None:
+    needs = job_key(deploy_app_jobs()["deploy"], "needs")
+    assert needs is not None, f"{DEPLOY_APP}: the deploy job has no needs:"
+    items = re.findall(r"[A-Za-z0-9_-]+", needs)  # `build`, `[build]` or a block list
+    assert "build" in items, f"{DEPLOY_APP}: the deploy job must need build: {needs!r}"
+
+
+def test_o4_check_deploy_app_deploy_job_downloads_the_build_artifact() -> None:
+    jobs = deploy_app_jobs()
+    uploads = [s for s in steps(jobs["build"]) if step_uses(s, "actions/upload-artifact")]
+    downloads = [s for s in steps(jobs["deploy"]) if step_uses(s, "actions/download-artifact")]
+    assert len(downloads) == 1, f"{DEPLOY_APP}: the deploy job must download the dist artifact once: {len(downloads)}"
+    assert uploads, f"{DEPLOY_APP}: the build job uploads no artifact"
+    assert step_with(downloads[0], "name") == step_with(uploads[0], "name"), (
+        f"{DEPLOY_APP}: download name {step_with(downloads[0], 'name')!r} "
+        f"differs from upload name {step_with(uploads[0], 'name')!r}"
+    )
+    cmds = deploy_commands(Workflow(DEPLOY_APP, "", job_text(jobs["deploy"]), []))
+    assert len(cmds) == 1, f"{DEPLOY_APP}: the deploy job must run python -m pipeline.deploy once: {cmds}"
+    assert dist_path(step_with(downloads[0], "path")) == dist_path(arg(cmds[0], "--app-dist")), (
+        f"{DEPLOY_APP}: the artifact is downloaded to {step_with(downloads[0], 'path')!r} but deployed from "
+        f"{arg(cmds[0], '--app-dist')!r}"
+    )
+
+
+def test_o4_check_deploy_app_deploy_job_runs_no_npm() -> None:
+    text = job_text(deploy_app_jobs()["deploy"])
+    bad = NPM_COMMAND.search(text)
+    assert not bad, f"{DEPLOY_APP}: the deploy job holds the Cloudflare token and must not run {bad.group(0)!r}"
+    assert not runs_npm(deploy_app_jobs()["deploy"]), (
+        f"{DEPLOY_APP}: the deploy job names npm/npx/yarn/pnpm (wrangler runs only inside pipeline.deploy)"
+    )
+
+
+def test_o4_check_deploy_app_cloudflare_secrets_only_on_deploy_jobs_deploy_step() -> None:
+    wf = load(DEPLOY_APP)
+    jobs = deploy_app_jobs()
+    for name, job in jobs.items():
+        if name == "deploy":
+            continue
+        assert "CLOUDFLARE" not in "\n".join(job), f"{DEPLOY_APP}: job {name} names a Cloudflare secret"
+    holders = [s for s in steps(jobs["deploy"]) if "CLOUDFLARE" in "\n".join(s)]
+    assert len(holders) == 1, f"{DEPLOY_APP}: Cloudflare secrets on {len(holders)} deploy-job steps, want 1"
+    assert "python -m pipeline.deploy" in joined("\n".join(holders[0])), "the secrets step is not the deploy step"
+    in_jobs = sum("\n".join(j).count("CLOUDFLARE") for j in jobs.values())
+    assert wf.text.count("CLOUDFLARE") == in_jobs, f"{DEPLOY_APP}: Cloudflare named outside a job"
+
+
+@pytest.mark.parametrize("name", [DEPLOY_APP, PREVIEW])
+def test_o4_check_no_job_that_runs_npm_holds_a_cloudflare_secret(name: str) -> None:
+    wf = load(name)
+    for job_name, job in wf.jobs().items():
+        if not runs_npm(job):
+            continue
+        text = "\n".join(job)
+        assert "CLOUDFLARE" not in text, (
+            f"{name}: job {job_name} runs npm and also holds a Cloudflare secret; an npm dependency "
+            "could capture the token through $GITHUB_ENV, $GITHUB_PATH or ~/.npm"
+        )
+
+
+def test_o4_check_deploy_app_cloudflare_job_restores_no_npm_cache() -> None:
+    # The build job's npm could write a poisoned ~/.npm; pipeline.deploy's `npx --yes wrangler@...`
+    # would then run it beside the token. preview.yml's secret job is held to no cache at all (above);
+    # here a hash-checked pip cache is allowed, but no npm cache and no actions/cache.
+    wf = load(DEPLOY_APP)
+    secret_jobs = {n: j for n, j in wf.jobs().items() if any("CLOUDFLARE" in ln for ln in j)}
+    assert secret_jobs, f"{DEPLOY_APP}: no job holds the Cloudflare secrets"
+    for job_name, job in secret_jobs.items():
+        for s in steps(job):
+            text = "\n".join(s)
+            assert not re.search(r"uses:\s*actions/cache(/\w+)?@", text), (
+                f"{DEPLOY_APP}: job {job_name} holds the Cloudflare secrets and must not restore actions/cache"
+            )
+            assert not step_uses(s, "actions/setup-node") or step_with(s, "cache") is None, (
+                f"{DEPLOY_APP}: job {job_name} holds the Cloudflare secrets; setup-node must have no cache:"
+            )
+            bad = [ln.strip() for ln in s if re.match(r"^\s*cache:\s*[\"']?(npm|yarn|pnpm)\b", ln)]
+            bad += [ln.strip() for ln in s if re.match(r"^\s*cache-dependency-path:.*(package|yarn|pnpm)", ln)]
+            assert not bad, f"{DEPLOY_APP}: job {job_name} holds the Cloudflare secrets and restores npm cache: {bad}"
+
+
+def test_o4_check_deploy_app_concurrency_is_at_workflow_level_only() -> None:
+    wf = load(DEPLOY_APP)
+    top = wf.top_block("concurrency")
+    assert top is not None, (
+        f"{DEPLOY_APP}: the {PRODUCTION_GROUP} group must be at the workflow level, so build and deploy "
+        "of one push hold it together and an older push can't deploy after a newer one"
+    )
+    assert len(concurrency_blocks(wf)) == 1, (
+        f"{DEPLOY_APP}: concurrency must be set once, at the workflow level (a job in the same group as its "
+        f"own run waits forever): {concurrency_blocks(wf)}"
+    )
