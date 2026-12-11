@@ -30,7 +30,8 @@ bad input (exit 3), with nothing under `--out` touched and nothing requested.
 6. `bars.check_summaries`, `build_result`, `write_result`; the exit code.
 
 One `Meter` (`out_dir` = `<out>`): stage `summarise` for summaries, stage `judge` for the judge;
-the $1 run cap covers the whole eval, the month cap is `<out>/../../` plus `--month-costs`.
+the $1 run cap (🆕 `SummariesConfig.run_cap_usd`, set only by E4's `pick`) covers the whole eval,
+the month cap is `<out>/../../` plus `--month-costs`.
 
 Code check (`code_check`, pure)
 -------------------------------
@@ -85,6 +86,7 @@ from pipeline.eval.scoring import (
 from pipeline.eval.split import LabelRow, SplitError
 from pipeline.ids import story_id
 from pipeline.meter import (
+    RUN_CAP_USD,
     AnthropicTransport,
     CostCapError,
     Meter,
@@ -146,6 +148,9 @@ class SummariesConfig:
     pages_dir: Path | None = None
     dump_dir: Path | None = None
     month_cost_dirs: tuple[Path, ...] = ()
+    run_cap_usd: float = RUN_CAP_USD
+    """🆕 E4: the eval's run cap, passed to its `Meter`. Only `pick` sets it (`pick.RUN_CAP_USD["summaries"]`);
+    plain `summaries` keeps the meter's $1."""
 
 
 @dataclass(frozen=True)
@@ -560,7 +565,8 @@ def _meter(config: SummariesConfig) -> Meter:
     else:
         transport = AnthropicTransport()
     return Meter(out_dir=config.out_dir, prices=load_prices(llm.PRICES_FILE), transport=transport,
-                 clock=lambda: datetime.now(UTC), extra_cost_roots=config.month_cost_dirs)
+                 clock=lambda: datetime.now(UTC), run_cap=config.run_cap_usd,
+                 extra_cost_roots=config.month_cost_dirs)
 
 
 def _context(config: SummariesConfig) -> RunContext:

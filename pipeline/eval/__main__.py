@@ -115,7 +115,7 @@ def _calibration_parsers(sub: argparse._SubParsersAction[argparse.ArgumentParser
 
 
 def _pick_parsers(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """🆕 E4's three subcommands (pipeline/README.md, "Model pick (E4)"); step-0 stubs."""
+    """🆕 E4's three subcommands (pipeline/README.md, "Model pick (E4)")."""
     k = sub.add_parser("pick", help="dev-run only: score and summaries evals per model, cheapest passing model (E4)")
     k.add_argument("--now", required=True, help="the run's clock, ISO time with offset; names every result file")
     k.add_argument("--out", required=True, help="pick folder: one <step>-<model>/ sub-eval folder each")
