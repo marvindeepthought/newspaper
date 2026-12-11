@@ -227,3 +227,66 @@ Never uploaded: fetched article text (`artifacts/`), `--dump-requests` output, t
 **Never deploys:** no `python -m pipeline.deploy`, no `wrangler`, no Cloudflare secret or host, no `git push`, no write permission. The edition goes only into the `dev-run-<n>` artifact.
 
 **Month cap:** month = the `data` branch's prod rows + earlier dev runs' `dev-cost-*` artifacts + this run's rows, by UTC month, against $15 (pipeline/devcost.py). 🆕 Before the `data` branch exists there are no prod rows to count, so the month is dev rows only. 🆕 `devcost fetch` lists dev runs created from 31 days before the first of the UTC month (`LOOKBACK`), so a run created last month and re-run this month is counted (GitHub allows a re-run up to 30 days after the run \[guess, see docs/known-limits.md]); rows outside the month still drop by their own `at`. The same `devcost fetch` step and `--month-costs dev-costs/` go into `daily.yml` (O2), with `actions: read`.
+
+## Real recordings (issue R1) 🆕
+
+🆕 Contract for R1 (TDD §12 "Recorded replies"): real replies for cluster, score and summarise, made by one `dev-run.yml` run with the test key and committed with the prompt version that made them. Code: `pipeline/recordings.py` (stubs until R1's step 3). The recorded-reply file format above does not change.
+
+### Flow
+
+1. **Owner dispatch.** Kirushanth starts `dev-run` (target `pipeline`, `now` empty) from the R1 branch (G10; agents get 403). No workflow change: the run already uploads `dev/recordings/` as `dev-recordings-<run_attempt>`.
+2. **Record (in the run).** `run.py` asks `recordings.record_dir_for(out, replies, env)`. A live run with only the test key set records to `<out>/../../../recordings/`, which is dev-run's `dev/recordings/`; a prod run (live key) or an offline run (`--replies`) never records. `llm.make_meter` then wraps `AnthropicTransport` in `RecordingTransport`, which writes each reply, stripped to model output, to `replies/<reply name>.json`. At the end of the run, even a failed one, `recordings.finish` writes the RSS snippets, the manifest and the page-window hashes, then runs the article-text guard (below). A hit deletes the whole set, so nothing is uploaded, and the run fails.
+3. **Download.** An agent lists the run's artifacts with `gh api repos/{owner}/{repo}/actions/runs/<run id>/artifacts` and downloads `dev-recordings-<n>` from `.../actions/artifacts/<id>/zip` into a new empty folder outside the checkout. The zip comes from a signed redirect to GitHub's artifact storage host. If the session can't reach that host, Kirushanth downloads the zip from the run page and hands it over.
+4. **Import.** `python -m pipeline.recordings import <unzipped dir>` checks the set (Import checks, below) and copies it to `pipeline/tests/fixtures/recorded/real/<edition date>/`, without `page-windows.txt`. Any failed check copies nothing.
+5. **Commit.** The builder commits the folder on the R1 branch with `Role: builder`, together with the CI prompt check, and the PR follows the loop. The recordings are made by the v1 prompts, so no eval is needed for them (Locked 8 Dec, v1 prompts before evals).
+
+### What a recording holds (model output and RSS snippets only)
+
+The model is shown article text: summarise's request carries every source's fetched page (`Body.sources`, `from_rss` false) inside `<source>` blocks. So the set never stores a request, and it keeps only these:
+
+- **Replies.** `strip_reply` keeps the text blocks (the reply JSON), `stop_reason`, the four usage counts and `request_id`, and drops everything else in the API message. That includes `thinking` blocks and their signatures, because the model's reasoning can quote its input. `RecordingTransport` never writes the request, and `--dump-requests` is never set in a dev run.
+- **RSS snippets.** `feeds/<source id>.xml` is rebuilt from the run's `state/fetch.json` with exactly `title`, `link`, `pubDate` and `description` per item. Raw feed bytes are never copied, so `content:encoded` and other full-text elements can't slip in. `state/fetch.json`, `state/cluster.json` and `state/select.json` are copied as written. These are the pre-full_text files the data branch already commits (datawriter, layer 3).
+- **Never in a set:** `full_text.json`, `Body` text, `summary.jsonl` (the summaries are already in the reply files), `cost.jsonl`, `--pages` files, or any request.
+
+Model output can still copy article text: a summary written from a fetched page could repeat a sentence. The guard catches that twice, using datawriter's 20-word rule (`WINDOW_WORDS`, `_windows_of`; RSS windows exempt; every JSON string searched on its own):
+
+- **In the run**, `finish` builds the page windows from `artifacts/<date>/v<n>/full_text.json` and the RSS windows from `state/fetch.json` (`datawriter.page_windows` with `artifacts/` and `dev/` as the checkout), then checks every file in the set with `datawriter.check_article_text`.
+- **At import**, the page text is gone: `artifacts/` is never uploaded. So `finish` also writes `page-windows.txt`, the sorted first 16 hex characters of the SHA-256 of each page window (words joined by one space), one per line. Import hashes every 20-word window in the set the same way and refuses on any match. The hashes are not article text. They stay in the 30-day artifact and are never committed.
+
+### Import checks
+
+`import_set` refuses (exit 1, `error: RecordingError: <file>: <rule>`, never quoting words) unless all of these hold:
+
+1. The folder holds only `manifest.json`, `page-windows.txt`, `replies/*.json`, `feeds/*.xml` and `state/{fetch,cluster,select}.json`. There are no symlinks, and each file is under datawriter's `MAX_FILE_BYTES`.
+2. `manifest.json` parses as `Manifest` (strict), with `complete` true. `replies` lists exactly the files in `replies/`, each with the version its file names.
+3. Each reply file parses as `RecordingFile` (strict, no extra keys, text blocks only). Its text parses against the stage's reply schema (`pipeline/schemas/<stage>_reply.schema.json`), unless `stop_reason` is `refusal` or `max_tokens`. There is at least one `cluster-*`, one `score-*` and one `summarise-*` file.
+4. Each prompt version in the manifest equals that stage's `PROMPT_VERSION`, and its SHA-256 equals the current `pipeline/prompts/<version>.md`. So a set made by different prompt text is refused.
+5. `cost_usd`, recomputed from the reply files' usage with `config/prices.toml`, matches the manifest and is under $0.50 (R1's criterion; the run cap stays $1).
+6. Each `feeds/*.xml` parses, has only the four item elements, and matches `state/fetch.json` item for item.
+7. The article-text guard (above) finds no window from `page-windows.txt`.
+8. `pipeline.eval.leak` finds no held-out id, URL or title in the set (E2).
+9. The destination `real/<edition date>/` doesn't exist. A set is new-only; a new day or prompt version gets a new folder.
+
+### File layout
+
+```
+pipeline/tests/fixtures/recorded/
+  cluster/ score/ summarise/   hand-written, synthetic: kept only for cases a real day may not
+                               produce (a refusal, a max_tokens stop, a repair), each named in its test
+  real/<edition date>/         one imported set per dev run
+    manifest.json
+    replies/cluster-0.json, score-<n>.json, summarise-<story id>.json
+    feeds/<source id>.xml      RSS snippets (title, link, pubDate, description)
+    state/fetch.json, cluster.json, select.json
+```
+
+`real/<date>/replies/` is a `--replies` folder as it stands. The black-box replay is `python -m pipeline run --now <manifest now> --feeds real/<date>/feeds/ --replies real/<date>/replies/ --out <tmp>/runs/<date>/v1/`, with no `--pages`. So summarise sees RSS text, not the page text the live call saw. The replay is exact for cluster and score. Summarise replays a subset: a story the live run kept may be thin or dropped on RSS text, and a thin story's `why` is null. A recording is never missing for a story the replay sends, because a story thin on RSS text alone was thin live too. Stage-level tests can instead feed `state/*.json` into the stage functions.
+
+### Prompt-version check (CI)
+
+`recordings.check_prompts()` returns a problem for each file in `pipeline/prompts/` that no `real/*/manifest.json` lists with the SHA-256 of its current bytes and at least one reply file. A pytest test in `pipeline/tests/` asserts the list is empty, so CI (`ci.yml`, pull requests touching `pipeline/`) fails when:
+
+- a prompt file is edited in place, so its hash no longer matches any set;
+- a new version (`score_v2.md`) lands without a set made by it.
+
+`python -m pipeline.recordings check` runs the same check locally. Hand-written fixtures never satisfy it. The check needs no workflow change. It goes live in the same PR as the first real sets; before that, all three v1 prompts would fail it.
