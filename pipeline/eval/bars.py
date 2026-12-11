@@ -45,6 +45,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
 if TYPE_CHECKING:
+    from pipeline.eval.calibration import CalibrationMetrics
     from pipeline.eval.faithfulness import SummariesMetrics
     from pipeline.eval.scoring import ScoringMetrics
 
@@ -259,4 +260,42 @@ def check_summaries(bars: Bars, metrics: object) -> list[BarResult]:
         for key in KEYS[section]:
             results.append(BarResult(section, key, bars.values[section][key], None, None, None,
                                      "not_in_this_eval", f"checked by {'E1a' if section == 'scoring' else 'E3'}"))
+    return results
+
+
+def check_judge(bars: Bars, metrics: object) -> list[BarResult]:
+    """🆕 E3 (step-0 contract; pipeline/README.md, "Judge calibration (E3)"). One `BarResult` per
+    key of `bars.values["judge"]`, in `KEYS` order, from a
+    `pipeline.eval.calibration.CalibrationMetrics`, then one `"not_in_this_eval"` result per
+    `scoring` key (E1a) and `summaries` key (E1b):
+
+    - `agree_min`: value = agreed (numerator agreed, denominator graded); pass when graded ==
+      `calibration_grades` and `agreed >= agree_min`; not measurable when nothing was graded.
+    - `calibration_grades`: value = graded; pass when graded == bar exactly, else `fail` with note
+      `graded <n>, need exactly <bar>`.
+
+    Exact counts, never scaled: with more than 20 grades, 18 agreements would be an easier bar."""
+    m: CalibrationMetrics = metrics  # type: ignore[assignment]
+    bar = bars.values["judge"]
+    need = bar["calibration_grades"]
+    graded, agreed = m.graded, m.agreed
+    results: list[BarResult] = []
+    for key in KEYS["judge"]:
+        if key == "agree_min":
+            if graded == 0:
+                results.append(BarResult("judge", key, bar[key], None, 0, 0, "not_measurable",
+                                         "no summary was graded"))
+            else:
+                ok = graded == need and agreed >= bar[key]
+                note = "" if graded == need else f"graded {graded}, need exactly {need}"
+                results.append(BarResult("judge", key, bar[key], agreed, agreed, graded,
+                                         "pass" if ok else "fail", note))
+        elif key == "calibration_grades":
+            ok = graded == need
+            results.append(BarResult("judge", key, bar[key], graded, None, None, "pass" if ok else "fail",
+                                     "" if ok else f"graded {graded}, need exactly {need}"))
+    for section in ("scoring", "summaries"):
+        for key in KEYS[section]:
+            results.append(BarResult(section, key, bars.values[section][key], None, None, None,
+                                     "not_in_this_eval", f"checked by {'E1a' if section == 'scoring' else 'E1b'}"))
     return results

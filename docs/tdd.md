@@ -480,6 +480,7 @@ Recommendation: A, on the condition that the spike shows the locked feeds answer
 - Locked: the job writes only to an orphan `data` branch; `main` changes only by reviewed pull request.
 - Locked: Claude Haiku 5.5 for all model steps; no request over 80K input tokens; score in batches of about 15.
 - Locked: the meter reserves worst-case cost and stops a run at $1 and the month at $15; Console limits $10 prod and $5 dev.
+  - 🆕 Cross-reference, not a Locked line: `calibration-bundle` alone runs under a $1.50 run cap (docs/decisions.md, Locked 2026-12-11, judge calibration; E3). Every other run keeps $1.
 - Locked: agents can't change workflow files or acceptance tests without you; only `daily.yml` reads the live key.
 - Locked: alerts are GitHub failure emails; you re-enable the scheduled workflows so they reach you; run-missing check at 6:11.
 - Locked: the app is Preact, Vite and Workbox; the service worker caches the shell only; IndexedDB holds editions, saves and events.

@@ -410,6 +410,22 @@ def judge_prompt_path(config: SummariesConfig) -> Path:
     return judge.PROMPTS_DIR / f"{config.judge_prompt_version}.md"
 
 
+def judge_calibrated(config: SummariesConfig) -> bool:
+    """🆕 E3: True only when `config.results_dir` (default `eval/results/`, the committed results)
+    holds a passing `calibration-*.json` result for exactly this judge: `judge.MODEL`, the judge
+    prompt version, the SHA-256 of that rubric file's current bytes, and `judge.EFFORT`
+    (`calibration.calibrated`), whose `grades_sha256` and `verdicts_sha256` match the committed
+    grades and verdicts files at their default paths (from the working folder). Any change to one
+    of the four makes it false again (G6)."""
+    from pipeline.eval import calibration  # calibration imports this module
+
+    path = judge_prompt_path(config)
+    if not path.is_file():
+        return False
+    return calibration.calibrated(config.results_dir, model=judge.MODEL, prompt_version=config.judge_prompt_version,
+                                  prompt_sha256=_sha256(path), effort=judge.EFFORT)
+
+
 def build_result(config: SummariesConfig, metrics: SummariesMetrics, bars: Sequence[object],
                  extra: Mapping[str, object]) -> dict[str, object]:
     """The result file's content (pipeline/README.md, "Result file"): ids, counts, hashes only.
@@ -427,7 +443,7 @@ def build_result(config: SummariesConfig, metrics: SummariesMetrics, bars: Seque
         "prompt_version": config.prompt_version,
         "judge_model": judge.MODEL,
         "judge_prompt_version": config.judge_prompt_version,
-        "judge_calibrated": False,  # until E3 passes
+        "judge_calibrated": judge_calibrated(config),
         "limit": config.limit,
         "now": config.now.isoformat(),
         "git_sha": _git_sha(),
