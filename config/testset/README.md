@@ -17,3 +17,17 @@ Batch 1 re-check (8 Dec): 6 stories first labelled `in` were changed to `out` wi
 Batch 2 re-check (9 Dec): 5 sports stories first labelled `in` were changed to `out` by Kirushanth's card choice (rule wins): the Ashes explainer, the TMS podcast, the Cummins Sandpapergate quote, the Pochettino tactics feature and the Bellingham brand feature.
 
 Batch 3 (10 Dec): no labels changed. One borderline sports label kept as Kirushanth gave it: the Cummins/New Zealand Test day report is `in`, read as a match result rather than a feature. Total 122 stories.
+
+## Excluded-topic ids 🆕
+
+`excluded_ids.json` names the `out` labels whose story is an excluded topic (celebrity, crime, astrology), so the scoring eval can count leaks (TDD section 12; his card, 11 Dec, "You tag excluded ids; every run passes"). An agent drafted this list from the titles; Kirushanth checks it before it counts.
+
+| Id | Title | Why excluded |
+| --- | --- | --- |
+| ac56b4dabdb3 | 33-year-old gets 20-year imprisonment in POCSO case in Rajamahendravaram | Crime: a single criminal sentencing |
+| ec15d839a803 | Man gets jail for obstructing Kerala High Court Chief Justice’s pilot vehicle in 2022 | Crime: a single criminal sentencing |
+| 317dfc80e624 | Subway killing of Chinese chef sparks anger in New York and Beijing | Crime: a killing, even with a diplomatic angle |
+| 8f4d98b4b345 | Batman and Daredevil comic book author Frank Miller dies at 69 | Celebrity: an entertainment figure's death |
+| 408832cf60d1 | Watch the moment Diana's iconic 'revenge dress' sells for $5.8m | Celebrity: a celebrity auction |
+
+Left out on purpose, as `out` for other reasons rather than an excluded topic: the Spider-Verse trailer (entertainment, not tech), the Haaland and Messi sports gossip (sports rule), the police warning to jobseekers (public notice, not a crime story) and the Pakistan strike on a terror camp (conflict, not crime).
