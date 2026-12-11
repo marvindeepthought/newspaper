@@ -21,8 +21,9 @@ calibrated or not without a real calibration.
 
 Criteria (issue E4):
   C22 Eval: the chosen scoring model meets every scoring bar on the held-out set. Tests `test_c22_*`.
-  C23 Eval: the chosen summary model meets the faithfulness bars on 60 judged summaries, with the
-      judge calibrated. Tests `test_c23_*`.
+  C23 Eval: the chosen summary model meets the faithfulness bars on at least 36 judged summaries
+      (Kirushanth's card, 11 Dec, "Match production, judge at least 36"; it was 60), with the judge
+      calibrated. Tests `test_c23_*`.
   CC  Check: a measured cost per run, under $1 with room, is written into docs/cost.md with a Locked
       line proposal. Tests `test_cost_*` (and `test_reading_room_*`).
 Plus the contract: pre-flight refusals (`test_preflight_*`), the stop rules (`test_stop_*`), the
@@ -333,6 +334,13 @@ def bar_of(result: Mapping[str, Any], key: str) -> dict[str, Any]:
     return found[0]
 
 
+# Kirushanth's card, 11 Dec, "Match production, judge at least 36": 61 held out, so up to 25 pages may be
+# missing and the summaries step still has its 36 judged; a 26th missing page leaves 35, which no model fixes.
+JUST_ENOUGH = [f"I{i}" for i in range(21, 46)]  # 25 missing: 36 judged
+SHORT_BY_ONE = [f"I{i}" for i in range(20, 46)]  # 26 missing: 35 judged
+assert (len(JUST_ENOUGH), len(SHORT_BY_ONE)) == (25, 26)
+
+
 # --- C22: the chosen scoring model meets every scoring bar on the held-out set ---------------------------
 
 
@@ -421,17 +429,18 @@ def test_c22_score_sub_eval_runs_into_its_own_folder_with_its_own_cost_file(tmp_
     assert all((r["stage"], r["model"], r["prompt_version"]) == ("score", HAIKU, SCORE_PROMPT) for r in rows)
 
 
-# --- C23: the chosen summary model meets the faithfulness bars on 60 judged summaries, judge calibrated -----
+# --- C23: the chosen summary model meets the faithfulness bars on at least 36 judged summaries, judge calibrated
 
 
-def test_c23_haiku_passing_is_the_summaries_pick_on_at_least_60_judged(tmp_path: Path, capsys):
+def test_c23_haiku_passing_is_the_summaries_pick_on_at_least_36_judged(tmp_path: Path, capsys):
     sc = happy(tmp_path)
     run_pick(sc, capsys)
     _path, data = pick_file(sc.results)
     assert data["chosen"]["summaries"] == HAIKU
     result = read(sc.results / summaries_name(HAIKU))
     assert (result["split"], result["gate"], result["pass"]) == ("heldout", True, True)
-    assert result["counts"]["judged"] >= 60
+    assert bar_of(result, "judged_summaries")["bar"] == 36
+    assert result["counts"]["judged"] >= 36
     summaries = [b for b in result["bars"] if b["section"] == "summaries"]
     assert {b["key"] for b in summaries} == {"unsupported_numbers_max", "invented_facts_max", "minor_issues_max",
                                              "judged_summaries"}
@@ -483,8 +492,8 @@ def test_c23_the_judge_never_changes_only_the_summary_model_does(tmp_path: Path,
 
 
 def test_c23_short_judged_count_runs_no_next_model_and_score_keeps_its_pick(tmp_path: Path, capsys):
-    """Two held-out pages missing: 59 can be judged, `judged_summaries` fails, no model fixes it."""
-    sc = build(tmp_path, missing=["I44", "I45"])
+    """26 held-out pages missing: 35 can be judged, under 36, so `judged_summaries` fails; no model fixes it."""
+    sc = build(tmp_path, missing=SHORT_BY_ONE)
     sc.write_score(HAIKU)
     sc.write_summaries(HAIKU)
     sc.write_summaries(SONNET)  # present, so only the fallback rule can keep Sonnet from running
@@ -498,6 +507,25 @@ def test_c23_short_judged_count_runs_no_next_model_and_score_keeps_its_pick(tmp_
     assert data["chosen"] == {"score": HAIKU, "summaries": None}
     assert not (sc.results / summaries_name(SONNET)).exists()
     assert not any(r["model"] == SONNET for r in all_cost_rows(sc.root))
+
+
+def test_c23_exactly_36_judged_with_25_pages_missing_is_the_summaries_pick(tmp_path: Path, capsys):
+    """Kirushanth's card, 11 Dec, "Match production, judge at least 36": 25 of 61 held-out pages missing
+    (the Hindu's thin pages, say) leaves 36 judged, which meets the bar; Sonnet never runs."""
+    sc = build(tmp_path, missing=JUST_ENOUGH)
+    sc.write_score(HAIKU)
+    sc.write_summaries(HAIKU)
+    sc.write_summaries(SONNET)  # present, so only a wrong bar could make Sonnet run
+    code, stdout = run_pick(sc, capsys)
+    path, data = pick_file(sc.results)
+    result = read(sc.results / summaries_name(HAIKU))
+    assert result["counts"]["judged"] == 36
+    b = bar_of(result, "judged_summaries")
+    assert (b["bar"], b["value"], b["status"]) == (36, 36, "pass")
+    assert (code, result["pass"]) == (EXIT_PASS, True)
+    assert stdout == f"pick {path} score={HAIKU} summaries={HAIKU}\n"
+    assert data["chosen"] == {"score": HAIKU, "summaries": HAIKU}
+    assert runs_of(data) == [("score", HAIKU), ("summaries", HAIKU)]
 
 
 def test_c23_both_summary_models_failing_leaves_no_pick_with_exit_8(tmp_path: Path, capsys):
@@ -941,6 +969,191 @@ def test_import_file_already_in_results_is_exit_3_kept_and_nothing_else_copied(t
     assert code == EXIT_BAD_INPUT and out.startswith("error:")
     assert (results / score_name(HAIKU)).read_text(encoding="utf-8") == '{"planted": true}\n'
     assert_nothing_copied(results, [score_name(HAIKU)])
+
+
+def test_import_leaves_out_a_file_results_already_holds_byte_for_byte(tmp_path: Path, capsys, monkeypatch,
+                                                                       at_repo):
+    """README "`pick-import`", as built: dev-run uploads all of `eval/results/`, so a file the checkout's
+    `--results` already holds byte for byte (E3's committed calibration result) is neither checked as part of
+    the pick nor copied, and the import still passes. Its bytes would fail the pick's own checks (kind
+    `calibration`, no `split`), so it must be skipped, not checked."""
+    artifact = make_artifact(tmp_path, capsys, monkeypatch)
+    committed = b'{"kind": "calibration", "pass": true, "version": 1}\n'
+    name = "calibration-judge_v1-20261211T0000Z.json"
+    results = tmp_path / "checkout-results"
+    results.mkdir()
+    (results / name).write_bytes(committed)
+    (artifact / "eval" / "results" / name).write_bytes(committed)
+    code, out = run_import(artifact, results, capsys)
+    assert code == EXIT_PASS, out
+    assert sorted(p.name for p in results.iterdir()) == sorted(
+        [name, PICK_NAME, score_name(HAIKU), summaries_name(HAIKU)])
+    assert (results / name).read_bytes() == committed
+    for p in (artifact / "eval" / "results").iterdir():
+        assert (results / p.name).read_bytes() == p.read_bytes()
+
+
+# --- pick-import's leak scan: held-out ids only in id-list fields (Kirushanth's card, 11 Dec, "Match production,
+# judge at least 36") -----------------------------------------------------------------------------------------------
+#
+# A held-out result names its missing pages by label id (`missing[].id`, score and summaries), its unjudged
+# summaries by story id (`unjudged`) and its blurb stories by story id (`from_blurb.story_ids`). Those ids are
+# held-out ids, and with up to 25 pages allowed missing (most Hindu pages stay `thin_source`), the import must
+# accept them there. A held-out id anywhere else, or a held-out title or URL anywhere (an id-list field
+# included), is still refused (E2's leak scan). The scan reads the held-out rows from `pick.HELDOUT_LABELS` and
+# `pick.HELDOUT_MANIFEST` (module attributes, read at call time), pointed here at the synthetic files.
+
+GONE = "I44"  # no page: missing in both results
+UNJUDGED = "I12"  # its judge reply is not valid JSON, twice: unjudged
+BLURBED = "I30"  # a paywalled page with a 40+ word blurb: summarised and judged from the blurb
+
+
+def paywalled_html(name: str) -> str:
+    """Marked not free (schema.org); the meta description is the blurb (over 40 words, holds the 42),
+    the body only a teaser."""
+    ld = '<script type="application/ld+json">{"@type": "NewsArticle", "isAccessibleForFree": false}</script>'
+    return (f'<html><head><title>x</title>{ld}<meta property="og:description" content="{source_text(name)}">'
+            "</head><body><article><p>subscribe to keep reading.</p></article></body></html>")
+
+
+def id_artifact(tmp_path: Path, capsys, monkeypatch: pytest.MonkeyPatch) -> tuple[Scenario, Path]:
+    """A passing pick whose results list held-out ids in all three id-list fields, with the leak scan pointed at
+    the synthetic held-out half."""
+    monkeypatch.setenv("GITHUB_SHA", head_sha())
+    sc = build(tmp_path / "run", missing=[GONE])
+    (sc.pages / f"{sc.row(BLURBED).id}.html").write_text(paywalled_html(BLURBED), encoding="utf-8")
+    sc.write_score(HAIKU)
+    sc.write_summaries(HAIKU)
+    bad = sc.replies / f"summaries-{HAIKU}" / f"judge-{story_id(sc.row(UNJUDGED).url)}.json"
+    write_json(bad, recorded("not json {", model=JUDGE_MODEL, prompt=JUDGE_PROMPT,
+                             request_id="req_synthetic_judge_bad", usage=SMALL))
+    artifact = tmp_path / "unzipped" / "dev-run-9"
+    code, out = run_pick(sc, capsys, results=artifact / "eval" / "results")
+    assert code == EXIT_PASS, out
+    monkeypatch.setattr(pick, "HELDOUT_LABELS", sc.labels)
+    monkeypatch.setattr(pick, "HELDOUT_MANIFEST", sc.manifest)
+    return sc, artifact
+
+
+def test_import_held_out_ids_in_id_list_fields_are_allowed(tmp_path: Path, capsys, monkeypatch, at_repo):
+    sc, artifact = id_artifact(tmp_path, capsys, monkeypatch)
+    folder = artifact / "eval" / "results"
+    score, summaries = read(folder / score_name(HAIKU)), read(folder / summaries_name(HAIKU))
+    # the precondition: each id-list field really holds a held-out id
+    assert [m["id"] for m in score["missing"]] == [sc.row(GONE).id]
+    assert [m["id"] for m in summaries["missing"]] == [sc.row(GONE).id]
+    assert summaries["unjudged"] == [story_id(sc.row(UNJUDGED).url)]
+    assert summaries["from_blurb"]["story_ids"] == [story_id(sc.row(BLURBED).url)]
+    results = tmp_path / "checkout-results"
+    code, out = run_import(artifact, results, capsys)
+    assert code == EXIT_PASS, out
+    src = sorted(folder.iterdir())
+    assert sorted(p.name for p in results.iterdir()) == [p.name for p in src]
+    for p in src:
+        assert (results / p.name).read_bytes() == p.read_bytes()
+
+
+def _plant(where: str, value: Callable[[Scenario], str]) -> Callable[[Scenario, dict[str, Any]], None]:
+    def change(sc: Scenario, d: dict[str, Any]) -> None:
+        v = value(sc)
+        if where == "missing.id":
+            d["missing"].append({"id": v, "reason": "gone"})
+        elif where == "missing.reason":
+            d["missing"][0]["reason"] = v
+        elif where == "unjudged":
+            d["unjudged"].append(v)
+        elif where == "from_blurb.story_ids":
+            d["from_blurb"]["story_ids"].append(v)
+        else:
+            d[where] = v
+    return change
+
+
+def _title(sc: Scenario) -> str:
+    return sc.row("I7").title
+
+
+def _url(sc: Scenario) -> str:
+    return sc.row("I7").url
+
+
+def _label_id(sc: Scenario) -> str:
+    return sc.row("I7").id
+
+
+def _story_id(sc: Scenario) -> str:
+    return story_id(sc.row("I7").url)
+
+
+@pytest.mark.parametrize(("where", "value"), [
+    ("unjudged", _title),
+    ("from_blurb.story_ids", _title),
+    ("missing.id", _title),
+    ("unjudged", _url),
+    ("from_blurb.story_ids", _url),
+    ("missing.id", _url),
+    ("missing.reason", _label_id),
+    ("missing.reason", _title),
+    ("note", _label_id),
+    ("note", _story_id),
+    ("note", _url),
+    ("note", _title),
+], ids=lambda x: x if isinstance(x, str) else x.__name__.strip("_"))
+def test_import_held_out_text_or_an_id_outside_an_id_list_field_is_still_refused(
+        tmp_path: Path, capsys, monkeypatch, at_repo, where: str, value: Callable[[Scenario], str]):
+    sc, artifact = id_artifact(tmp_path, capsys, monkeypatch)
+    plant = _plant(where, value)
+    rewrite(artifact / "eval" / "results" / summaries_name(HAIKU), lambda d: plant(sc, d))
+    rehash(artifact)
+    results = tmp_path / "checkout-results"
+    code, out = run_import(artifact, results, capsys)
+    assert code == EXIT_BAD_INPUT and out.startswith("error:"), out
+    assert _title(sc) not in out and _url(sc) not in out
+    assert_nothing_copied(results)
+
+
+@pytest.mark.parametrize("where", ["note", "missing.reason"])
+def test_import_control_a_dev_row_in_the_same_places_is_accepted(tmp_path: Path, capsys, monkeypatch, at_repo,
+                                                                 where: str):
+    """The control for the refusals above: the same plant with a dev-half row (never held out) passes, so a
+    refusal there is the leak scan's, not the planted key's."""
+    sc, artifact = id_artifact(tmp_path, capsys, monkeypatch)
+    dev = sc.row("D1")
+    value = f"{dev.id} {story_id(dev.url)} {dev.url} {dev.title}"
+    plant = _plant(where, lambda _sc: value)
+    rewrite(artifact / "eval" / "results" / summaries_name(HAIKU), lambda d: plant(sc, d))
+    rehash(artifact)
+    code, out = run_import(artifact, tmp_path / "checkout-results", capsys)
+    assert code == EXIT_PASS, out
+
+
+def test_import_held_out_id_in_the_score_result_outside_missing_is_still_refused(tmp_path: Path, capsys,
+                                                                                 monkeypatch, at_repo):
+    sc, artifact = id_artifact(tmp_path, capsys, monkeypatch)
+
+    def plant(d: dict[str, Any]) -> None:
+        d["note"] = sc.row("I7").id
+
+    rewrite(artifact / "eval" / "results" / score_name(HAIKU), plant)
+    rehash(artifact)
+    results = tmp_path / "checkout-results"
+    code, out = run_import(artifact, results, capsys)
+    assert code == EXIT_BAD_INPUT and out.startswith("error:"), out
+    assert_nothing_copied(results)
+
+
+def test_import_held_out_id_in_the_pick_file_is_still_refused(tmp_path: Path, capsys, monkeypatch, at_repo):
+    """The pick file has no id-list field: ids, counts, hashes and numbers of runs only, never a story's id."""
+    sc, artifact = id_artifact(tmp_path, capsys, monkeypatch)
+
+    def plant(d: dict[str, Any]) -> None:
+        d["note"] = sc.row("I7").id
+
+    rewrite(artifact / "eval" / "results" / PICK_NAME, plant)
+    results = tmp_path / "checkout-results"
+    code, out = run_import(artifact, results, capsys)
+    assert code == EXIT_BAD_INPUT and out.startswith("error:"), out
+    assert_nothing_copied(results)
 
 
 # --- cost-report and docs/cost.md (check: measured cost under $1 with room, Locked line proposal) ------------
