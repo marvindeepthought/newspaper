@@ -1,0 +1,20 @@
+{
+  "prompt_version": "score_v1",
+  "model": "claude-haiku-5-5",
+  "response": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"scores\":[{\"cluster_id\":\"b2ee096fb8c69dbe\",\"topic\":\"Business\",\"score\":3,\"excluded\":false,\"reason\":\"3 to 5: market movement in gold and silver prices on Fed rate-hike expectations, a routine update from one source\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"b7ead64bea6267c9\",\"topic\":\"World\",\"score\":3,\"excluded\":false,\"reason\":\"3 to 5: a former PM's comment urging renewal of the Ganga water treaty, reaction rather than a decision\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"b964698afe59a266\",\"topic\":\"India\",\"score\":3,\"excluded\":false,\"reason\":\"3 to 5: local UK policy story on tax rebates for illegal waste site clean-up, criticism from landowners, one source\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"b9a200cc4cd5b9a0\",\"topic\":\"Tech\",\"score\":4,\"excluded\":false,\"reason\":\"3 to 5: RBI committee survey findings on quantum-safe readiness of financial institutions, real but incremental\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"ba083aa69a565bf6\",\"topic\":\"Tech\",\"score\":1,\"excluded\":false,\"reason\":\"0 to 2: product review and hype piece on the Rivian R2 SUV, no real event\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"babfabd20e81b435\",\"topic\":\"World\",\"score\":3,\"excluded\":false,\"reason\":\"3 to 5: a laureate's call on Europe to support the ICC amid US sanctions, commentary rather than a decision\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"c4582131f71f019a\",\"topic\":\"India\",\"score\":2,\"excluded\":true,\"reason\":\"0 to 2: celebrity-linked story about a restaurant licence suspension, excluded as celebrity news\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"c4fe259c14787ac3\",\"topic\":\"Economy\",\"score\":5,\"excluded\":false,\"reason\":\"3 to 5: Niti Aayog report showing 22% rise in exports to FTA partners in Jul-Sep, a data update\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"c9a4ecb6c76017d4\",\"topic\":\"Economy\",\"score\":4,\"excluded\":false,\"reason\":\"3 to 5: Centre plans to broaden PACS role, a plan still in early stage from one source\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"cbe038b6ddb6b814\",\"topic\":\"Science\",\"score\":3,\"excluded\":false,\"reason\":\"3 to 5: a startup claims a cleaner rare earth recovery process, company announcement from one source\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"d5439ee5c80271bb\",\"topic\":\"Business\",\"score\":1,\"excluded\":false,\"reason\":\"0 to 2: lifestyle feature on lab-grown diamond buying trends, no event\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"d5d367908716953e\",\"topic\":\"Economy\",\"score\":5,\"excluded\":false,\"reason\":\"3 to 5: ICRA estimate that the 8th Pay Commission could add up to 0.6% of GDP to fiscal burden, a projection rather than a decision\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"df1b71f0210a7a6e\",\"topic\":\"Sports\",\"score\":0,\"excluded\":true,\"reason\":\"0 to 2: sports preview on Celtic's Europa League chances, excluded as a preview piece\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"df72c445947eecb7\",\"topic\":\"World\",\"score\":4,\"excluded\":false,\"reason\":\"3 to 5: Rubio says no India-US trade deal announced during Modi's G20 visit, a deal still weeks away\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"e08521bff20bbebe\",\"topic\":\"World\",\"score\":3,\"excluded\":false,\"reason\":\"3 to 5: a Brazilian mayor shot dead, a local crime event with limited national reach; crime is excluded so marking as excluded\",\"continues\":null,\"new_fact\":null}]}"
+      }
+    ],
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 2093,
+      "output_tokens": 1436,
+      "cache_read_input_tokens": 1785,
+      "cache_creation_input_tokens": 0
+    }
+  },
+  "request_id": "req_011Chv1XE5ACYFbnpHx2pu7f"
+}

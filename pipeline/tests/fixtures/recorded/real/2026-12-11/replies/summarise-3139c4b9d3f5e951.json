@@ -1,0 +1,20 @@
+{
+  "prompt_version": "summarise_v1",
+  "model": "claude-haiku-5-5",
+  "response": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"headline\":\"Government eases SIM-binding rules for WhatsApp, Telegram and Signal\",\"summary\":\"The Department of Telecommunications has eased SIM-binding rules for messaging apps such as WhatsApp, Telegram and Signal. Apps must take a graded approach instead of restricting access directly, so users existing as on 31 December 2026 can keep using them. Platforms can first try automated SIM verification, then in-app guidance, online help and phased restrictions. Earlier rules from November 2025 targeted cyber criminals misusing apps without an active SIM.\",\"why\":\"Users of messaging apps may be asked to link their SIM to the account, with restrictions possible if they do not. The government says this helps prevent cyber criminals using fake identifiers.\"}"
+      }
+    ],
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1843,
+      "output_tokens": 2270,
+      "cache_read_input_tokens": 1224,
+      "cache_creation_input_tokens": 0
+    }
+  },
+  "request_id": "req_011Chv1b6tvMBKf7jcM9j3vb"
+}

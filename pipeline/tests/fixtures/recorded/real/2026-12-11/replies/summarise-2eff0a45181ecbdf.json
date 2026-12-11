@@ -1,0 +1,20 @@
+{
+  "prompt_version": "summarise_v1",
+  "model": "claude-haiku-5-5",
+  "response": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"headline\":\"Critical Windows IIS flaw under mass attack, thousands of organisations hit\",\"summary\":\"Attackers are mass-exploiting a critical Windows flaw, CVE-2026-142748, dubbed NemesIIS, affecting Microsoft IIS ASP.NET. Microsoft patched it Tuesday in its monthly update, rating it 9.8 out of 10. Dozens of adversaries are trying to breach cloud infrastructure, steal credentials and install cryptominers and malware. Huntress said more than 3,000 servers in 2,724 customer organizations were impacted as of Thursday morning. Researchers warn attackers leave webshells that survive patching.\",\"why\":\"Unpatched ASP.NET web servers are exposed, and the sources warn systems may stay compromised even after patching, so administrators should patch and inspect their machines for signs of exploitation.\"}"
+      }
+    ],
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1469,
+      "output_tokens": 2188,
+      "cache_read_input_tokens": 1224,
+      "cache_creation_input_tokens": 0
+    }
+  },
+  "request_id": "req_011Chv1Z4vo55LzY2RP9jTEa"
+}

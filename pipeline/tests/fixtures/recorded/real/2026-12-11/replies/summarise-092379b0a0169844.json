@@ -1,0 +1,20 @@
+{
+  "prompt_version": "summarise_v1",
+  "model": "claude-haiku-5-5",
+  "response": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"headline\":\"Nvidia cuts Jensen Huang's salary to $1 after reinstating him\",\"summary\":\"Nvidia has cut chief executive Jensen Huang's base salary to $1 after reinstating him, in a US Securities and Exchange Commission filing. Huang will get no cash incentive plan payments or new equity awards until 2028. He forfeited $189m in share awards when he quit after his extramarital affairs became public. Nvidia also warned it may face large fines over potential breaches of US export restrictions.\",\"why\":\"Nvidia is at the centre of the AI revolution, with its microchips used to power the technology, and most of its chips are not allowed to be sold to any entity inside China. Its stock value has seen big swings in recent weeks.\"}"
+      }
+    ],
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1754,
+      "output_tokens": 2285,
+      "cache_read_input_tokens": 1224,
+      "cache_creation_input_tokens": 0
+    }
+  },
+  "request_id": "req_011Chv1aRwNCYLcuC71EBBp1"
+}

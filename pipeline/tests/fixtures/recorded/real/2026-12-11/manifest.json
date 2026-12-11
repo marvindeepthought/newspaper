@@ -1,0 +1,39 @@
+{
+  "format": 1,
+  "made_by": "dev-run.yml",
+  "run_id": "48791155126",
+  "run_attempt": "1",
+  "head_sha": "54455911dedd35d4251c942f8867e253fcb9967d",
+  "now": "2026-12-11T18:51:27+05:30",
+  "edition_date": "2026-12-11",
+  "model": "claude-haiku-5-5",
+  "prompts": {
+    "cluster_v1": "f91f709062b0c7849154ef59b0ae59549786482bbddf7e3a808977f958af659e",
+    "score_v1": "7c05e3553473e8ef1f067eed3efd673dbc2dd265bfcba001c396b190356bb24a",
+    "summarise_v1": "b284e4c41c979e15bb6408ea0ffd44587bc2247acfb1801d491452fae1b14ba6"
+  },
+  "sources_sha256": "e1acd4acba4d301c3e6fddac3ca4768328ae1fda257d1d8030efabc55f87e095",
+  "replies": {
+    "cluster-0.json": "cluster_v1",
+    "score-0.json": "score_v1",
+    "score-1.json": "score_v1",
+    "score-2.json": "score_v1",
+    "score-3.json": "score_v1",
+    "score-4.json": "score_v1",
+    "score-5.json": "score_v1",
+    "score-6.json": "score_v1",
+    "score-7.json": "score_v1",
+    "score-8.json": "score_v1",
+    "summarise-092379b0a0169844.json": "summarise_v1",
+    "summarise-1060fab2d683d2c8.json": "summarise_v1",
+    "summarise-2922b6579dd4b4db.json": "summarise_v1",
+    "summarise-2eff0a45181ecbdf.json": "summarise_v1",
+    "summarise-3139c4b9d3f5e951.json": "summarise_v1",
+    "summarise-6848d933f44c4a83.json": "summarise_v1",
+    "summarise-7568e0f0176c73de.json": "summarise_v1"
+  },
+  "cost_usd": 0.022577565,
+  "complete": true,
+  "page_windows": 3534,
+  "heldout_dropped": 5
+}
