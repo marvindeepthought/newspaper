@@ -2,4 +2,8 @@
 
 E2's contract lives in `split` (the held-out split) and `leak` (the guard that
 keeps held-out stories out of prompts and fixtures).
+
+E1a's contract: `scoring` (the scoring eval runner, 3 reps), `pages` (blurbs fetched at run time,
+cached only in the run's artifact folder), `bars` (the bars file, `pipeline/eval/bars.yaml`) and
+`__main__` (`python -m pipeline.eval score`). pipeline/README.md, "Scoring eval (E1a)".
 """
