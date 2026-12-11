@@ -106,6 +106,25 @@ The workflow copies `summary.txt` to the run's summary page, which GitHub's fail
 - From 07:11 IST: also exit 1 with `missing-edition <date>` if the edition is not live, meaning the URL doesn't return a JSON edition whose `edition_date` is today.
 - Otherwise exit 0 with `ok <date>`. It prints one line on stdout either way.
 
+## Data-branch writer
+
+🆕 `python -m pipeline.datawriter --data <checkout> --artifacts <dir> --message <msg>` (issue P8b; contract in `pipeline/datawriter.py`, **option A, confirmed by the owner's card, 11 Dec**): the daily job's last step commits the run's files in the `data` checkout and pushes them to `data`, never with `--force` and never rewriting history.
+
+- `--data <checkout>`: the `data` branch's work tree (`./data/`); the branch must be `data`. `--artifacts <dir>`: the artifact root (`artifacts/`, laid out `<date>/v<n>/full_text.json`), read only.
+- Paths it may commit (fail closed): `editions/<date>.v<n>.json`, `runs/feed-health.json`, and under `runs/<date>/v<n>/` only `state/{fetch,cluster,select}.json`, `score.jsonl`, `summary.jsonl`, `log.jsonl`, `cost.jsonl`, `edition.json` and `summary.txt`. Dates and versions use ASCII digits 0-9 only. Never `artifacts/`, `full_text.json`, symlinks, or a file over 5 MiB.
+- Option A change rules: editions and state files are new files only; the four `.jsonl` files only grow (the committed bytes are an exact prefix of the new ones); exactly `runs/feed-health.json` and a run's `summary.txt` and `edition.json` may be replaced. Every other change to a committed file, and every deletion, is refused.
+- Article text: a file holding a verbatim run of 20 or more words (whitespace normalised) from a fetched page in the run's `full_text.json` (`from_rss` false) is refused; runs also found in RSS text are not. When a run has no `full_text.json`, its pre-full_text files (`state/{fetch,cluster,select}.json`, `score.jsonl`, `cost.jsonl`, `log.jsonl`, `summary.txt`) and `runs/feed-health.json` are still committed, so a crash in full text keeps its state and spend; but if the run shows any sign of having passed full text (its `summary.jsonl`, `edition.json` or `editions/<date>.v<n>.json`, changed, in the work tree or committed), every changed file of that run except its `cost.jsonl` is refused (exit 4). A no-artifact run's `cost.jsonl` must be, line by line, a strict meter `CostRow` (else exit 4, nothing committed). Cost salvage: when every other check passes and the only refusals are these, the valid `cost.jsonl` files are committed and pushed alone, the other files stay in the work tree, and the writer exits 4 naming what it pushed, so no spend goes unrecorded. A salvage push that loses a race is retried like any other (below), and the files left in the work tree keep their bytes and status, unstaged; after 4 lost pushes it exits 5, those files still untouched.
+- Push races: fetch, rebase the local commit (`--autostash`, so files left in the work tree don't block it), re-check, push again; 3 retries, never forced. A path the other run changed that also differs in the work tree from the local commit (modified, untracked or ignored) is refused before the rebase (exit 3), and the work tree is left as it was.
+
+| Exit | When |
+| --- | --- |
+| 0 | pushed, or nothing to commit |
+| 2 | bad arguments, or not a `data` checkout |
+| 3 | a refused path or change, or a rebase conflict; nothing pushed (a local commit exists only after a rebase conflict) |
+| 4 | article text found, or the check couldn't run; nothing pushed (a local commit exists only when the re-check after a rebase failed), except cost salvage, which pushes the salvaged `cost.jsonl` files first |
+| 5 | push failed after 3 retries |
+| 1 | anything else |
+
 ## Deploy workflows (issue O4) 🆕
 
 🆕 Step-0 contract for `deploy-app.yml` and `preview.yml` (TDD §3, §6, §9, §13; decisions.md 10 Dec: workflows call `python -m pipeline.deploy`, wrangler pinned through npx, the whole deploy refused if a newest edition is invalid). The workflow files themselves land in O4's step 3 under `approved-by-owner` (`.github/` is protected, G4). The helpers are `pipeline/preview.py` (stub until step 3; its docstring is the unit contract).
