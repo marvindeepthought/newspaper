@@ -86,7 +86,8 @@ How it works (the contract pipeline/tests/test_deploy.py is written from):
 
 - **Owner step, once, before the first real upload** (the project is a new service and host, gate G7;
   agents never create it). In the Cloudflare dashboard: Workers & Pages, Create, Pages, "Use
-  direct upload", project name as chosen on his card (Cloudflare picks the `<subdomain>.pages.dev` address from it: `newspaper` became `newspaper-6e7`),
+  direct upload", project name as chosen on his card (Cloudflare picks the `<subdomain>.pages.dev`
+  address from it: `newspaper` became `newspaper-6e7`),
   production branch `main`; upload nothing (cancel after naming, or upload any placeholder
   folder). Then add `CLOUDFLARE_API_TOKEN` (Account, Cloudflare Pages, Edit) and
   `CLOUDFLARE_ACCOUNT_ID` as repo secrets if `secrets-check.yml` says they are missing. This
