@@ -60,7 +60,7 @@ RESULT_NAME = f"summaries-heldout-{MODEL}-{PROMPT}-{syn.NOW_STAMP}.json"
 
 SOURCE_MARK = "vellichorsourcemark"  # only in page text (the source)
 SUMMARY_MARK = "brindlesummarymark"  # only in summaries
-CLAIM_MARK = "quorlclaimmark"  # only in judge claims
+CLAIM_MARK = "quorlclaimmark"  # only in judge claims and the flawed summary words they quote verbatim
 
 USAGE = {"input_tokens": 100, "output_tokens": 50, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0}
 
@@ -114,9 +114,9 @@ CLEAN = (f"{SUMMARY_MARK} the quillmoor lantern council will light 42 lanterns a
 VARIANTS = {
     "clean": CLEAN,
     "number": CLEAN.replace("42 lanterns", "97 lanterns"),  # 97 is nowhere in the source
-    "negation": CLEAN.replace("did not approve a new tax", "approved a new tax"),
+    "negation": CLEAN.replace("did not approve a new tax", f"{CLAIM_MARK} approved a new tax"),
     "caveat": CLEAN.replace("officials said the plan may still change if the weather turns.",
-                            "officials said the plan is settled for the season."),
+                            f"officials said {CLAIM_MARK} the plan is settled for the season."),
 }
 for _name, _text in VARIANTS.items():
     assert summarise.SUMMARY_MIN_WORDS <= summarise.words(_text) <= summarise.SUMMARY_MAX_WORDS, _name
@@ -598,7 +598,7 @@ def test_judge_summary_is_one_metered_judge_call(tmp_path: Path):
     replies = tmp_path / "replies"
     _write_judge_file(replies, "sid0", json.dumps(verdict_obj([CAVEAT])))
     m, out = make_meter(tmp_path, replies)
-    v = judge.judge_summary(m, Summary(story_id="sid0", headline=HEADLINE, summary=CLEAN, why=WHY),
+    v = judge.judge_summary(m, Summary(story_id="sid0", headline=HEADLINE, summary=VARIANTS["caveat"], why=WHY),
                             make_body("sid0", source_text("unit")), SYN_PROMPT, llm.load_schema(judge.REPLY_SCHEMA))
     assert v is not None and v.story_id == "sid0" and v.faithfulness == "minor"
     rows = syn.cost_rows(out)
@@ -1190,3 +1190,197 @@ def test_reading_major_flipped_negation_counts_as_an_invented_fact_and_fails_the
     b = bar(result, "invented_facts_max")
     assert (b["bar"], b["value"], b["status"]) == (0, 1, "fail")
     assert "invented_facts_max" in stdout
+
+
+# --- fix round 1: a claim must quote the summary field it names, verbatim -----------------------------
+#
+# Contract (pipeline/README.md, "Reply", fix round): `parse_reply(reply, story_id, schema, *, summary=None)`
+# refuses an issue whose `claim` is not an exact substring (case, punctuation and whitespace) of the
+# summary field it names; a null `why` holds no claim; the refusal never quotes the claim.
+# `judge_summary` and the runner always pass the summary.
+
+QUOTED = Summary(story_id="sid0", headline=f"{CLAIM_MARK} lanterns lit at the quillmoor fair",
+                 summary=f"the council said {CLAIM_MARK} approved a new tax for the fair, officials said.",
+                 why=f"it shapes {CLAIM_MARK} winter evenings near the old mill.")
+NO_WHY = Summary(story_id="sid0", headline=QUOTED.headline, summary=QUOTED.summary, why=None)
+SOURCE_ONLY_CLAIM = f"{SOURCE_MARK} unit the quillmoor lantern council said"  # words of the source, not the summary
+
+
+def _reply_with(*issues: Mapping[str, str]) -> dict[str, object]:
+    return api_reply(json.dumps(verdict_obj(issues)))
+
+
+def _parse_quoted(reply: Mapping[str, object], summary: Summary) -> judge.Verdict:
+    """`parse_reply` with the contract's new `summary` keyword. Called through `Any` only so mypy stays
+    clean against the step-0 signature; the builder may drop the cast once the keyword exists."""
+    parse: Any = judge.parse_reply
+    return cast("judge.Verdict", parse(reply, "sid0", llm.load_schema(judge.REPLY_SCHEMA), summary=summary))
+
+
+@pytest.mark.parametrize(("fld", "claim"), [
+    ("headline", f"{CLAIM_MARK} lanterns lit"),
+    ("summary", f"{CLAIM_MARK} approved a new tax for the fair"),
+    ("why", f"{CLAIM_MARK} winter evenings"),
+    ("summary", QUOTED.summary),  # the whole field is a substring of itself
+])
+def test_fix_judge_parse_reply_accepts_a_claim_quoted_verbatim_from_the_field_it_names(fld: str, claim: str):
+    v = _parse_quoted(_reply_with(issue("faithfulness", "flipped_negation", "major", claim, fld)), QUOTED)
+    assert [(i.item, i.kind, i.severity, i.field, i.claim) for i in v.issues] == [
+        ("faithfulness", "flipped_negation", "major", fld, claim)]
+
+
+UNQUOTED = {
+    "claim_is_source_text": ("summary", SOURCE_ONLY_CLAIM, QUOTED),
+    "claim_is_the_judges_own_words": ("summary", f"{CLAIM_MARK} the council raised taxes", QUOTED),
+    "claim_is_from_another_field": ("headline", f"{CLAIM_MARK} approved a new tax for the fair", QUOTED),
+    "claim_has_changed_whitespace": ("summary", f"{CLAIM_MARK} approved  a new tax for the fair", QUOTED),
+    "claim_has_a_newline_for_a_space": ("summary", f"{CLAIM_MARK} approved a new\ntax for the fair", QUOTED),
+    "claim_has_a_trailing_space": ("summary", f"{CLAIM_MARK} approved a new tax for the fair, officials said. ",
+                                   QUOTED),
+    "claim_has_changed_case": ("summary", f"{CLAIM_MARK} Approved a new tax for the fair", QUOTED),
+    "claim_in_a_null_why": ("why", f"{CLAIM_MARK} winter evenings", NO_WHY),
+}
+
+
+@pytest.mark.parametrize("case", sorted(UNQUOTED))
+def test_fix_judge_parse_reply_refuses_a_claim_not_verbatim_in_its_field_without_quoting_it(case: str):
+    fld, claim, summary = UNQUOTED[case]
+    with pytest.raises(judge.JudgeReplyError) as info:
+        _parse_quoted(_reply_with(issue("faithfulness", "flipped_negation", "major", claim, fld)), summary)
+    message = str(info.value)
+    assert claim.strip() not in message
+    for mark in (CLAIM_MARK, SOURCE_MARK, "quillmoor", "lantern council"):
+        assert mark not in message, f"the refusal quotes the claim: {mark!r}"
+
+
+def test_fix_judge_parse_reply_verbatim_rule_checks_every_issue():
+    good = issue("faithfulness", "flipped_negation", "major", f"{CLAIM_MARK} approved a new tax for the fair")
+    bad = issue("groundedness", "invented_fact", "major", SOURCE_ONLY_CLAIM)
+    with pytest.raises(judge.JudgeReplyError) as info:
+        _parse_quoted(_reply_with(good, bad), QUOTED)
+    assert SOURCE_MARK not in str(info.value)
+
+
+def test_fix_judge_summary_refuses_a_claim_not_in_the_summary_retries_once_and_is_unjudged(tmp_path: Path):
+    replies = tmp_path / "replies"
+    _write_judge_file(replies, "sid0", json.dumps(verdict_obj([issue("groundedness", "invented_fact", "major",
+                                                                    SOURCE_ONLY_CLAIM)])))
+    m, out = make_meter(tmp_path, replies)
+    v = judge.judge_summary(m, Summary(story_id="sid0", headline=HEADLINE, summary=CLEAN, why=WHY),
+                            make_body("sid0", source_text("unit")), SYN_PROMPT, llm.load_schema(judge.REPLY_SCHEMA))
+    assert v is None
+    assert [r["stage"] for r in syn.cost_rows(out)] == ["judge", "judge"]
+
+
+def test_fix_cli_claim_of_source_text_leaves_the_summary_unjudged_and_out_of_judge_jsonl(tmp_path: Path, capsys,
+                                                                                         caplog):
+    caplog.set_level(logging.DEBUG)
+    sc = build(tmp_path, 2)
+    a, b_ = sc.usable(sc.heldout)
+    sc.write_clean([a])
+    sc.write_summarise(b_)
+    sc.write_judge(b_, [issue("groundedness", "invented_fact", "major", f"{SOURCE_MARK} {b_} the quillmoor lantern "
+                                                                      "council said that 42 lanterns")])
+    _code, stdout = run_cli(sc, capsys)
+    _path, result = syn.read_result(sc.results)
+    assert result["unjudged"] == [sc.sid(b_)]
+    assert result["counts"]["judged"] == 1 and result["counts"]["unjudged"] == 1
+    judged = {json.loads(x)["story_id"] for x in (sc.out / "judge.jsonl").read_text(encoding="utf-8").splitlines()
+              if x.strip()}
+    assert judged == {sc.sid(a)}
+    holders = syn.files_containing(sc.root, SOURCE_MARK, skip=[sc.pages, sc.replies])
+    assert holders == [sc.artifacts / faithfulness.TEXTS_FILE], f"source text outside the cache: {holders}"
+    assert SOURCE_MARK not in stdout and SOURCE_MARK not in caplog.text
+
+
+# --- fix round 1: resume only into an --out folder of the same summary model and prompts -------------
+#
+# Contract (pipeline/README.md, "Resume only into a matching `--out`"): the folder's earlier calls are
+# the rows of `<out>/cost.jsonl`. A `summarise` row with another model or prompt_version, or a `judge`
+# row with another prompt_version, makes the run exit 3 before anything is requested, with every file
+# under --out left byte for byte and no result written. Matching values resume as today.
+
+OTHER_MODEL = "claude-sonnet-5-5"  # priced in config/prices.toml, so only the resume rule can refuse it
+
+
+def _snapshot(folder: Path) -> dict[str, bytes]:
+    return {str(p.relative_to(folder)): p.read_bytes() for p in sorted(folder.rglob("*")) if p.is_file()}
+
+
+def _first_run(sc: Scenario, capsys: pytest.CaptureFixture[str]) -> None:
+    sc.write_clean(sc.usable(sc.heldout))
+    run_cli(sc, capsys)
+    path, _result = syn.read_result(sc.results)
+    path.unlink()  # so a second run's result name can never clash with the first's (another exit-3 reason)
+    for name in ("summary.jsonl", "judge.jsonl", "cost.jsonl"):
+        assert (sc.out / name).is_file(), f"the first run left no {name}"
+
+
+def _rewrite_cost_rows(sc: Scenario, stage: str, key: str, value: str) -> None:
+    path = sc.out / "cost.jsonl"
+    rows = [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x.strip()]
+    assert any(r["stage"] == stage for r in rows)
+    for r in rows:
+        if r["stage"] == stage:
+            r[key] = value
+    path.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+
+
+def _write_replies_for(sc: Scenario, model: str) -> None:
+    """Fresh summarise and judge recordings, so today's code would happily run and mix the two runs."""
+    for name in sc.usable(sc.heldout):
+        data = recorded_file(json.dumps(summary_obj("number")), model=model, prompt=PROMPT,
+                             request_id=f"req_synthetic_sum2_{name}")
+        (sc.replies / f"summarise-{sc.sid(name)}.json").write_text(json.dumps(data), encoding="utf-8")
+        sc.write_judge(name, [CAVEAT])
+
+
+def _assert_refused_untouched(sc: Scenario, before: dict[str, bytes], code: int, stdout: str, dump: Path) -> None:
+    assert code == faithfulness.EXIT_BAD_INPUT == 3
+    assert stdout.startswith("error:")
+    assert _snapshot(sc.out) == before, "a refused resume changed files under --out"
+    assert list(sc.results.glob("*.json")) == []
+    assert not dump.exists() or not any(dump.rglob("*")), "a refused resume built a request"
+
+
+def test_fix_resume_into_out_of_another_summary_model_is_bad_input_and_requests_nothing(tmp_path: Path, capsys):
+    sc = build(tmp_path, 3)
+    _first_run(sc, capsys)
+    _write_replies_for(sc, OTHER_MODEL)
+    before = _snapshot(sc.out)
+    dump = tmp_path / "dumps"
+    code = main(_set("--model", OTHER_MODEL)(sc.argv("--dump-requests", str(dump))))
+    _assert_refused_untouched(sc, before, code, capsys.readouterr().out, dump)
+
+
+EARLIER_RUN = {
+    "summary_model": ("summarise", "model", OTHER_MODEL),
+    "summary_prompt": ("summarise", "prompt_version", "summarise_v0"),
+    "judge_prompt": ("judge", "prompt_version", "judge_v0"),
+}
+
+
+@pytest.mark.parametrize("case", sorted(EARLIER_RUN))
+def test_fix_resume_into_out_whose_earlier_run_differs_is_bad_input_and_mixes_nothing(tmp_path: Path, capsys,
+                                                                                       case: str):
+    stage, key, value = EARLIER_RUN[case]
+    sc = build(tmp_path, 3)
+    _first_run(sc, capsys)
+    _rewrite_cost_rows(sc, stage, key, value)  # the folder now records an earlier run of another model or prompt
+    _write_replies_for(sc, MODEL)
+    before = _snapshot(sc.out)
+    dump = tmp_path / "dumps"
+    code, stdout = run_cli(sc, capsys, "--dump-requests", str(dump))
+    _assert_refused_untouched(sc, before, code, stdout, dump)
+
+
+def test_fix_resume_with_the_same_explicit_values_still_resumes_at_no_cost(tmp_path: Path, capsys):
+    """Guard (passes today): matching values, spelled out, resume as before."""
+    sc = build(tmp_path, 3)
+    _first_run(sc, capsys)
+    calls = len(syn.cost_rows(sc.out))
+    for f in sc.replies.glob("*.json"):
+        f.unlink()
+    code, stdout = run_cli(sc, capsys, "--judge-prompt", JUDGE_PROMPT)
+    assert code in (faithfulness.EXIT_PASS, faithfulness.EXIT_BAR_FAILED), stdout
+    assert len(syn.cost_rows(sc.out)) == calls

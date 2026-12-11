@@ -420,7 +420,7 @@ python -m pipeline.eval summaries --now <ts> --out <dir> [--split heldout|dev] [
 | Flag | Meaning |
 | --- | --- |
 | `--now <ts>` | ISO time with offset. Names the result file (its UTC minute). |
-| `--out <dir>` | Eval folder: `summary.jsonl`, `log.jsonl`, `checks.jsonl`, `judge.jsonl` and one `cost.jsonl` for the whole eval (one $1 run cap covers summarising and judging). Resumed on a restart. Month cap: `<out>/../../` plus each `--month-costs`, as O5. In dev-run: `dev/evals/<date>/<run id>/`. |
+| `--out <dir>` | Eval folder: `summary.jsonl`, `log.jsonl`, `checks.jsonl`, `judge.jsonl` and one `cost.jsonl` for the whole eval (one $1 run cap covers summarising and judging). Resumed on a restart, 🆕 only with the same summary model, summary prompt and judge prompt (exit 3 otherwise; below). Month cap: `<out>/../../` plus each `--month-costs`, as O5. In dev-run: `dev/evals/<date>/<run id>/`. |
 | `--split` | `heldout` (default) or `dev`, through `split.halves`, as E1a. Only `heldout` sets `gate: true`. |
 | `--model`, `--prompt` | The summary model and prompt under test. Defaults: `pipeline.llm.MODEL` and `pipeline.summarise.PROMPT_VERSION`. E4 passes Haiku 5.5 and Sonnet 5.5. The judge model is fixed (below). |
 | `--judge-prompt` | The judge rubric version, a file `pipeline/eval/<version>.md`. Default `judge.PROMPT_VERSION` (`judge_v1`). |
@@ -438,10 +438,12 @@ Exit codes, as for `score`:
 | 0 | every `summaries` bar passes |
 | 8 | the result is written and a bar fails |
 | 2 | the meter refused a call (cost cap); no result is written |
-| 3 | bad input, and nothing is requested: labels, manifest or bars broken; a `--now` without an offset; a model with no price; a summarise or judge prompt version with no file; a result file that already exists; a refused artifacts folder; `--replies` without `--pages`; or `--limit` under 1 |
+| 3 | bad input, and nothing is requested: labels, manifest or bars broken; a `--now` without an offset; a model with no price; a summarise or judge prompt version with no file; a result file that already exists; a refused artifacts folder; `--replies` without `--pages`; `--limit` under 1; or 🆕 an `--out` folder from an earlier run with another summary model, summary prompt or judge prompt (below) |
 | 1 | anything else, including a missing recorded reply |
 
 The command prints one line on stdout: `pass <path>`, `fail <path>: <bar keys>` or `error: ...`.
+
+🆕 **Resume only into a matching `--out`.** Before any page is fetched or any model is called, the runner reads `<out>/cost.jsonl`, the record of every call made into that folder. If any `summarise` row's `model` or `prompt_version` differs from `--model`/`--prompt`, or any `judge` row's `prompt_version` differs from `--judge-prompt` (or its `model` from `judge.MODEL`), the run stops with exit 3 and `error: ...` naming which of the three differs. Nothing under `--out` is written, appended or rewritten (`summary.jsonl`, `judge.jsonl`, `checks.jsonl`, `log.jsonl` and `cost.jsonl` stay byte for byte), nothing is requested, and no result is written, so the lines of two runs are never mixed. A folder with no `cost.jsonl`, or whose rows all match, resumes as before. Use a new `--out` for another model or prompt.
 
 ### Inputs: which summaries, and where the source text comes from
 
@@ -496,7 +498,8 @@ Over the summary's headline, summary and why, against `Body.text`:
   Groundedness kinds are `invented_fact`, `wrong_detail` and `outside_knowledge`. Faithfulness kinds are `flipped_negation`, `false_certainty`, `dropped_caveat`, `dropped_side` and `misattribution`. `other` is allowed under either item. Checked in code after the schema:
   - an issue's `kind` must belong to its `item`;
   - each item's grade must agree with its issues: `fail` if and only if it has a major issue, `minor` if and only if it has only minor ones, `pass` if and only if it has none;
-  - `claim` has at most 30 words.
+  - `claim` has at most 30 words;
+  - 🆕 `claim` is a verbatim substring of the summary field its `field` names (`headline`, `summary` or `why`; a null `why` holds no claim). The match is exact: case, punctuation and whitespace as the summary wrote them, with no trimming, folding or normalising. So the judge can never write source text, or any words of its own, into `judge.jsonl`. `parse_reply(reply, story_id, schema, *, summary=None)` takes the judged `Summary` as a keyword argument; `judge_summary` and the runner always pass it. Without it only the rules above this one are checked (unit tests of the schema and grade rules). The refusal names the issue's index and field, never the claim.
 
   A reply that breaks any of these is a `JudgeReplyError`. There is no free-text explanation field, so no judge output can quote the source at length.
 - **Failures:** retried once under the same reply name (the summarise rule), then the summary is **unjudged**. It is counted and is not in `n`. `MeterError` and a missing recording stop the eval, as in summarise.
@@ -554,7 +557,7 @@ Estimated cost [guess, about 5K input tokens a story]: the Haiku summaries are a
 
 ### Where the tests live
 
-- `pipeline/tests/test_eval_faithfulness.py` (step 1, test author, from this contract): criterion 1 through the CLI offline. Synthetic labels and `.test` pages come from `pipeline/tests/eval_synthetic.py` helpers, and hand-written `summarise-*`/`judge-*` replies sit in the test's tmp folder. A planted unsupported number gives `unsupported_numbers` 1 and its bar fails. A judge reply with a major `flipped_negation` gives `invented_facts` 1. A judge reply with a `dropped_caveat` gives `minor_issues` 1 and `by_kind.dropped_caveat` 1. The same file covers exit codes, no source text under `--out`, the result file, missing labels, unjudged summaries, and `cost.by_stage`. Criterion 2 is a check that `pipeline/eval/judge_v1.md` exists and is non-empty, and that `build_request` sends it as the system prompt.
+- `pipeline/tests/test_eval_faithfulness.py` (step 1, test author, from this contract): criterion 1 through the CLI offline. Synthetic labels and `.test` pages come from `pipeline/tests/eval_synthetic.py` helpers, and hand-written `summarise-*`/`judge-*` replies sit in the test's tmp folder. A planted unsupported number gives `unsupported_numbers` 1 and its bar fails. A judge reply with a major `flipped_negation` gives `invented_facts` 1. A judge reply with a `dropped_caveat` gives `minor_issues` 1 and `by_kind.dropped_caveat` 1. The same file covers exit codes, no source text under `--out`, 🆕 the verbatim-claim rule and the refused resume into another run's `--out`, the result file, missing labels, unjudged summaries, and `cost.by_stage`. Criterion 2 is a check that `pipeline/eval/judge_v1.md` exists and is non-empty, and that `build_request` sends it as the system prompt.
 - `pipeline/tests/test_eval_faithfulness_builder.py` (step 3, builder): unit tests of `code_check`'s word rules, `judge.parse_reply`'s consistency rules, `judge.count`, `bars.check_summaries`, the texts cache, online fetching through the getter seam, and `summarise`'s new `model`/`prompt_version` arguments.
 - Nothing goes in `tests/acceptance/` or `ops/` (both protected). No real label, id, URL or title appears in `pipeline/tests` (E2's leak guard).
 
