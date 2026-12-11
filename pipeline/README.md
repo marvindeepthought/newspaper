@@ -227,3 +227,107 @@ Never uploaded: fetched article text (`artifacts/`), `--dump-requests` output, t
 **Never deploys:** no `python -m pipeline.deploy`, no `wrangler`, no Cloudflare secret or host, no `git push`, no write permission. The edition goes only into the `dev-run-<n>` artifact.
 
 **Month cap:** month = the `data` branch's prod rows + earlier dev runs' `dev-cost-*` artifacts + this run's rows, by UTC month, against $15 (pipeline/devcost.py). 🆕 Before the `data` branch exists there are no prod rows to count, so the month is dev rows only. 🆕 `devcost fetch` lists dev runs created from 31 days before the first of the UTC month (`LOOKBACK`), so a run created last month and re-run this month is counted (GitHub allows a re-run up to 30 days after the run \[guess, see docs/known-limits.md]); rows outside the month still drop by their own `at`. The same `devcost fetch` step and `--month-costs dev-costs/` go into `daily.yml` (O2), with `actions: read`.
+
+## Daily workflow (`daily.yml`), issue O2
+
+🆕 Step-0 contract for `.github/workflows/daily.yml` (TDD §2, §6, §9, §10, §11, §13, §14; decisions.md: the `data` branch writer's option A and `python -m pipeline.deploy`, 10-11 Dec; issue O2, including the 11 Dec post-merge rollback check). The workflow file lands in O2's step 3 under the owner's `approved-by-owner` label (`.github/` is protected, gates.md G4). New Python is `pipeline/daily.py` (stub until step 3; its docstring is the unit contract). The workflow's checks live in `tests/workflows/test_daily.py`, which reads the file as text like `test_dev_run.py` and fails (never skips) while it is missing.
+
+### Triggers
+
+| Event | Value | Runs |
+| --- | --- | --- |
+| `schedule` | two entries, `cron: "7 5 * * *"` and `cron: "7 6 * * *"`, each with `timezone: Asia/Kolkata` | `build` and `publish`, only when the repo variable `DAILY_LIVE` is `true` (below); otherwise every job is skipped and the run is green |
+| `workflow_dispatch` | input `mode`, choice `dry-run` (default), `run`, `rerun`; input `from`, choice `""` (default) or a stage name, used only with `rerun` | `dry-run`: the `dry-run` job only. `run` / `rerun`: `build` and `publish`, on `main` only |
+| `pull_request` | `branches: [main]`, `paths: [".github/workflows/daily.yml", "pipeline/**", "config/**", "app/**", "requirements-ci.txt"]` | the `dry-run` job only |
+
+Never `push`, `workflow_run`, `pull_request_target`, issue or comment events (TDD §9). No input reaches a `run:` script through `${{ }}`; inputs, outputs and variables go through `env:`.
+
+**`DAILY_LIVE` switch.** `daily.yml` stays off for real editions until E4 passes (Locked 8 Dec), but a schedule is live the moment the file reaches `main`. So `build` and `publish` run only when `vars.DAILY_LIVE == 'true'`, a repo variable the owner sets after E4 (G5/G10; his click, not an agent's). Scheduled runs before that are skipped silently. A dispatch with `mode` `run` or `rerun` while it is not `true` fails in `publish`'s first step with `DAILY_LIVE is not true: daily.yml is off for real editions until E4 passes`, before anything else runs.
+
+### Jobs
+
+Top-level `permissions: contents: read`. Actions pinned to commit SHAs as in `dev-run.yml`; `setup-python` 3.12, `setup-node` 22; every checkout `persist-credentials: false`.
+
+1. **`build`** (no secrets, no environment, timeout 15 minutes, `runs-on: ${{ vars.NEWS_RUNNER || 'ubuntu-latest' }}`; `if:` the same condition as `publish`). Fails first if `vars.PAGES_PROJECT` is empty (`PAGES_PROJECT is not set`), then checks out `main` at the run's SHA, `cd app && npm ci && npm run build`, uploads `app/dist` as artifact `app-dist` (1 day, `if-no-files-found: error`). Same reason as `deploy-app.yml`: npm never runs in a job that holds a secret.
+2. **`publish`** (`needs: build`; `environment: production`; `timeout-minutes: 45`; `runs-on: ${{ vars.NEWS_RUNNER || 'ubuntu-latest' }}`; `permissions: contents: write, actions: read`; job-level `concurrency: group: pages-production, cancel-in-progress: false`). `if:` `github.ref == 'refs/heads/main' && ((github.event_name == 'schedule' && vars.DAILY_LIVE == 'true') || (github.event_name == 'workflow_dispatch' && inputs.mode != 'dry-run'))`. No npm, npx, yarn or pnpm command and no cache of any kind (it holds the live key and the Cloudflare token).
+3. **`dry-run`** (no secrets, no environment, `contents: read`, timeout 30 minutes, always `runs-on: ubuntu-latest` because it runs PR code; `if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'dry-run')`). **No `concurrency:` block**, so a PR push can never queue in `pages-production` and cancel a pending 5:07 run.
+
+**Concurrency.** `pages-production` is set on `publish` only, the job that runs the pipeline and deploys, so two runs never overlap and a publish never races `deploy-app.yml` (TDD §6). It can't be workflow-level, because the dry-run job would then join the group. Every `concurrency:` block in the file is `pages-production` with `cancel-in-progress: false` (O4's `test_o4_check_deploy_app_group_matches_daily_when_daily_exists` checks this).
+
+### `publish` steps, in order
+
+1. **Gate.** Fail with the `DAILY_LIVE` message above if `vars.DAILY_LIVE` isn't `true` (reached only by a dispatch); fail with `PAGES_PROJECT is not set` if that is empty.
+2. Check out `main` at the run's SHA.
+3. **Probe the `data` branch** (`id: data`), as in `dev-run.yml`: `git ls-remote --exit-code --heads origin data`; exit 0 → `present=true`, exit 2 → `present=false`, any other exit fails the job.
+4. **Create the `data` branch if it is missing** (only `if: steps.data.outputs.present == 'false'`; see "Creating the `data` branch" below; **pending the owner's choice**). In a fresh folder `data/`: `git init -b data`, an empty root commit (`git commit --allow-empty -m "data: orphan root (issue O2)"`, author `github-actions[bot]`), push `HEAD:refs/heads/data` without `--force` using `GITHUB_TOKEN` (env on this step only). A push that loses a race (another run created it) fails the job; the next run finds the branch.
+5. Check out `data` at `./data/` (`ref: data`, `fetch-depth: 0` so the writer can rebase, `persist-credentials: false`), when it was present; after step 4 the folder is already a clone. Set `user.name` `github-actions[bot]` and `user.email` `41898282+github-actions[bot]@users.noreply.github.com` in `data/`.
+6. `setup-python` 3.12 (no `cache:`), `pip install --require-hashes -r requirements-ci.txt`; `setup-node` 22 (no `cache:`), for the wrangler that `pipeline.deploy` runs.
+7. **Plan** (`id: plan`): `now` is the job's start in IST (`TZ=Asia/Kolkata date --iso-8601=seconds`); then
+   `python -m pipeline.daily plan --now "$NOW" --data data --site "$SITE" [--rerun]` with `SITE=https://newspaper-6e7.pages.dev` (literal, Locked 11 Dec) and `--rerun` only when `inputs.mode == 'rerun'`. It prints `key=value` lines that go to `$GITHUB_OUTPUT`: `action` (`run` or `skip`), `date`, `out` and `reason` (rules in `pipeline/daily.py`). **The 6:07 rule:** a run without `--rerun` (both schedules and a dispatched `run`) whose date's edition is live, meaning `<site>/editions/<date>.json` returns JSON with that `edition_date` (`pipeline.watchdog.edition_live`), gets `action=skip`, and every later step is skipped except the summary, which writes `skipped: edition <date> already live`. The job is green. A failed or slow live check counts as not live, so the run goes ahead; resume makes that cheap (no model call after publish).
+8. **Download the app** artifact `app-dist` to `app/dist`.
+9. **Dev costs** (`if: steps.plan.outputs.action == 'run'`): `python -m pipeline.devcost fetch --now "$NOW" --out dev-costs/` with env `GITHUB_TOKEN` and `GITHUB_REPOSITORY` (docs/known-limits.md, O5 note). A failure here fails the job before any model call: the month cap can't be checked without it.
+10. **Run** (`id: run`, `if: steps.plan.outputs.action == 'run'`, step `timeout-minutes: 35`): env `ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}` on **this step only**;
+
+        python -m pipeline run --now "$NOW" --out "$OUT" --feeds feeds/ --editions data/editions/ \
+            --health data/runs/feed-health.json --month-costs dev-costs/ [--rerun [--from "$FROM"]]
+
+    The script records the exit code in output `code` and always exits 0, so the steps below decide the job's result. Resume (TDD §6): `$OUT` is the newest existing `data/runs/<date>/v<n>/` (or `v1/` when none exists), so the 6:07 retry or a crashed run's retry continues in the same folder from the state the 5:07 run committed, paying only for calls not yet made. The run's own `<out>/../../` (`data/runs/`) gives the month's prod rows; `dev-costs/` the dev rows. The step's 35-minute limit leaves 10 of the job's 45 for the commit, the deploy and the uploads; a step that times out is a failed step, and the `if: always()` steps below still run.
+11. **Upload the article text** (`if: always()`): `actions/upload-artifact`, name `full-text-${{ github.run_attempt }}`, path `artifacts/`, `retention-days: 3`, `if-no-files-found: ignore`. This is the only place fetched article text leaves the runner. Never into git, never into the step summary.
+12. **Commit to the `data` branch** (`if: always()` and `data/` is a checkout of `data`, i.e. step 4 or 5 succeeded; `id: commit`): writes the token into `data/`'s git config as an `http.https://github.com/.extraheader` from env `GITHUB_TOKEN` (this step only, so the token is never on disk while the model runs), then
+
+        python -m pipeline.datawriter --data data --artifacts artifacts \
+            --message "run <date> <out> (<event>, run <run_id>/<attempt>)"
+
+    It commits state, `score.jsonl`, `summary.jsonl`, `log.jsonl`, `cost.jsonl`, `edition.json`, `summary.txt`, `runs/feed-health.json` and the edition file, whatever the run's result (failed, cancelled, timed out), so no spend goes unrecorded (TDD §6). Exit 0 continues. Exit 4 with cost salvage (only `cost.jsonl` pushed) and every other non-zero exit fail the job **after** the steps below that are `if: always()`; the deploy is skipped when this step failed.
+13. **Deploy** (`if: steps.run.outputs.code` is `0`, `5` or `6` (published) `&& steps.commit.outcome == 'success'`): the only step with `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` (repo secrets, step `env:` only);
+
+        python -m pipeline.deploy --app-dist app/dist --editions data/editions \
+            --out "$RUNNER_TEMP/site" --project "$PAGES_PROJECT" --branch main --production
+
+    Commit before deploy, as TDD §10 says: a failed deploy leaves the edition committed, and the next run (6:07 or a dispatched `run`) resumes after publish with no model call and only redeploys. Never `--allow-no-editions`.
+14. **Summary** (`if: always()`): `summary.txt` of the run (or the skip line, or `no summary.txt`) and the deploy URL to `$GITHUB_STEP_SUMMARY`; this is the page GitHub's failure email links to (TDD §11).
+15. **Result** (`if: always()`): exits with the run's code when it is non-zero (1 to 6, so thin, source-down and cost-cap alerts email the owner after the edition is live), else fails if the commit or deploy step failed, else 0.
+
+### `dry-run` steps
+
+The same sequence on recorded replies, with no key, no network beyond package installs, no deploy and no push to this repo:
+
+1. Check out the PR head (or the dispatched ref); `setup-python` 3.12 and `setup-node` 22 (caches allowed: no secrets here); `pip install --require-hashes -r requirements-ci.txt`; `cd app && npm ci && npm run build`.
+2. `python -m pipeline.daily dry-run-fixtures --out "$RUNNER_TEMP/dry"`: writes a synthetic day from `pipeline/daily.py` (made-up words on `news.example.test`, like the acceptance fixtures; never fetched text): `sources.yaml`, `feeds/`, `replies/` (cluster, score, summarise in the "Recorded replies" format), `pages/`, `editions/` (yesterday's edition) and the fixed clock `DRY_RUN_NOW` (`2026-12-11T05:07:00+05:30`) in `now.txt`.
+3. `python -m pipeline.daily dry-run-data --out "$RUNNER_TEMP/dry"`: a local bare repo `origin.git` with an orphan `data` branch (empty root commit) and a clone at `data/` whose `origin` is that bare repo, with yesterday's edition committed. Stands in for the real `data` branch; nothing reaches GitHub.
+4. Plan, as `publish` step 7, with `--site file://<dry>/site/` (empty, so not live).
+5. Run, as step 10, with `--replies`, `--pages`, `--sources` from the fixtures, `--editions <dry>/data/editions/`, `--health <dry>/data/runs/feed-health.json`, no `--month-costs`, and no `ANTHROPIC_API_KEY` in its environment.
+6. Upload the (synthetic) `artifacts/` as `dry-run-full-text-${{ github.run_attempt }}`, 1 day, `if: always()`.
+7. `python -m pipeline.datawriter --data <dry>/data --artifacts artifacts --message ...` (`if: always()`), pushing to the local bare repo.
+8. `python -m pipeline.deploy ... --branch main --production --dry-run`: builds the site, uploads nothing.
+9. Summary and result as `publish` steps 14 and 15. The job passes only when the run exits 0, the writer exits 0 and the site holds `editions/<date>.json`.
+
+### Creating the `data` branch (owner's choice)
+
+The writer exits 5 on an empty remote (docs/known-limits.md), and `deploy-app.yml` and `dev-run.yml` treat a missing branch as "nothing yet". Agents push only to `claude/` branches, so an agent can't create it. Two ways:
+
+- **A (recommended): `publish` creates it** on its first run (step 4): one empty orphan root commit pushed with the job's `GITHUB_TOKEN`, never forced, only from `main` in the `production` environment. No extra owner step; his label on the workflow approves it.
+- **B: he creates it once by hand** before the first run (`git switch --orphan data && git commit --allow-empty -m "data: orphan root" && git push origin data`), and step 4 is replaced by a failure: `no data branch: create it first (pipeline/README.md, Daily workflow)`.
+
+Either way, if a ruleset or branch protection covers `data`, `GITHUB_TOKEN` (`github-actions[bot]`) needs push rights to it, without force-push or deletion. Unverified (agents can't read rulesets).
+
+### Secrets and hosts
+
+- `ANTHROPIC_API_KEY` (the `production` environment's secret, main only): the run step only. `daily.yml` is the only workflow besides `secrets-check.yml` allowed to name it (`ops/guard_cli.py`, `MAY_NAME_LIVE_KEY`). The `dry-run` job names no secret and no environment, so a PR that edits it into the dry-run job still can't read the key (environment limited to `main`).
+- `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`: the deploy step only.
+- `GITHUB_TOKEN`: the devcost step (`actions: read`), the branch-creation step and the commit step (`contents: write`).
+- No new secret, variable or host except **`DAILY_LIVE`** (a repo variable, his to set, G5). Hosts are TDD §13's: feeds and article pages, `api.anthropic.com`, `api.cloudflare.com`, `github.com`, `api.github.com` and GitHub's artifact storage (devcost), `registry.npmjs.org` (wrangler), package indexes, and `newspaper-6e7.pages.dev` for the live check (the site's own host; the watchdog reads it too).
+
+### Where the checks live
+
+- `pipeline/tests/test_daily.py`: unit tests of `pipeline/daily.py` (plan rules, fixtures valid for `pipeline run --replies`).
+- `tests/workflows/test_daily.py`: the criterion checks, reading the file as text: both crons with `timezone: Asia/Kolkata`; `environment: production` on `publish` only; `timeout-minutes: 45` on `publish`; the plan step's skip gating every step after it; the commit step `if: always()` and calling `pipeline.datawriter`; `artifacts/` uploaded only with `retention-days: 3` and never committed; every `concurrency:` block `pages-production`, false; the dry-run job has no secret, no environment, no deploy without `--dry-run`, no `git push`, and runs the same `python -m` commands in the same order as `publish`; `ANTHROPIC_API_KEY` only on the run step; Cloudflare secrets only on the deploy step; no npm in `publish`; the guard's `LIVE_KEY` check passes.
+- Post-merge (his): one dispatch with `mode: dry-run` on `main` completes; after the first two production deploys, the dashboard rollback (Workers & Pages → `newspaper` → Deployments → Rollback to this deployment) restores the earlier deploy, and the result goes in `docs/known-limits.md`.
+
+### Limits (go to `docs/known-limits.md` in step 3)
+
+- **The `timezone:` key is unproven in this repo.** TDD §6 and §14 record it as verified from GitHub's docs (4 Dec); no workflow here uses it yet, and the docs couldn't be re-read on 11 Dec. An unknown key makes GitHub reject the file, which shows on the PR's own run of `daily.yml`. Fallback if it fails: UTC crons `37 23 * * *` and `37 0 * * *` (05:07 and 06:07 IST; IST has no daylight saving).
+- **An app merge during a run can deploy an older app.** `build` runs before `publish` takes the group, so if `deploy-app.yml` deploys a newer app while `publish` waits, the daily deploy ships the app from the run's SHA until the next app merge or the next morning. Rare (merges happen after the 7 AM digest).
+- **The 6:07 retry fetches the article pages again.** The 5:07 run's `full_text.json` is in its own artifact, not on the next runner; pages may have changed, and the writer's verbatim check uses the new text.
+- **The article-text artifact is public for 3 days.** Artifacts in a public repo can be downloaded by any signed-in GitHub user (TDD §6 accepted this).
+- **A newer pending run cancels an older pending one** in `pages-production` (already noted for O4).
