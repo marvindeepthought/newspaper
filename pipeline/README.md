@@ -207,7 +207,7 @@ Secrets, both workflows: `CLOUDFLARE_API_TOKEN` (Account, Cloudflare Pages, Edit
 
 | Input | Type | Meaning |
 | --- | --- | --- |
-| `target` | choice `pipeline` (default) or `eval` | `pipeline`: `python -m pipeline run` on today's live feeds with the test key. `eval`: the E1a harness in `pipeline/eval/` (`python -m pipeline.eval ...`, its CLI is E1a's contract); until E1a merges, `eval` fails at once with exit 1 and no model call. |
+| `target` | choice `pipeline` (default) or `eval` | `pipeline`: `python -m pipeline run` on today's live feeds with the test key. `eval`: 🆕 the E1a scoring eval, `python -m pipeline.eval score` with its defaults, into `dev/evals/<date>/<run id>/` ("Scoring eval (E1a)" below). |
 | `now` | string, optional | `--now` for the run, ISO time with offset; empty means the job's start time in IST. |
 
 **Secrets:** only `secrets.ANTHROPIC_API_KEY_DEV` (the test key, workspace `newspaper-dev`) and `secrets.GITHUB_TOKEN`. No `environment:` (the live key's `production` environment is never named), no `secrets: inherit`, no `toJSON(secrets)`, no Cloudflare secret. `permissions:` exactly `contents: read` and `actions: read` (the second for listing and downloading earlier dev artifacts). Every checkout uses `persist-credentials: false`. How the test key reaches the meter is open (owner's card): the meter reads only the variable `ANTHROPIC_API_KEY`, but the guard fails any workflow other than `daily.yml` and `secrets-check.yml` whose text names `ANTHROPIC_API_KEY` (`ops/guard_cli.py`, `LIVE_KEY`), so `env: ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY_DEV }}` is refused. Recommended: the meter also accepts `ANTHROPIC_API_KEY_DEV` when `ANTHROPIC_API_KEY` is unset (both set → `MeterError`), and dev-run.yml sets only `ANTHROPIC_API_KEY_DEV`.
@@ -227,6 +227,183 @@ Never uploaded: fetched article text (`artifacts/`), `--dump-requests` output, t
 **Never deploys:** no `python -m pipeline.deploy`, no `wrangler`, no Cloudflare secret or host, no `git push`, no write permission. The edition goes only into the `dev-run-<n>` artifact.
 
 **Month cap:** month = the `data` branch's prod rows + earlier dev runs' `dev-cost-*` artifacts + this run's rows, by UTC month, against $15 (pipeline/devcost.py). 🆕 Before the `data` branch exists there are no prod rows to count, so the month is dev rows only. 🆕 `devcost fetch` lists dev runs created from 31 days before the first of the UTC month (`LOOKBACK`), so a run created last month and re-run this month is counted (GitHub allows a re-run up to 30 days after the run \[guess, see docs/known-limits.md]); rows outside the month still drop by their own `at`. The same `devcost fetch` step and `--month-costs dev-costs/` go into `daily.yml` (O2), with `actions: read`.
+
+## Daily workflow (`daily.yml`), issue O2
+
+🆕 Contract for `.github/workflows/daily.yml` (TDD §2, §6, §9, §10, §11, §13, §14; decisions.md: the `data` branch writer's option A and `python -m pipeline.deploy`, 10-11 Dec; issue O2, including the 11 Dec post-merge rollback check; 🆕 the off switch and branch creation, his card of 11 Dec). The workflow file is built in O2 and merges only under the owner's `approved-by-owner` label (`.github/` is protected, gates.md G4). New Python is `pipeline/daily.py` (its docstring is the unit contract). The workflow's checks live in `tests/workflows/test_daily.py`, which reads the file as text like `test_dev_run.py` and fails (never skips) while it is missing.
+
+### Triggers
+
+| Event | Value | Runs |
+| --- | --- | --- |
+| `schedule` | two entries, `cron: "7 5 * * *"` and `cron: "7 6 * * *"`, each with `timezone: Asia/Kolkata` | `build` and `publish`, only when the repo variable `DAILY_LIVE` is `true` (below); otherwise every job is skipped and the run is green |
+| `workflow_dispatch` | input `mode`, choice `dry-run` (default), `run`, `rerun`; input `from`, choice `""` (default) or a stage name, used only with `rerun` | `dry-run`: the `dry-run` job only. `run` / `rerun`: `build` and `publish`, on `main` only |
+| `pull_request` | `branches: [main]`, `paths: [".github/workflows/daily.yml", "pipeline/**", "config/**", "app/**", "requirements-ci.txt"]` | the `dry-run` job only |
+
+Never `push`, `workflow_run`, `pull_request_target`, issue or comment events (TDD §9). No input reaches a `run:` script through `${{ }}`; inputs, outputs and variables go through `env:`.
+
+**`DAILY_LIVE` switch.** `daily.yml` stays off for real editions until E4 passes (Locked 8 Dec), but a schedule is live the moment the file reaches `main`. So `build` and `publish` run only when `vars.DAILY_LIVE == 'true'`, a repo variable the owner sets after E4 (G5/G10; his click, not an agent's). Scheduled runs before that are skipped silently. A dispatch with `mode` `run` or `rerun` while it is not `true` fails in `publish`'s first step with `DAILY_LIVE is not true: daily.yml is off for real editions until E4 passes`, before anything else runs.
+
+### Jobs
+
+Top-level `permissions: contents: read`. Actions pinned to commit SHAs as in `dev-run.yml`; `setup-python` 3.12, `setup-node` 22; every checkout `persist-credentials: false`.
+
+1. **`build`** (no secrets, no environment, timeout 15 minutes, `runs-on: ${{ vars.NEWS_RUNNER || 'ubuntu-latest' }}`; `if:` the same condition as `publish`). Fails first if `vars.PAGES_PROJECT` is empty (`PAGES_PROJECT is not set`), then checks out `main` at the run's SHA, `cd app && npm ci && npm run build`, uploads `app/dist` as artifact `app-dist` (1 day, `if-no-files-found: error`). Same reason as `deploy-app.yml`: npm never runs in a job that holds a secret.
+2. **`publish`** (`needs: build`; `environment: production`; `timeout-minutes: 45`; `runs-on: ${{ vars.NEWS_RUNNER || 'ubuntu-latest' }}`; `permissions: contents: write, actions: read`; job-level `concurrency: group: pages-production, cancel-in-progress: false`). `if:` `github.ref == 'refs/heads/main' && ((github.event_name == 'schedule' && vars.DAILY_LIVE == 'true') || (github.event_name == 'workflow_dispatch' && inputs.mode != 'dry-run'))`. No npm, npx, yarn or pnpm command and no cache of any kind (it holds the live key and the Cloudflare token).
+3. **`dry-run`** (no secrets, no environment, `contents: read`, timeout 30 minutes, always `runs-on: ubuntu-latest` because it runs PR code; `if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'dry-run')`). **No `concurrency:` block**, so a PR push can never queue in `pages-production` and cancel a pending 5:07 run.
+
+**Concurrency.** `pages-production` is set on `publish` only, the job that runs the pipeline and deploys, so two runs never overlap and a publish never races `deploy-app.yml` (TDD §6). It can't be workflow-level, because the dry-run job would then join the group. Every `concurrency:` block in the file is `pages-production` with `cancel-in-progress: false` (O4's `test_o4_check_deploy_app_group_matches_daily_when_daily_exists` checks this).
+
+### `publish` steps, in order
+
+1. **Gate.** Fail with the `DAILY_LIVE` message above if `vars.DAILY_LIVE` isn't `true` (reached only by a dispatch); fail with `PAGES_PROJECT is not set` if that is empty.
+2. Check out `main` at the run's SHA.
+3. **Probe the `data` branch** (`id: data`), as in `dev-run.yml`: `git ls-remote --exit-code --heads origin data`; exit 0 → `present=true`, exit 2 → `present=false`, any other exit fails the job.
+4. **Create the `data` branch if it is missing** (only `if: steps.data.outputs.present == 'false'`; see "Creating the `data` branch" below; 🆕 option A, his card of 11 Dec). In a fresh folder `data/`: `git init -b data`, an empty root commit (`git commit --allow-empty -m "data: orphan root (issue O2)"`, author `github-actions[bot]`), push `HEAD:refs/heads/data` without `--force` using `GITHUB_TOKEN` (env on this step only). A push that loses a race (another run created it) fails the job; the next run finds the branch.
+5. Check out `data` at `./data/` (`ref: data`, `fetch-depth: 0` so the writer can rebase, `persist-credentials: false`), when it was present; after step 4 the folder is already a clone. Set `user.name` `github-actions[bot]` and `user.email` `41898282+github-actions[bot]@users.noreply.github.com` in `data/`.
+6. `setup-python` 3.12 (no `cache:`), `pip install --require-hashes -r requirements-ci.txt`; `setup-node` 22 (no `cache:`), for the wrangler that `pipeline.deploy` runs.
+7. **Plan** (`id: plan`): `now` is the job's start in IST (`TZ=Asia/Kolkata date --iso-8601=seconds`); then
+   `python -m pipeline.daily plan --now "$NOW" --data data --site "$SITE" [--rerun]` with `SITE=https://newspaper-6e7.pages.dev` (literal, Locked 11 Dec) and `--rerun` only when `inputs.mode == 'rerun'`. It prints `key=value` lines that go to `$GITHUB_OUTPUT`: `action` (`run` or `skip`), `date`, `out` and `reason` (rules in `pipeline/daily.py`; 🆕 `out` is empty on `skip`). **The 6:07 rule:** a run without `--rerun` (both schedules and a dispatched `run`) whose date's edition is live, meaning `<site>/editions/<date>.json` returns JSON with that `edition_date` (`pipeline.watchdog.edition_live`), gets `action=skip`, and every later step is skipped except the summary, which writes `skipped: edition <date> already live`. The job is green. A failed or slow live check counts as not live, so the run goes ahead; resume makes that cheap (no model call after publish).
+8. **Download the app** artifact `app-dist` to `app/dist`.
+9. **Dev costs** (`if: steps.plan.outputs.action == 'run'`): `python -m pipeline.devcost fetch --now "$NOW" --out dev-costs/` with env `GITHUB_TOKEN` and `GITHUB_REPOSITORY` (docs/known-limits.md, O5 note). A failure here fails the job before any model call: the month cap can't be checked without it.
+10. **Run** (`id: run`, `if: steps.plan.outputs.action == 'run'`, step `timeout-minutes: 35`): env `ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}` on **this step only**;
+
+        python -m pipeline run --now "$NOW" --out "$OUT" --feeds feeds/ --editions data/editions/ \
+            --health data/runs/feed-health.json --month-costs dev-costs/ [--rerun [--from "$FROM"]]
+
+    The script records the exit code in output `code` and always exits 0, so the steps below decide the job's result. Resume (TDD §6): `$OUT` is the newest existing `data/runs/<date>/v<n>/` (or `v1/` when none exists), so the 6:07 retry or a crashed run's retry continues in the same folder from the state the 5:07 run committed, paying only for calls not yet made. The run's own `<out>/../../` (`data/runs/`) gives the month's prod rows; `dev-costs/` the dev rows. The step's 35-minute limit leaves 10 of the job's 45 for the commit, the deploy and the uploads; a step that times out is a failed step, and the `if: always()` steps below still run.
+11. **Upload the article text** (`if: always()`): `actions/upload-artifact`, name `full-text-${{ github.run_attempt }}`, path `artifacts/`, `retention-days: 3`, `if-no-files-found: ignore`. This is the only place fetched article text leaves the runner. Never into git, never into the step summary.
+12. **Commit to the `data` branch** (`if: always()` and `data/` is a checkout of `data`, i.e. step 4 or 5 succeeded; `id: commit`): writes the token into `data/`'s git config as an `http.https://github.com/.extraheader` from env `GITHUB_TOKEN` (this step only, so the token is never on disk while the model runs), then
+
+        python -m pipeline.datawriter --data data --artifacts artifacts \
+            --message "run <date> <out> (<event>, run <run_id>/<attempt>)"
+
+    It commits state, `score.jsonl`, `summary.jsonl`, `log.jsonl`, `cost.jsonl`, `edition.json`, `summary.txt`, `runs/feed-health.json` and the edition file, whatever the run's result (failed, cancelled, timed out), so no spend goes unrecorded (TDD §6). Exit 0 continues. Exit 4 with cost salvage (only `cost.jsonl` pushed) and every other non-zero exit fail the job **after** the steps below that are `if: always()`; the deploy is skipped when this step failed.
+13. **Deploy** (`if: steps.run.outputs.code` is `0`, `5` or `6` (published) `&& steps.commit.outcome == 'success'`): the only step with `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` (repo secrets, step `env:` only);
+
+        python -m pipeline.deploy --app-dist app/dist --editions data/editions \
+            --out "$RUNNER_TEMP/site" --project "$PAGES_PROJECT" --branch main --production
+
+    Commit before deploy, as TDD §10 says: a failed deploy leaves the edition committed, and the next run (6:07 or a dispatched `run`) resumes after publish with no model call and only redeploys. Never `--allow-no-editions`.
+14. **Summary** (`if: always()`): `summary.txt` of the run (or the skip line, or `no summary.txt`) and the deploy URL to `$GITHUB_STEP_SUMMARY`; this is the page GitHub's failure email links to (TDD §11).
+15. **Result** (`if: always()`): exits with the run's code when it is non-zero (1 to 6, so thin, source-down and cost-cap alerts email the owner after the edition is live), else fails if the commit or deploy step failed, else 0.
+
+### `dry-run` steps
+
+The same sequence on recorded replies, with no key, no network beyond package installs, no deploy and no push to this repo:
+
+1. Check out the PR head (or the dispatched ref); `setup-python` 3.12 and `setup-node` 22 (caches allowed: no secrets here); `pip install --require-hashes -r requirements-ci.txt`; `cd app && npm ci && npm run build`.
+2. `python -m pipeline.daily dry-run-fixtures --out "$RUNNER_TEMP/dry"`: writes a synthetic day from `pipeline/daily.py` (made-up words on `news.example.test`, like the acceptance fixtures; never fetched text): `sources.yaml`, `feeds/`, `replies/` (cluster, score, summarise in the "Recorded replies" format), `pages/`, `editions/` (yesterday's edition) and the fixed clock `DRY_RUN_NOW` (`2026-12-11T05:07:00+05:30`) in `now.txt`.
+3. `python -m pipeline.daily dry-run-data --out "$RUNNER_TEMP/dry"`: a local bare repo `origin.git` with an orphan `data` branch (empty root commit) and a clone at `data/` whose `origin` is that bare repo, with yesterday's edition committed. Stands in for the real `data` branch; nothing reaches GitHub.
+4. Plan, as `publish` step 7, with `--site file://<dry>/site/` (empty, so not live); 🆕 the step fails unless the plan says `action=run`.
+5. Run, as step 10, with `--replies`, `--pages`, `--sources` from the fixtures, `--editions <dry>/data/editions/`, `--health <dry>/data/runs/feed-health.json`, no `--month-costs`, and no `ANTHROPIC_API_KEY` in its environment.
+6. Upload the (synthetic) `artifacts/` as `dry-run-full-text-${{ github.run_attempt }}`, 1 day, `if: always()`.
+7. `python -m pipeline.datawriter --data <dry>/data --artifacts artifacts --message ...` (`if: always()`), pushing to the local bare repo.
+8. `python -m pipeline.deploy ... --branch main --production --dry-run`: builds the site, uploads nothing.
+9. Summary and result as `publish` steps 14 and 15. The job passes only when the run exits 0, the writer exits 0 and the site holds `editions/<date>.json`.
+
+### Creating the `data` branch (🆕 option A, owner's card, 11 Dec)
+
+The writer exits 5 on an empty remote (docs/known-limits.md), and `deploy-app.yml` and `dev-run.yml` treat a missing branch as "nothing yet". Agents push only to `claude/` branches, so an agent can't create it. Two ways:
+
+- **A (🆕 chosen, 11 Dec): `publish` creates it** on its first run (step 4): one empty orphan root commit pushed with the job's `GITHUB_TOKEN`, never forced, only from `main` in the `production` environment. No extra owner step; his label on the workflow approves it.
+- **B (not chosen): he creates it once by hand** before the first run (`git switch --orphan data && git commit --allow-empty -m "data: orphan root" && git push origin data`), and step 4 is replaced by a failure: `no data branch: create it first (pipeline/README.md, Daily workflow)`.
+
+Either way, if a ruleset or branch protection covers `data`, `GITHUB_TOKEN` (`github-actions[bot]`) needs push rights to it, without force-push or deletion. Unverified (agents can't read rulesets).
+
+### Secrets and hosts
+
+- `ANTHROPIC_API_KEY` (the `production` environment's secret, main only): the run step only. `daily.yml` is the only workflow besides `secrets-check.yml` allowed to name it (`ops/guard_cli.py`, `MAY_NAME_LIVE_KEY`). The `dry-run` job names no secret and no environment, so a PR that edits it into the dry-run job still can't read the key (environment limited to `main`).
+- `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`: the deploy step only.
+- `GITHUB_TOKEN`: the devcost step (`actions: read`), the branch-creation step and the commit step (`contents: write`).
+- No new secret, variable or host except **`DAILY_LIVE`** (a repo variable, his to set, G5). Hosts are TDD §13's: feeds and article pages, `api.anthropic.com`, `api.cloudflare.com`, `github.com`, `api.github.com` and GitHub's artifact storage (devcost), `registry.npmjs.org` (wrangler), package indexes, and `newspaper-6e7.pages.dev` for the live check (the site's own host; the watchdog reads it too).
+
+### Where the checks live
+
+- `pipeline/tests/test_daily.py`: unit tests of `pipeline/daily.py` (plan rules, fixtures valid for `pipeline run --replies`).
+- `tests/workflows/test_daily.py`: the criterion checks, reading the file as text: both crons with `timezone: Asia/Kolkata`; `environment: production` on `publish` only; `timeout-minutes: 45` on `publish`; the plan step's skip gating every step after it; the commit step `if: always()` and calling `pipeline.datawriter`; `artifacts/` uploaded only with `retention-days: 3` and never committed; every `concurrency:` block `pages-production`, false; the dry-run job has no secret, no environment, no deploy without `--dry-run`, no `git push`, and runs the same `python -m` commands in the same order as `publish`; `ANTHROPIC_API_KEY` only on the run step; Cloudflare secrets only on the deploy step; no npm in `publish`; the guard's `LIVE_KEY` check passes.
+- Post-merge (his): one dispatch with `mode: dry-run` on `main` completes; after the first two production deploys, the dashboard rollback (Workers & Pages → `newspaper` → Deployments → Rollback to this deployment) restores the earlier deploy, and the result goes in `docs/known-limits.md`.
+
+### Limits (🆕 now in `docs/known-limits.md`, O2 section)
+
+- **The `timezone:` key is unproven in this repo.** TDD §6 and §14 record it as verified from GitHub's docs (4 Dec); no workflow here uses it yet, and the docs couldn't be re-read on 11 Dec. An unknown key makes GitHub reject the file, which shows on the PR's own run of `daily.yml`. Fallback if it fails: UTC crons `37 23 * * *` and `37 0 * * *` (05:07 and 06:07 IST; IST has no daylight saving).
+- **An app merge during a run can deploy an older app.** `build` runs before `publish` takes the group, so if `deploy-app.yml` deploys a newer app while `publish` waits, the daily deploy ships the app from the run's SHA until the next app merge or the next morning. Rare (merges happen after the 7 AM digest).
+- **The 6:07 retry fetches the article pages again.** The 5:07 run's `full_text.json` is in its own artifact, not on the next runner; pages may have changed, and the writer's verbatim check uses the new text.
+- **The article-text artifact is public for 3 days.** Artifacts in a public repo can be downloaded by any signed-in GitHub user (TDD §6 accepted this).
+- **A newer pending run cancels an older pending one** in `pages-production` (already noted for O4).
+
+## Scoring eval (E1a) 🆕
+
+🆕 Issue E1a (TDD §12 "Model evals"; docs/decisions.md 11 Dec: the holdout is 61 of the 122 labels, only ids in `pipeline/eval/heldout/split.json`, `labels.jsonl` whole; and his card of 11 Dec: he tags the excluded ids, every bar holds on every rep, the held-out half is the gate). Modules, each docstring the unit contract: `pipeline/eval/scoring.py` (the runner, metrics, result file, exit codes), `pipeline/eval/pages.py` (blurbs fetched at run time), `pipeline/eval/bars.py` (the bars file), `pipeline/eval/__main__.py` (the CLI). Eval kind: code only. CI runs it only offline, on synthetic labels with recorded replies; the live eval runs only through `dev-run.yml` with the test key, started by the owner (G10).
+
+### CLI
+
+```
+python -m pipeline.eval score --now <ts> --out <dir> [--split heldout|dev] [--model <id>] [--prompt <version>]
+    [--labels <file>] [--manifest <file>] [--bars <file>] [--excluded-ids <file>] [--results <dir>]
+    [--artifacts <dir>] [--sources <file>] [--replies <dir>] [--pages <dir>] [--month-costs <dir>]... [--dump-requests <dir>]
+```
+
+| Flag | Meaning |
+| --- | --- |
+| `--now <ts>` | ISO time with offset. Names the result file (its UTC minute) and is each item's `published_at`. |
+| `--out <dir>` | Eval folder: `rep-1/`, `rep-2/`, `rep-3/` (each a score stage's `score.jsonl` and `log.jsonl`; resumed on a restart) and one `cost.jsonl` for the whole eval (the $1 run cap covers all 3 reps). Month cap: `<out>/../../` plus each `--month-costs`, as O5. In dev-run: `dev/evals/<date>/<run id>/`, so `dev/**/cost.jsonl` is uploaded as `dev-cost-<n>`. |
+| `--split` | `heldout` (default) or `dev`. See "Which split" below. |
+| `--model`, `--prompt` | Default `pipeline.llm.MODEL` and `pipeline.score.PROMPT_VERSION`; E4 passes Haiku 5.5 and Sonnet 5.5. |
+| `--labels`, `--manifest` | Default `config/testset/labels.jsonl` and `pipeline/eval/heldout/split.json`, read through `pipeline.eval.split` (`halves`). Tests pass synthetic ones. |
+| `--bars` | Default `pipeline/eval/bars.yaml` (protected; draft below). |
+| `--excluded-ids` | Default `config/testset/excluded_ids.json` (protected, the owner's): `{"version": 1, "ids": [...]}`, the `out` labels about an excluded topic. Without it the excluded-leaks bar is "not measurable", which fails. |
+| `--results <dir>` | Default `eval/results/`. One file per eval, never overwritten. |
+| `--artifacts <dir>` | The blurb cache (`pages.jsonl`). Default `artifacts/eval/<name of --out>/`. Refused (exit 3) inside `--out` or `--results`, or inside the working directory but outside `artifacts/` (git-ignored; dev-run never uploads it). |
+| `--sources <file>` | Allowed article hosts (`pipeline.assemble.allowed_hosts`): a label link on any other host is never requested. |
+| `--replies <dir>` | Offline: `<replies>/rep-<k>/score-<n>.json` (the "Recorded replies" format; batches of 15 by cluster id). A missing file is an error (exit 1), never a live call. With it, no page is fetched: pages come only from `--pages`, which it then needs (without it, exit 3). |
+| `--pages <dir>` | Offline pages, `<label id>.html`. No file means the label is missing (`no_page_file`). |
+| `--month-costs`, `--dump-requests` | As for `python -m pipeline run`; requests are dumped per rep, `<dir>/rep-<k>/score-<n>.json`. |
+
+Exit codes: 0 every scoring bar passes; 8 result written, a bar fails; 2 cost cap (no result); 3 bad input, nothing requested (labels, manifest, bars, excluded ids or sources file broken; a `--now` without an offset; a model with no price; a prompt version with no file; a result file that already exists; a refused artifacts folder; `--replies` without `--pages`); 1 anything else (a missing recorded reply included). One stdout line: `pass <path>`, `fail <path>: <bar keys>` or `error: ...`.
+
+### What it does
+
+1. Picks the split's rows (`split.halves`), checks the folders, loads the bars and the excluded ids.
+2. **Blurbs** (`pages.py`): the score stage sees each item's title and first 200 characters of its RSS description; the labels hold only titles and links, so each label's page is fetched once (host check, robots.txt, one GET, no retry, 10 s) and a blurb taken from its `og:description`/`description` meta tag, else the start of its extracted text. Cached in `<artifacts>/pages.jsonl` and reused by every rep and any restart. **A label whose URL no longer resolves** (gone, forbidden, network error, robots, redirected away to another host or the home page, no text, host not allowed) is **missing**: excluded from every metric, listed in the result by id and reason, and counted; the bars are computed on the rest. Fetched text and raw HTML are never written under `--out`, into the result, a log line or a log message.
+3. **Three reps**: each the production `pipeline.score.run` on one single-item cluster per label, into `<out>/rep-<k>/`, with one `cost.jsonl` (and so one $1 run cap) for the whole eval. `score.run`, `score_batch` and `build_request` take optional `model`/`prompt_version` keyword arguments; their defaults are the daily run's (`llm.MODEL`, `score_v1`), so the daily run is unchanged.
+4. **Decisions**: in = score ≥ `selection.THRESHOLD` (6) and not excluded; a dropped (refused) story is out. Labels `must`/`in` are in, `out` is out. No caps or floor (stories are judged one by one).
+5. **Metrics** per rep: agreement, must-include recall, excluded leaks; and the flip rate across the 3 reps (a story flips if its decision differs between any two reps).
+6. **Bars**: every scoring bar must hold on every rep (checked on the worst rep; his card, 11 Dec). Excluded leaks count the `out` labels named in `config/testset/excluded_ids.json` that a rep let in; until he supplies that file the bar is `not_measurable` and the eval fails. The summary and judge bars are recorded as `not_in_this_eval` (E1b, E3).
+7. **Result** in `eval/results/score-<split>-<model>-<prompt>-<YYYYMMDDTHHMMZ>.json`: model, prompt version, split, `gate` (true only for `heldout`), `pass`, every bar with its value and exact counts, missing labels by id and reason, the input files' SHA-256, the git SHA, and the cost (sum of `<out>/cost.jsonl`: dollars, calls, tokens, estimated calls). Ids, counts and numbers only. Per-story decisions are written only for `dev`.
+
+### Which split runs by default
+
+`heldout`. The bars are defined on the held-out half (TDD §12: "half are held out"; consistency: "each held-out story scored 3 times"), E4's criterion 22 is "meets every scoring bar on the held-out set", and only a held-out result can be the passing eval a prompt or model PR links (G6). `--split dev` is for prompt work: same metrics and bar checks, `gate: false`, and per-story detail. A dev result's `pass: true` (exit 0) only says its bars held on the dev half: it is never a passing eval, because `gate` is false. A split with no scored must-include label (none in it, or all missing) makes that bar `not_measurable`, which fails, on either split. A held-out result never lists which stories were wrong, so prompt work can't tune on that half. The held-out half is the gate (his card, 11 Dec). Only 4 must-include labels are held out, so that bar is all-or-nothing (docs/known-limits.md).
+
+### `pipeline/eval/bars.yaml` (protected; written by E1a under `approved-by-owner`)
+
+Exactly the bars in issue E1a (TDD §12, approved 7 Dec); the file is byte-for-byte this block (a test checks it). Whole numbers only, so every check is exact; format in `pipeline/eval/bars.py`.
+
+```yaml
+# Eval bars (TDD section 12, approved 7 Dec 2026; issue E1a).
+# Protected (docs/gates.md G4): changed only with Kirushanth's approved-by-owner label.
+version: 1
+scoring:
+  agreement_min_pct: 85        # agreement with his in/out labels, at least 85%
+  must_include_min_pct: 90     # his must-include stories included, at least 90%
+  excluded_leaks_max: 0        # excluded topics (celebrity, crime, astrology) let through
+  flips_max_pct: 5             # in/out flips across 3 reps, at most 5% of stories
+summaries:
+  unsupported_numbers_max: 0   # code check: numbers in a summary not in its source
+  invented_facts_max: 0        # judge: invented facts in the judged summaries
+  minor_issues_max: 3          # judge: minor issues in the judged summaries
+  judged_summaries: 60         # how many summaries the two bars above are counted over
+judge:
+  agree_min: 18                # judge trusted only if it agrees with his grades on at least 18
+  calibration_grades: 20       # of 20 graded summaries
+```
+
+### `dev-run.yml` (protected)
+
+The `eval` target runs `python -m pipeline.eval score --now "$NOW" --out "dev/evals/<date>/${GITHUB_RUN_ID}/" --month-costs dev-costs/` (plus `--month-costs data/runs/` when the `data` branch exists), after the devcost fetch. Its `cost.jsonl` goes up in `dev-cost-<n>` (`dev/**/cost.jsonl`) and its result file in `dev-run-<n>` (`eval/results/`); the reps' `score.jsonl`/`log.jsonl` stay in the job (they name each held-out story's decision) and `artifacts/` (the blurb cache) is never uploaded. A failing bar exits 8, so the job shows red. `.github/` is protected, so this edit rides on E1a's `approved-by-owner` label with the bars file. The workflow has no input for split, model or prompt, so a dispatch runs the defaults (held out, `llm.MODEL`, `score_v1`); E4's per-model runs need inputs added (E4's step 3).
+
+Known gaps: docs/known-limits.md, "Scoring eval".
 
 ## Real recordings (issue R1) 🆕
 

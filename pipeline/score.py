@@ -117,12 +117,12 @@ def yesterday_block(previous: Sequence[tuple[str, str]]) -> str:
 
 
 def build_request(batch: Sequence[Cluster], previous: Sequence[tuple[str, str]], prompt: llm.Prompt,
-                  schema: Mapping[str, object]) -> dict[str, object]:
-    """The request for one batch (see the module docstring)."""
+                  schema: Mapping[str, object], *, model: str = llm.MODEL) -> dict[str, object]:
+    """The request for one batch (see the module docstring). `model` is for the eval (E1a)."""
     body = "\n\n".join(cluster_block(c) for c in batch)
     text = f"{yesterday_block(previous)}\n\nScore these {len(batch)} clusters.\n\n{body}"
     return {
-        "model": llm.MODEL,
+        "model": model,
         "max_tokens": MAX_TOKENS,
         # The rubric is the stable prefix, marked for caching (TDD section 7).
         "system": [{"type": "text", "text": prompt.text, "cache_control": {"type": "ephemeral"}}],
@@ -222,19 +222,21 @@ def _append(ctx: RunContext, name: str, rows: Sequence[Mapping[str, object]]) ->
 
 
 def score_batch(ctx: RunContext, meter: Meter, n: int, todo: Sequence[Cluster],
-                previous: Sequence[tuple[str, str]], prompt: llm.Prompt, schema: Mapping[str, object]) -> list[Score]:
+                previous: Sequence[tuple[str, str]], prompt: llm.Prompt, schema: Mapping[str, object], *,
+                model: str = llm.MODEL, prompt_version: str = PROMPT_VERSION) -> list[Score]:
     """One batch: a call, and one retry with whatever it left unscored. Appends each Score to
-    score.jsonl as its call returns, and a `refused` log line for each cluster still unscored."""
+    score.jsonl as its call returns, and a `refused` log line for each cluster still unscored.
+    `model` and `prompt_version` default to the daily run's; the eval (E1a) passes its own."""
     name = f"score-{n}"
     known = {sid for sid, _ in previous}
     left = list(todo)
     got: list[Score] = []
     why = ""
     for attempt in (1, 2):
-        request = build_request(left, previous, prompt, schema)
+        request = build_request(left, previous, prompt, schema, model=model)
         wanted = {c.id for c in left}
         try:
-            reply = meter.call(stage="score", prompt_version=PROMPT_VERSION, reply_name=name, request=request)
+            reply = meter.call(stage="score", prompt_version=prompt_version, reply_name=name, request=request)
             scores = parse_reply(reply, wanted, known, schema, name)
         except (MeterError, FileNotFoundError):
             raise  # the cost cap, a refused request or a missing recording stops the run
@@ -256,8 +258,10 @@ def score_batch(ctx: RunContext, meter: Meter, n: int, todo: Sequence[Cluster],
     return got
 
 
-def run(ctx: RunContext, clusters: ClusterOutput, meter: Meter | None = None) -> ScoreOutput:
-    """Score every cluster (see the module docstring)."""
+def run(ctx: RunContext, clusters: ClusterOutput, meter: Meter | None = None, *,
+        model: str = llm.MODEL, prompt_version: str = PROMPT_VERSION) -> ScoreOutput:
+    """Score every cluster (see the module docstring). `model` and `prompt_version` (the file
+    `pipeline/prompts/<prompt_version>.md`) default to the daily run's; the eval (E1a) passes its own."""
     if not clusters.clusters:
         log.info("score: no clusters, no call")
         return ScoreOutput(scores=[])
@@ -269,11 +273,12 @@ def run(ctx: RunContext, clusters: ClusterOutput, meter: Meter | None = None) ->
     plan = [(n, todo) for n, todo in plan if todo]
     if plan:
         meter = meter or llm.make_meter(ctx)
-        prompt = llm.load_prompt(PROMPT_VERSION)
+        prompt = llm.load_prompt(prompt_version)
         schema = llm.load_schema("score_reply.schema.json")
         previous = yesterday(ctx)
         for n, todo in plan:
-            for s in score_batch(ctx, meter, n, todo, previous, prompt, schema):
+            for s in score_batch(ctx, meter, n, todo, previous, prompt, schema, model=model,
+                                 prompt_version=prompt_version):
                 done.setdefault(s.cluster_id, s)
     out = ScoreOutput(scores=[done[cid] for cid in sorted(done)])
     log.info("score: %d of %d clusters scored", len(out.scores), len(wanted))
