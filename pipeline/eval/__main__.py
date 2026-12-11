@@ -1,14 +1,18 @@
 """`python -m pipeline.eval score ...`: the eval CLI (issue E1a; pipeline/README.md, "Scoring eval (E1a)").
 
-Step-0 contract: the parser below is the CLI's shape; `main` raises NotImplementedError until
-E1a's step 3. E1b adds its own subcommand beside `score`.
+E1b adds its own subcommand beside `score`.
 
 The runner is pipeline/eval/scoring.py; its docstring has the exit codes and the result format.
 """
 from __future__ import annotations
 
 import argparse
+import logging
 import sys
+from datetime import datetime
+from pathlib import Path
+
+from pipeline.eval import scoring
 
 
 def parser() -> argparse.ArgumentParser:
@@ -37,8 +41,39 @@ def parser() -> argparse.ArgumentParser:
     return p
 
 
+def config_from(args: argparse.Namespace) -> scoring.EvalConfig:
+    """The parsed `score` arguments as an `EvalConfig`; `EvalError` on a bad `--now`."""
+    from pipeline import llm, score
+
+    try:
+        now = datetime.fromisoformat(args.now)
+    except ValueError:
+        raise scoring.EvalError(f"--now {args.now!r} is not an ISO time") from None
+    if now.tzinfo is None:
+        raise scoring.EvalError(f"--now {args.now!r} has no offset")
+    out = Path(args.out)
+    artifacts = Path(args.artifacts) if args.artifacts else Path("artifacts") / "eval" / out.name
+    return scoring.EvalConfig(
+        now=now, out_dir=out, split=args.split, model=args.model or llm.MODEL,
+        prompt_version=args.prompt or score.PROMPT_VERSION, labels_path=Path(args.labels),
+        manifest_path=Path(args.manifest), bars_path=Path(args.bars), excluded_ids_path=Path(args.excluded_ids),
+        results_dir=Path(args.results), artifacts_dir=artifacts, sources_file=Path(args.sources),
+        replies_dir=Path(args.replies) if args.replies else None, pages_dir=Path(args.pages) if args.pages else None,
+        dump_dir=Path(args.dump_requests) if args.dump_requests else None,
+        month_cost_dirs=tuple(Path(d) for d in args.month_costs),
+    )
+
+
 def main(argv: list[str]) -> int:
-    raise NotImplementedError("E1a step 3")
+    args = parser().parse_args(argv)
+    if not logging.getLogger().handlers:
+        logging.basicConfig(level=logging.INFO, stream=sys.stderr, format="%(levelname)s %(name)s: %(message)s")
+    try:
+        config = config_from(args)
+    except scoring.EvalError as e:
+        print(f"error: {e}")
+        return scoring.EXIT_BAD_INPUT
+    return scoring.run(config)
 
 
 if __name__ == "__main__":

@@ -1,8 +1,8 @@
 """The eval bars file, `pipeline/eval/bars.yaml` (issue E1a; TDD section 12, bars approved 7 Dec).
 
-Step-0 contract: every body raises NotImplementedError until E1a's step 3. The file itself is a
-protected path (docs/gates.md G4): it is written in step 3 under the owner's `approved-by-owner`
-label, with exactly the content drafted in pipeline/README.md, "Scoring eval (E1a)".
+The file itself is a protected path (docs/gates.md G4), written in E1a's step 3 under the owner's
+`approved-by-owner` label, with exactly the content in pipeline/README.md, "Scoring eval (E1a)".
+Unit tests: pipeline/tests/test_eval_bars.py and test_eval_scoring_readings.py.
 
 Format
 ------
@@ -37,10 +37,15 @@ are recorded in every result but checked by E1b and E3, not here (`BarResult.sta
 """
 from __future__ import annotations
 
-from collections.abc import Mapping
+import re
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from fractions import Fraction
 from pathlib import Path
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
+
+if TYPE_CHECKING:
+    from pipeline.eval.scoring import ScoringMetrics
 
 BARS_PATH = Path("pipeline/eval/bars.yaml")
 """Protected (G4). Read only; no agent writes it without the owner's label."""
@@ -90,14 +95,85 @@ class BarResult:
     note: str = ""
 
 
+_INT = r"([0-9]+)"
+_COMMENT = r"(?:\s+#.*)?"
+_VERSION = re.compile(rf"version: {_INT}{_COMMENT}")
+_SECTION = re.compile(rf"([a-z_]+):{_COMMENT}")
+_KEY = re.compile(rf"  ([a-z_]+): {_INT}{_COMMENT}")
+
+LATER: Mapping[str, str] = {"summaries": "E1b", "judge": "E3"}
+"""The issue that checks each non-scoring section."""
+
+
 def parse_bars(text: str) -> Bars:
     """Parse bars.yaml's text by the format in the module docstring. Pure."""
-    raise NotImplementedError("E1a step 3")
+    version: int | None = None
+    values: dict[str, dict[str, int]] = {}
+    section: str | None = None
+    for number, line in enumerate(text.splitlines(), start=1):
+        if "\t" in line:
+            raise BarsError(f"line {number}: tabs are not allowed")
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        if m := _VERSION.fullmatch(line):
+            if version is not None:
+                raise BarsError(f"line {number}: version repeated")
+            if int(m.group(1)) != BARS_VERSION:
+                raise BarsError(f"line {number}: unknown version {m.group(1)} (expected {BARS_VERSION})")
+            version = BARS_VERSION
+            continue
+        if m := _SECTION.fullmatch(line):
+            name = m.group(1)
+            if name not in SECTIONS:
+                raise BarsError(f"line {number}: unknown section {name!r}")
+            if name in values:
+                raise BarsError(f"line {number}: section {name!r} repeated")
+            values[name] = {}
+            section = name
+            continue
+        if m := _KEY.fullmatch(line):
+            key, raw = m.group(1), m.group(2)
+            if section is None:
+                raise BarsError(f"line {number}: key {key!r} outside a section")
+            if key not in KEYS[section]:
+                raise BarsError(f"line {number}: unknown key {key!r} in section {section!r}")
+            if key in values[section]:
+                raise BarsError(f"line {number}: key {key!r} repeated in section {section!r}")
+            values[section][key] = int(raw)
+            continue
+        raise BarsError(f"line {number}: not a bars line: {line!r}")
+    if version is None:
+        raise BarsError("no `version: 1` line")
+    for name in SECTIONS:
+        if name not in values:
+            raise BarsError(f"section {name!r} missing")
+        for key in KEYS[name]:
+            if key not in values[name]:
+                raise BarsError(f"key {key!r} missing from section {name!r}")
+    return Bars(version=version, values={name: dict(values[name]) for name in SECTIONS})
 
 
 def load_bars(path: Path = BARS_PATH) -> Bars:
     """`parse_bars` of the file's UTF-8 text. FileNotFoundError if it doesn't exist."""
-    raise NotImplementedError("E1a step 3")
+    return parse_bars(Path(path).read_text(encoding="utf-8"))
+
+
+def _pct(numerator: int, denominator: int) -> float:
+    return round(numerator * 100 / denominator, 1)
+
+
+def _worst(pairs: Sequence[tuple[int, int]]) -> tuple[int, int]:
+    """The pair with the lowest ratio (the first such); a pair with denominator 0 is worst."""
+    return min(pairs, key=lambda p: Fraction(p[0], p[1]) if p[1] else Fraction(-1))
+
+
+def _min_pct(section: str, key: str, bar: int, pairs: Sequence[tuple[int, int]], empty: str) -> BarResult:
+    hits, of = _worst(pairs)
+    if of == 0:
+        return BarResult(section, key, bar, None, hits, of, "not_measurable", empty)
+    ok = hits * 100 >= bar * of
+    return BarResult(section, key, bar, _pct(hits, of), hits, of, "pass" if ok else "fail")
 
 
 def check_scoring(bars: Bars, metrics: object) -> list[BarResult]:
@@ -106,4 +182,38 @@ def check_scoring(bars: Bars, metrics: object) -> list[BarResult]:
     comparisons in the module docstring, using the metric's worst rep (scoring.py, "Reps").
     Then one `"not_in_this_eval"` result per `summaries` and `judge` key, so a result file
     records every bar."""
-    raise NotImplementedError("E1a step 3")
+    m: ScoringMetrics = metrics  # type: ignore[assignment]
+    bar = bars.values["scoring"]
+    n = min((of for _hits, of in m.agreement), default=0)
+    results: list[BarResult] = []
+    for key in KEYS["scoring"]:
+        if key == "agreement_min_pct":
+            results.append(_min_pct("scoring", key, bar[key], m.agreement, "every label is missing"))
+        elif key == "must_include_min_pct":
+            results.append(_min_pct("scoring", key, bar[key], m.must_include,
+                                    "no must-include label was scored (all missing, or none in this split)"))
+        elif key == "excluded_leaks_max":
+            if m.excluded_leaks is None:
+                results.append(BarResult("scoring", key, bar[key], None, None, None, "not_measurable",
+                                         "no excluded-ids file (config/testset/excluded_ids.json)"))
+            elif n == 0:
+                results.append(BarResult("scoring", key, bar[key], None, None, None, "not_measurable",
+                                         "every label is missing"))
+            else:
+                leaks = max(m.excluded_leaks)
+                results.append(BarResult("scoring", key, bar[key], leaks, None, None,
+                                         "pass" if leaks <= bar[key] else "fail"))
+        elif key == "flips_max_pct":
+            flipped, of = m.flips
+            if of == 0:
+                results.append(BarResult("scoring", key, bar[key], None, flipped, of, "not_measurable",
+                                         "every label is missing"))
+            else:
+                ok = flipped * 100 <= bar[key] * of
+                results.append(BarResult("scoring", key, bar[key], _pct(flipped, of), flipped, of,
+                                         "pass" if ok else "fail"))
+    for section in SECTIONS[1:]:
+        for key in KEYS[section]:
+            results.append(BarResult(section, key, bars.values[section][key], None, None, None,
+                                     "not_in_this_eval", f"checked by {LATER[section]}"))
+    return results

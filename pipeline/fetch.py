@@ -96,6 +96,34 @@ def httpx_getter(client: Any | None = None) -> Getter:
     return get
 
 
+@dataclass(frozen=True)
+class FinalResponse:
+    """A response with the URL it ended on after redirects (the scoring eval's pages, E1a)."""
+
+    status: int
+    final_url: str
+    content: bytes
+
+
+# One HTTP GET that also reports the final URL: (url, headers, timeout seconds) -> FinalResponse.
+FinalGetter = Callable[[str, dict[str, str], float], FinalResponse]
+
+
+def httpx_final_getter(client: Any | None = None) -> FinalGetter:
+    """Like `httpx_getter`, redirects followed, but also returns the URL the last redirect
+    ended on, so the eval can tell a story moved to the home page or another host
+    (pipeline/eval/pages.py). The production getter is unchanged."""
+    import httpx2
+
+    owned = client or httpx2.Client(follow_redirects=True)
+
+    def get(url: str, headers: dict[str, str], timeout: float) -> FinalResponse:
+        r = owned.get(url, headers=headers, timeout=httpx2.Timeout(timeout))
+        return FinalResponse(r.status_code, str(r.url), r.content)
+
+    return get
+
+
 def _retryable_status(status: int) -> bool:
     return status == 429 or status >= 500
 
