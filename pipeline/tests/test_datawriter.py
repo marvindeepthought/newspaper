@@ -19,6 +19,9 @@ Issue P8b criteria (docs/issues.md) and how each is covered here:
   Cost salvage (reviewer, PR 107; tests `test_p8b_2_cost_salvage_*`, contract in the comment above
   them): a run with no artifact may always commit its cost.jsonl when every line is a strict
   pipeline.meter CostRow; a run past full_text then commits that file alone and exits 4.
+  A salvage push that loses a race is rebased over the refused files left in the work tree and
+  pushed within the usual 3 retries, still exit 4, the refused files left exactly as they were
+  (tests `test_p8b_2_cost_salvage_push_race_*`).
 - The rest of the contract (module docstring of pipeline/datawriter.py): tests `test_p8b_contract_*`:
   path allowlist (layer 1; dates and versions ASCII 0-9 only), `artifacts/`, `full_text.json`,
   symlinks, non-regular files, the size cap,
@@ -1210,6 +1213,175 @@ def test_p8b_2_cost_salvage_never_overrides_a_layer_2_finding(repo: Repo) -> Non
     assert run_main(repo.main_argv(), rec) == dw.EXIT_ARTICLE_TEXT
     _assert_nothing_committed(repo, head, tip)
     assert rec.count("commit") == 0 and rec.count("push") == 0
+
+
+# (a2) the salvage push loses a race (reviewer, PR 107, fix round 3)
+#
+# Contract reading: a salvage is "staged, committed and pushed alone (as below, re-check included)",
+# so its push follows the ordinary push rules: on a rejected push, fetch, rebase the local commit,
+# re-check, push again, at most 3 retries, never forced. The refused files are left in the work tree
+# on purpose (modified tracked files and untracked new ones), and they must not stop the rebase: when
+# the competing commit touches an unrelated path, the salvaged cost.jsonl is pushed within the usual
+# retries, the run still exits 4 with the article-text message naming the pushed (rebased) sha, and
+# every refused file is left exactly as it was: the same bytes, the same porcelain status, unstaged.
+# After 4 rejected pushes the push rules give `PushFailed` (exit 5), and the refused files are still
+# untouched.
+
+
+def _porcelain(repo: Repo) -> dict[str, str]:
+    """Each changed path in the work tree and its two-letter porcelain status."""
+    out = git(repo.checkout, "status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames")
+    return {e[3:]: e[:2] for e in out.split("\0") if e}
+
+
+def _snapshot(repo: Repo, paths: Sequence[str]) -> dict[str, bytes]:
+    return {rel: (repo.checkout / rel).read_bytes() for rel in paths}
+
+
+def _salvage_shape(repo: Repo, shape: str) -> tuple[str, list[str]]:
+    """Set up a cost salvage; returns the salvaged cost path and the refused paths left behind."""
+    if shape == "crashed-run-all-untracked":
+        files = crash_in_full_text_files()
+        files[f"{FRUN}/summary.jsonl"] = jsonl({"story_id": "s1", "summary": "Short."})
+        files[f"{FRUN}/edition.json"] = edition_json(FRESH, "Short.")
+        files[f"editions/{FRESH}.v1.json"] = edition_json(FRESH, "Short.")
+        repo.write_all(files)
+        cost = f"{FRUN}/cost.jsonl"
+        return cost, sorted(set(files) - {cost})
+    _expire_yesterdays_artifact(repo)
+    cost = f"{YRUN}/cost.jsonl"
+    _grow(repo, cost, cost_jsonl(cost_row("summarise", 0.02, 1500)))
+    refused: list[str] = []
+    if shape in ("modified", "modified-and-untracked"):
+        _grow(repo, f"{YRUN}/log.jsonl", jsonl({"stage": "publish", "retried": True}))
+        repo.write(f"{YRUN}/summary.txt", b"Run 2026-12-10 v1: retried, 1 story published.\n")
+        repo.write("runs/feed-health.json", json.dumps({SOURCE_NAME: 1}).encode())
+        refused += [f"{YRUN}/log.jsonl", f"{YRUN}/summary.txt", "runs/feed-health.json"]
+    if shape in ("untracked", "modified-and-untracked"):
+        repo.write(f"{YRUN}/state/cluster.json", cluster_json(YSTANDFIRST))
+        refused.append(f"{YRUN}/state/cluster.json")
+    return cost, sorted(refused)
+
+
+SALVAGE_SHAPES = ["modified", "untracked", "modified-and-untracked", "crashed-run-all-untracked"]
+
+
+def _assert_salvaged_over_competitors(repo: Repo, cost: str, tip: str, competitors: int, rec: Recorder) -> None:
+    """The remote tip is the writer's one commit, changing only `cost`, on top of `competitors`
+    competing commits (each on an unrelated path) pushed after `tip`."""
+    new = repo.remote_tip()
+    assert repo.head() == new, "the salvaged commit was not pushed"
+    base = git(repo.origin, "rev-parse", f"{new}^").strip()
+    assert git(repo.origin, "log", "-1", "--format=%s", base).strip() == f"competing run {competitors}"
+    assert git(repo.origin, "rev-list", "--count", f"{tip}..{new}").strip() == str(competitors + 1)
+    assert git(repo.origin, "diff", "--name-only", "--no-renames", base, new).split() == [cost]
+    assert repo.remote_blob(cost) == (repo.checkout / cost).read_bytes()
+    assert {f"runs/{TODAY}/v{k + 1}/log.jsonl" for k in range(1, competitors + 1)} <= repo.remote_files()
+    assert rec.count("push") == competitors + 1
+    assert rec.count("rebase") >= competitors
+    _assert_never_forced(rec)
+    _assert_fast_forward_only(repo)
+
+
+def _assert_refused_left_as_they_were(
+    repo: Repo, before_bytes: dict[str, bytes], before_status: dict[str, str]
+) -> None:
+    assert _snapshot(repo, sorted(before_bytes)) == before_bytes, "a refused file's bytes changed"
+    assert _porcelain(repo) == before_status, "the refused files' status changed"
+    assert repo.staged() == "", "something was left staged"
+
+
+@pytest.mark.parametrize("shape", SALVAGE_SHAPES)
+def test_p8b_2_cost_salvage_push_race_rebases_and_pushes_the_cost_refused_files_untouched(
+    repo: Repo, shape: str
+) -> None:
+    cost, refused = _salvage_shape(repo, shape)
+    before_bytes, status = _snapshot(repo, refused), _porcelain(repo)
+    assert status.pop(cost) in (" M", "??")
+    assert sorted(status) == refused
+    tip = repo.remote_tip()
+    rec = Recorder(race_pushes(repo, times=1))
+    with pytest.raises(dw.ArticleTextFound) as exc:
+        dw.commit_and_push(repo.checkout, repo.artifacts, MESSAGE, rec)
+    _assert_salvaged_over_competitors(repo, cost, tip, 1, rec)
+    msg = str(exc.value)
+    assert cost in msg and refused[0] in msg
+    assert repo.remote_tip()[:7] in msg, "the message must name the pushed (rebased) sha"
+    assert_no_page_words(msg)
+    _assert_refused_left_as_they_were(repo, before_bytes, status)
+
+
+@pytest.mark.parametrize("shape", SALVAGE_SHAPES)
+def test_p8b_2_cost_salvage_push_race_3_times_pushes_on_the_4th_push(repo: Repo, shape: str) -> None:
+    cost, refused = _salvage_shape(repo, shape)
+    before_bytes, status = _snapshot(repo, refused), _porcelain(repo)
+    status.pop(cost)
+    tip = repo.remote_tip()
+    rec = Recorder(race_pushes(repo, times=3))
+    with pytest.raises(dw.ArticleTextFound):
+        dw.commit_and_push(repo.checkout, repo.artifacts, MESSAGE, rec)
+    _assert_salvaged_over_competitors(repo, cost, tip, 3, rec)
+    assert rec.count("push") == dw.PUSH_RETRIES + 1 == 4
+    _assert_refused_left_as_they_were(repo, before_bytes, status)
+
+
+@pytest.mark.parametrize("shape", SALVAGE_SHAPES)
+def test_p8b_2_cost_salvage_push_race_cli_exits_4_with_the_pushed_and_article_text_lines(
+    repo: Repo, shape: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    cost, refused = _salvage_shape(repo, shape)
+    before_bytes, status = _snapshot(repo, refused), _porcelain(repo)
+    status.pop(cost)
+    caplog.set_level(logging.DEBUG, logger="pipeline.datawriter")
+    rec = Recorder(race_pushes(repo, times=1))
+    assert run_main(repo.main_argv(), rec) == dw.EXIT_ARTICLE_TEXT
+    m = re.search(r"datawriter: pushed ([0-9a-f]{7,40}) \(1 files, 2 pushes\)", caplog.text)
+    assert m, caplog.text
+    assert repo.remote_tip().startswith(m.group(1))
+    assert f"datawriter: article text: {refused[0]}: " in caplog.text
+    assert "datawriter: refused: " not in caplog.text, "a rebase over refused files is not a refusal"
+    assert "datawriter: push failed" not in caplog.text
+    _assert_refused_left_as_they_were(repo, before_bytes, status)
+
+
+@pytest.mark.parametrize("shape", SALVAGE_SHAPES)
+def test_p8b_2_cost_salvage_push_race_on_every_push_fails_after_4_pushes_refused_files_untouched(
+    repo: Repo, shape: str
+) -> None:
+    cost, refused = _salvage_shape(repo, shape)
+    before_bytes, status = _snapshot(repo, refused), _porcelain(repo)
+    status.pop(cost)
+    rec = Recorder(race_pushes(repo))
+    with pytest.raises(dw.PushFailed):
+        dw.commit_and_push(repo.checkout, repo.artifacts, MESSAGE, rec)
+    assert rec.count("push") == 4
+    assert rec.count("rebase") >= dw.PUSH_RETRIES
+    _assert_never_forced(rec)
+    _assert_fast_forward_only(repo)
+    assert git(repo.origin, "log", "-1", "--format=%s", "refs/heads/data").strip() == "competing run 4"
+    _assert_refused_left_as_they_were(repo, before_bytes, status)
+
+
+def test_p8b_1_push_race_leaves_ignored_files_in_the_work_tree_untouched(repo: Repo) -> None:
+    """An ordinary (non-salvage) push commits every change `git status` lists or refuses the whole
+    call, so the only files it can leave behind are ignored ones (here via `.git/info/exclude`,
+    since `.gitignore` itself can't be committed). A race must rebase over them, push, and leave
+    them as they were."""
+    exclude = repo.checkout / ".git" / "info" / "exclude"
+    exclude.parent.mkdir(parents=True, exist_ok=True)
+    exclude.write_text("scratch/\n*.tmp\n")
+    ignored = {"scratch/notes.txt": b"local scratch\n", f"{RUN}/partial.tmp": b"half-written\n"}
+    files = today_run_files()
+    repo.write_all({**files, **ignored})
+    rec = Recorder(race_pushes(repo, times=1))
+    result = dw.commit_and_push(repo.checkout, repo.artifacts, MESSAGE, rec)
+    assert result.attempts == 2 and result.sha == repo.remote_tip()
+    assert set(files) <= repo.remote_files()
+    assert not set(ignored) & repo.remote_files()
+    assert _snapshot(repo, sorted(ignored)) == ignored
+    assert repo.status() == ""
+    _assert_never_forced(rec)
+    _assert_fast_forward_only(repo)
 
 
 # (b) a cost line that isn't a valid CostRow, or has an extra free-text field, is refused
