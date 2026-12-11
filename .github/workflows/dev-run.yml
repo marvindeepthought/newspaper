@@ -1,6 +1,7 @@
 # Issue O5 (TDD sections 3 "Dev", 6, 7 step 2 and 13; contract: pipeline/README.md, "Dev runs").
 # One dev run with the test key (workspace newspaper-dev): the pipeline on today's live feeds,
-# the scoring eval (E1a), or the judge calibration bundle (E3). Started only by the owner, from any branch: the branch picked
+# the scoring eval (E1a), the judge calibration bundle (E3), or the model pick (E4: score and summaries
+# evals per model). Started only by the owner, from any branch: the branch picked
 # in "Use workflow from" is the code that runs, including its own copy of this file.
 #
 # It reads only the test key and the job token. It never publishes, never writes to the repo,
@@ -12,9 +13,9 @@ on:
   workflow_dispatch:
     inputs:
       target:
-        description: "pipeline (today's live feeds), eval (the scoring eval, E1a) or calibration (the E3 judge calibration bundle)"
+        description: "pipeline (today's live feeds), eval (the scoring eval, E1a), calibration (the E3 judge calibration bundle) or e4 (the E4 model pick: score and summaries evals per model)"
         type: choice
-        options: [pipeline, eval, calibration]
+        options: [pipeline, eval, calibration, e4]
         default: pipeline
       now:
         description: "--now, ISO time with offset; empty = the job's start time in IST"
@@ -30,7 +31,9 @@ concurrency:
 jobs:
   dev-run:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # E4: the model pick runs up to four evals one story at a time (about 2.5 hours on the Sonnet path);
+    # every other target keeps 45 minutes.
+    timeout-minutes: ${{ inputs.target == 'e4' && 180 || 45 }}
     steps:
       - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
         with:
@@ -116,6 +119,10 @@ jobs:
               python -m pipeline.eval calibration-bundle --now "$NOW" --out "$EVAL_OUT" --bundle dev/calibration/ \
                 "${roots[@]}"
               ;;
+            # E4: score then summaries on the held-out half, Haiku 5.5 then Sonnet 5.5 only on a quality-bar
+            # failure, the judge E3 calibrated. Results and the pick file to eval/results/ (in dev-run-<n>);
+            # each sub-eval's cost.jsonl under dev/evals/ (in dev-cost-<n>); page caches to artifacts/.
+            e4) python -m pipeline.eval pick --now "$NOW" --out "$EVAL_OUT" "${roots[@]}" ;;
             *)
               echo "error: unknown target $TARGET" >&2
               exit 1
@@ -175,4 +182,13 @@ jobs:
           if [ -f dev/calibration/verdicts.jsonl ]; then
             echo "calibration verdicts.jsonl SHA-256: $(sha256sum dev/calibration/verdicts.jsonl | cut -d ' ' -f 1)" \
               >> "$GITHUB_STEP_SUMMARY"
+          fi
+          # E4: the anchor pick-import and the reviewer check the committed result files against.
+          if compgen -G "eval/results/*.json" > /dev/null; then
+            {
+              echo "result files SHA-256:"
+              echo '```'
+              sha256sum eval/results/*.json
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
           fi

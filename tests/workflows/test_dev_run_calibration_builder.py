@@ -65,7 +65,8 @@ def test_target_choice_offers_calibration_beside_pipeline_and_eval() -> None:
     [target] = blocks("target")
     children = target.children()
     assert children["type"] == "choice"
-    assert re.sub(r"\s", "", children["options"]) == "[pipeline,eval,calibration]"
+    # E4 adds `e4` after calibration (tests/workflows/test_dev_run_e4_builder.py).
+    assert re.sub(r"\s", "", children["options"]) == "[pipeline,eval,calibration,e4]"
     assert "calibration (the E3 judge calibration bundle)" in children["description"]
 
 
