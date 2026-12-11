@@ -89,7 +89,8 @@ This is the contract P8b's tests are written from; the build follows it as writt
   - **What is searched in a file**: the whole file decoded as UTF-8; and, for `.json` and `.jsonl`
     (each non-empty line), every string in the decoded JSON, keys and values, at any depth, each
     on its own (so JSON escapes such as `\\u2019` or `\\n` can't hide a match). A file that is not
-    valid UTF-8, or a `.json`/`.jsonl` file that doesn't parse, raises `ArticleTextFound`. Any
+    valid UTF-8, or a `.json`/`.jsonl` file that doesn't parse (JSON nested too deep for
+    `json.loads` included: its `RecursionError` is caught), raises `ArticleTextFound`. Any
     window of `WINDOW_WORDS` words in a searched text that is a page window and not an RSS window
     raises `ArticleTextFound` for that file. `runs/feed-health.json`, which belongs to no run, is
     checked against the page windows of every run touched.
@@ -103,19 +104,36 @@ This is the contract P8b's tests are written from; the build follows it as writt
     `state/select.json`, `score.jsonl`, `cost.jsonl`, `log.jsonl` and `summary.txt` (and
     `runs/feed-health.json`, which belongs to no run). They are still searched (layer 2) for the
     page windows of every other run touched.
-  - If the run shows **any sign of having passed full_text**, every one of its changed files is
-    refused with `ArticleTextFound` (`artifact missing`, exit 4). A sign is its `summary.jsonl`,
+  - Its changed **`cost.jsonl`** must be, line by line, what the meter itself accepts: every
+    non-empty line (`str.splitlines`, as `pipeline.meter._read_rows`) parses with
+    `CostRow.model_validate_json(line, strict=True)` (`extra="forbid"`, so a row can't carry a
+    free-text field). A line that doesn't (or a file that isn't UTF-8) raises `ArticleTextFound` and
+    nothing is committed, whether or not the run passed full_text. The pydantic error is never
+    shown: it quotes its input.
+  - If the run shows **any sign of having passed full_text**, every one of its changed files but
+    its `cost.jsonl` is refused (`artifact missing`, exit 4). A sign is its `summary.jsonl`,
     `edition.json` or `editions/<date>.v<n>.json`, changed, in the work tree, or committed at the
-    base. Lines written after full_text (cost, log, summary.txt) could carry page text that can't be
-    checked without the artifact, so the run fails closed as a whole.
-  - In the re-check after a rebase, a path of such a run that another writer changed between the
-    base the commit was first checked on and its new base is refused too (the run's state moved
-    under the writer).
+    base. Lines written after full_text (log, summary.txt) could carry page text that can't be
+    checked without the artifact, so they fail closed. A run whose only change is a valid
+    `cost.jsonl` is an ordinary commit.
+  - **Cost salvage** (reviewer, PR 107; both spend caps read only committed `cost.jsonl`, so no
+    spend may go unrecorded, TDD section 6). This refusal is decided last: layer 1, the change
+    rules (grow by prefix), the strict cost rows and layer 2 must all pass first, and any failure
+    there refuses the whole call with nothing committed. Then, when the only refusals are
+    `artifact missing`, the changed `cost.jsonl` of every touched run with no artifact is staged,
+    committed and pushed alone (as below, re-check included); every other changed file, including
+    `runs/feed-health.json` and other runs' files, is left in the work tree, not staged. The
+    console gets the `pushed` line, then `ArticleTextFound` is raised (exit 4) naming the first
+    refused path, the committed paths and the pushed sha. With no such `cost.jsonl` changed,
+    nothing is committed.
+  - In the re-check after a rebase, there is no salvage: an `artifact missing` refusal, or a path of
+    a no-artifact run that another writer changed between the base the commit was first checked
+    on and its new base (the run's state moved under the writer), refuses the commit.
   Consequence, on purpose: a run that crashed during full text (select has stories, no artifact
   yet) commits its state, score, cost, log and `summary.txt`, so no spend goes unrecorded (TDD
   section 6); its summaries and edition wait for a resume that has written the artifact. A run whose
-  artifact is gone (expired after 3 days) after its summaries were committed can't commit anything
-  more for that run.
+  artifact is gone (expired after 3 days) after its summaries were committed can still commit new
+  cost rows, but nothing else for that run.
 - **Staging and commit.** Only after every check passes: `git add -- <paths>` with exactly the
   classified paths (never `-A` or `.`); then `git diff --cached --name-status -z --no-renames HEAD`
   must list exactly those paths with matching kinds (`A` for new, `M` for modified), and each staged
@@ -146,7 +164,8 @@ This is the contract P8b's tests are written from; the build follows it as writt
   (argparse, or a `UsageError`); `EXIT_REFUSED` 3 a refused path or change (`RefusedChange`);
   `EXIT_ARTICLE_TEXT` 4 article text found, or the check couldn't run (`ArticleTextFound`);
   `EXIT_PUSH_FAILED` 5 push failed after its retries (`PushFailed`); `EXIT_ERROR` 1 anything else.
-  On 2, 3 and 4 nothing is pushed. When the refusal comes before the commit (every check on the
+  On 2, 3 and 4 nothing is pushed, except cost salvage (layer 3), which pushes the salvaged
+  `cost.jsonl` files and then exits 4. When the refusal comes before the commit (every check on the
   work tree), nothing is committed and the index is left as it was found; after a rebase conflict or
   a failed re-check (3 or 4 during the push), the local commit exists but is not pushed.
 
@@ -175,8 +194,9 @@ from collections.abc import Callable, Sequence, Set
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
-from typing import Literal, Protocol
+from typing import Literal, NoReturn, Protocol
 
+from pipeline.meter import CostRow
 from pipeline.models import FetchOutput, FullTextOutput, SelectOutput
 
 log = logging.getLogger("pipeline.datawriter")
@@ -227,6 +247,18 @@ class RefusedChange(Exception):
 class ArticleTextFound(Exception):
     """A file holds article text, or the check couldn't run (layers 2 and 3); nothing was pushed (and
     nothing committed, unless it came from the re-check after the commit)."""
+
+
+class _ArtifactMissing(ArticleTextFound):
+    """Layer 3's `artifact missing` refusal, raised by `_check_changes` only after every other check
+    passed. `salvage` holds the changed `cost.jsonl` paths of the runs with no artifact (each line a
+    strict `CostRow`), `checked` their checked bytes: `commit_and_push` commits and pushes those
+    alone, then raises `ArticleTextFound` (cost salvage, module docstring "Layer 3")."""
+
+    def __init__(self, message: str, salvage: Sequence[str], checked: dict[str, bytes]) -> None:
+        super().__init__(message)
+        self.salvage = tuple(sorted(salvage))
+        self.checked = {p: checked[p] for p in self.salvage}
 
 
 class PushFailed(Exception):
@@ -484,14 +516,17 @@ def _check_missing_artifacts(
     changed: Sequence[str],
     base_has: Callable[[str], bool],
     moved: Set[str] = frozenset(),
-) -> None:
+) -> str | None:
     """Layer 3 (module docstring): for each touched run with no `full_text.json`, refuse every one of
-    its changed files when the run shows any sign of having passed full_text: its `summary.jsonl`,
-    `edition.json` or `editions/<date>.v<n>.json` in the work tree or committed at the base. A run
-    with no such sign never got past full_text, so its pre-full_text files are checked as usual. In a
-    re-check, `moved` holds the paths another writer changed between the base the commit was
-    checked on and its new base; any of them in such a run is refused too (fail closed: the run's
-    state moved under the writer, and the work tree no longer shows what the commit was checked on)."""
+    its changed files but its `cost.jsonl` (checked line by line elsewhere, `_check_cost_rows`) when
+    the run shows any sign of having passed full_text: its `summary.jsonl`, `edition.json` or
+    `editions/<date>.v<n>.json` in the work tree or committed at the base. Returns the first such
+    refusal's message (raised by the caller once layer 2 has run), or None. A run with no such sign
+    never got past full_text, so its pre-full_text files are checked as usual. In a re-check, `moved`
+    holds the paths another writer changed between the base the commit was checked on and its new
+    base; any of them in such a run raises `ArticleTextFound` at once (fail closed: the run's state
+    moved under the writer, and the work tree no longer shows what the commit was checked on)."""
+    refusal: str | None = None
     for run_date, n in sorted(set(missing)):
         label = f"{run_date}/v{n}/{FULL_TEXT_FILE}"
         theirs = _run_paths(run_date, n, sorted(moved))
@@ -505,14 +540,40 @@ def _check_missing_artifacts(
             for rel in _post_full_text_paths(run_date, n)
             if rel in changed or os.path.lexists(checkout / rel) or base_has(rel)
         ]
-        if not signs:
+        cost = _cost_path(run_date, n)
+        mine = [p for p in _run_paths(run_date, n, changed) if p != cost]
+        if not signs or not mine or refusal is not None:
             continue
-        mine = _run_paths(run_date, n, changed)
-        first = mine[0] if mine else signs[0]
-        raise ArticleTextFound(
-            f"{first}: artifact {label} missing for a run that passed full_text ({signs[0]} exists), "
+        refusal = (
+            f"{mine[0]}: artifact {label} missing for a run that passed full_text ({signs[0]} exists), "
             "so its files can't be checked"
         )
+    return refusal
+
+
+def _cost_path(run_date: str, n: int) -> str:
+    return f"runs/{run_date}/v{n}/cost.jsonl"
+
+
+def _check_cost_rows(path: str, data: bytes) -> None:
+    """Cost salvage: every non-empty line of a no-artifact run's `cost.jsonl` must be what the meter
+    itself accepts (`CostRow.model_validate_json(line, strict=True)`, pipeline/meter.py
+    `_read_rows`; `extra="forbid"`, so no free-text field). Else `ArticleTextFound`. The pydantic
+    error is never shown: it quotes its input, which could be page text."""
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        raise ArticleTextFound(f"{path}: not valid UTF-8, so it can't be checked") from None
+    for number, line in enumerate(text.splitlines(), start=1):
+        if not line.strip():
+            continue
+        try:
+            CostRow.model_validate_json(line, strict=True)
+        except (ValueError, RecursionError):
+            raise ArticleTextFound(
+                f"{path}: line {number} is not a cost row the meter accepts, and the run's artifact "
+                "is missing, so it can't be checked"
+            ) from None
 
 
 def _sourced_windows(
@@ -595,7 +656,7 @@ def _searched_texts(path: str, data: bytes) -> list[str]:
             for line in text.split("\n"):
                 if line.strip():
                     texts += _json_strings(json.loads(line))
-    except ValueError:
+    except (ValueError, RecursionError):  # RecursionError: JSON nested too deep for `json.loads`
         raise ArticleTextFound(f"{path}: doesn't parse as JSON, so it can't be checked") from None
     return texts
 
@@ -642,7 +703,9 @@ def _check_changes(
     base_has: Callable[[str], bool],
     moved: Set[str] = frozenset(),
 ) -> dict[str, bytes]:
-    """Layer 1 and the change rules (path order, first failure raises), then layers 3 and 2.
+    """Layer 1 and the change rules (path order, first failure raises), then layer 3, the strict
+    cost rows of every run with no artifact, and layer 2; a layer 3 `artifact missing` refusal is
+    raised last, as `_ArtifactMissing` (so cost salvage never overrides another finding).
     `base_has(path)` says whether the path is committed at the base; `moved` (re-check only) the
     paths another writer changed since the first check. Returns the checked new bytes
     of every path."""
@@ -658,11 +721,16 @@ def _check_changes(
             checked[change.path] = new
     runs = sorted({r for r in (_run_of(p) for p in checked) if r is not None})
     windows, missing = _sourced_windows(artifacts, runs, checkout)
-    _check_missing_artifacts(checkout, missing, list(checked), base_has, moved)
+    refusal = _check_missing_artifacts(checkout, missing, list(checked), base_has, moved)
+    costs = [p for p in (_cost_path(d, n) for d, n in sorted(set(missing))) if p in checked]
+    for path in costs:
+        _check_cost_rows(path, checked[path])
     for path, data in checked.items():
         found = _find_window(path, data, windows.keys())
         if found is not None:
             raise ArticleTextFound(f"{path}: {_article_text_reason(windows[found])}")
+    if refusal is not None:
+        raise _ArtifactMissing(refusal, costs, checked)
     return checked
 
 
@@ -828,17 +896,43 @@ def commit_and_push(checkout: Path, artifacts: Path, message: str, runner: GitRu
     changes = _preconditions(checkout, artifacts, message, runner)
     if not changes:
         return WriteResult(sha=None, paths=(), attempts=0)
-    checked = _check_changes(
-        checkout,
-        artifacts,
-        changes,
-        _blob_bytes(checkout, runner, "HEAD"),
-        _work_tree_bytes(checkout),
-        _blob_exists(checkout, runner, "HEAD"),
-    )
+    try:
+        checked = _check_changes(
+            checkout,
+            artifacts,
+            changes,
+            _blob_bytes(checkout, runner, "HEAD"),
+            _work_tree_bytes(checkout),
+            _blob_exists(checkout, runner, "HEAD"),
+        )
+    except _ArtifactMissing as refused:
+        if not refused.salvage:
+            raise ArticleTextFound(str(refused)) from None
+        _salvage_costs(checkout, artifacts, runner, changes, refused, message)
     _stage_and_commit(checkout, runner, changes, checked, message)
     sha, attempts = push_with_retries(checkout, artifacts, runner)
     return WriteResult(sha=sha, paths=tuple(sorted(c.path for c in changes)), attempts=attempts)
+
+
+def _salvage_costs(
+    checkout: Path,
+    artifacts: Path,
+    runner: GitRunner,
+    changes: Sequence[Change],
+    refused: _ArtifactMissing,
+    message: str,
+) -> NoReturn:
+    """Cost salvage (module docstring, "Layer 3"): commit and push the checked `cost.jsonl` files of
+    the runs with no artifact alone, leaving every other change in the work tree unstaged, then
+    raise `ArticleTextFound` naming the refused file, the committed paths and the pushed sha."""
+    kept = [c for c in changes if c.path in refused.salvage]
+    _stage_and_commit(checkout, runner, kept, refused.checked, message)
+    sha, attempts = push_with_retries(checkout, artifacts, runner)
+    log.info("datawriter: pushed %s (%d files, %d pushes)", sha, len(kept), attempts)
+    raise ArticleTextFound(
+        f"{refused}; committed and pushed only {', '.join(refused.salvage)} as {sha}, "
+        "every other change is left in the work tree"
+    )
 
 
 # --------------------------------------------------------------------------------------------------

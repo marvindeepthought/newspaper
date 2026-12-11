@@ -3,9 +3,12 @@ of having passed full_text (PR 107, fix round 1; module docstring of pipeline/da
 "Layer 3, missing artifact").
 
 A sign is the run's `summary.jsonl`, `edition.json` or `editions/<date>.v<n>.json`, committed or in
-the work tree. Lines written after full_text (cost, log) could carry page text that can't be checked
-without the artifact, so every changed file of that run is refused (exit 4). Fixtures are the test
-author's (pipeline/tests/test_datawriter.py): invented words, never real article text.
+the work tree. Lines written after full_text (log, summary.txt) could carry page text that can't be
+checked without the artifact, so every changed file of that run is refused (exit 4), except a
+`cost.jsonl` whose every line is a strict `CostRow` (cost salvage, PR 107 fix round 2: committed and
+pushed alone; the test author's `test_p8b_2_cost_salvage_*`). Also here: JSON nested too deep for
+`json.loads` is exit 4, not 1 (fix round 2). Fixtures are the test author's
+(pipeline/tests/test_datawriter.py): invented words, never real article text.
 """
 from __future__ import annotations
 
@@ -18,6 +21,7 @@ from pipeline.tests.test_datawriter import (
     FRESH,
     FRUN,
     MESSAGE,
+    RUN,
     TODAY,
     YESTERDAY,
     YRUN,
@@ -31,6 +35,7 @@ from pipeline.tests.test_datawriter import (
     repo,
     run_main,
     subcommand,
+    today_run_files,
 )
 
 __all__ = ["_git_env", "repo"]  # fixtures, imported so pytest finds them here
@@ -38,7 +43,9 @@ __all__ = ["_git_env", "repo"]  # fixtures, imported so pytest finds them here
 
 def test_builder_committed_summaries_and_no_artifact_refuse_a_later_cost_line_exit_4(repo: Repo) -> None:
     """Yesterday's run has summaries and an edition committed; its artifact is gone (expired). A new
-    cost line for that run is refused: nothing shows it holds no page text."""
+    cost line for that run that isn't a strict CostRow (here a log-shaped row) is refused, and
+    nothing is committed: nothing shows it holds no page text (fix round 2: a valid CostRow line
+    would be salvaged instead)."""
     (repo.artifacts / YESTERDAY / "v1" / dw.FULL_TEXT_FILE).unlink()
     old = repo.remote_blob(f"{YRUN}/cost.jsonl")
     repo.write(f"{YRUN}/cost.jsonl", old + jsonl({"stage": "publish", "usd": 0.0}))
@@ -115,3 +122,18 @@ def test_builder_unrelated_race_still_pushes_a_crashed_runs_files(repo: Repo) ->
     assert result.sha == repo.remote_tip()
     for rel, data in files.items():
         assert repo.remote_blob(rel) == data, rel
+
+
+@pytest.mark.parametrize("name", ["log.jsonl", "edition.json"])
+def test_builder_json_nested_too_deep_is_article_text_exit_4(repo: Repo, name: str) -> None:
+    """`json.loads` raises RecursionError on deeply nested JSON; the check can't run, so it fails
+    closed with exit 4 (not the catch-all exit 1) and nothing is committed."""
+    files = today_run_files()
+    depth = 200_000
+    files[f"{RUN}/{name}"] = b"[" * depth + b"]" * depth + b"\n"
+    repo.write_all(files)
+    head, tip = repo.head(), repo.remote_tip()
+    rec = Recorder()
+    assert run_main(repo.main_argv(), rec) == dw.EXIT_ARTICLE_TEXT
+    _assert_nothing_committed(repo, head, tip)
+    assert rec.count("commit") == 0 and rec.count("push") == 0
