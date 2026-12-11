@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import re
 import shlex
+import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -794,4 +795,81 @@ def test_o4_check_deploy_app_concurrency_is_at_workflow_level_only() -> None:
     assert len(concurrency_blocks(wf)) == 1, (
         f"{DEPLOY_APP}: concurrency must be set once, at the workflow level (a job in the same group as its "
         f"own run waits forever): {concurrency_blocks(wf)}"
+    )
+
+
+# --- O1b live finding: the branch alias comes from the deployment URL's host ---------------------
+#
+# Cloudflare gives a Pages project a subdomain that may differ from its name (`newspaper` got
+# `newspaper-6e7.pages.dev`, the name being taken). PR 108's comment said
+# https://pr-108.newspaper.pages.dev while the deployment was https://78631fab.newspaper-6e7.pages.dev.
+# The alias must be the deployment URL with its first host label replaced by the branch, never
+# built from PAGES_PROJECT.
+
+LIVE_URL = "https://78631fab.newspaper-6e7.pages.dev"
+LIVE_BRANCH = "pr-108"
+LIVE_PROJECT = "newspaper"
+LIVE_ALIAS = "https://pr-108.newspaper-6e7.pages.dev"
+
+
+def preview_comment_step() -> list[str]:
+    """The comment job's step that posts the link, read from the raw file (shell kept intact)."""
+    text = raw(PREVIEW)
+    wf = Workflow(PREVIEW, text, text, text.splitlines())
+    job = wf.jobs().get("comment")
+    assert job is not None, f"{PREVIEW}: no comment job"
+    hits = [s for s in steps(job) if any("Branch alias" in ln for ln in s)]
+    assert len(hits) == 1, f"{PREVIEW}: want one comment step naming the branch alias, found {len(hits)}"
+    return hits[0]
+
+
+def step_run_script(step: list[str]) -> str:
+    first = step[0]
+    key_indent = indent(first) + 2
+    as_lines = [" " * key_indent + first.strip()[2:], *step[1:]]
+    for i, line in enumerate(as_lines):
+        if re.match(rf"^ {{{key_indent}}}run:\s*[|>]-?\s*$", line):
+            block = child_block(as_lines, i)
+            body = [ln for ln in block if ln.strip()]
+            base = min(indent(ln) for ln in body) if body else 0
+            return "\n".join(ln[base:] for ln in block)
+    pytest.fail(f"{PREVIEW}: the comment step has no `run: |` block")
+
+
+def test_o1b_preview_alias_is_not_built_from_pages_project() -> None:
+    script = step_run_script(preview_comment_step())
+    assert not re.search(r"\$\{?PAGES_PROJECT\}?\.pages\.dev", script), (
+        "the branch alias is built from PAGES_PROJECT; Cloudflare may give the project a different "
+        "subdomain (newspaper -> newspaper-6e7.pages.dev), so derive it from $URL's host"
+    )
+
+
+def test_o1b_preview_alias_replaces_first_label_of_deployment_url(tmp_path: Path) -> None:
+    script = step_run_script(preview_comment_step())
+    lines = script.splitlines()
+    # Run the step up to its first `gh` call: that part builds the body and writes the summary.
+    cut = next((i for i, ln in enumerate(lines) if re.search(r"(?<![\w-])gh\s", ln)), len(lines))
+    prefix = "\n".join(lines[:cut])
+    assert "GITHUB_STEP_SUMMARY" in prefix, "the comment step no longer writes the body to the summary first"
+    summary = tmp_path / "summary.md"
+    env = {
+        "PATH": "/usr/bin:/bin",
+        "URL": LIVE_URL,
+        "BRANCH": LIVE_BRANCH,
+        "PAGES_PROJECT": LIVE_PROJECT,
+        "HEAD_SHA": "0" * 40,
+        "PR_NUMBER": "108",
+        "REPO": "owner/newspaper",
+        "GITHUB_STEP_SUMMARY": str(summary),
+    }
+    done = subprocess.run(
+        ["bash", "-e", "-o", "pipefail", "-c", prefix],
+        env=env, capture_output=True, text=True, timeout=30, cwd=tmp_path,
+    )
+    assert done.returncode == 0, f"the comment step's shell failed: {done.stderr}"
+    body = summary.read_text(encoding="utf-8")
+    assert f"- Deployment: {LIVE_URL}" in body, body
+    assert f"- Branch alias: {LIVE_ALIAS}" in body, (
+        f"with URL={LIVE_URL} BRANCH={LIVE_BRANCH} PAGES_PROJECT={LIVE_PROJECT}, the alias must be "
+        f"{LIVE_ALIAS}; the comment body was:\n{body}"
     )
