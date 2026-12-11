@@ -1,0 +1,20 @@
+{
+  "prompt_version": "score_v1",
+  "model": "claude-haiku-5-5",
+  "response": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"scores\":[{\"cluster_id\":\"39f70e9083aac3f3\",\"topic\":\"World\",\"score\":6,\"excluded\":false,\"reason\":\"6: Notable development, a parliament impeaching a chief justice for the first time in South Korea's modern history; single source, no adjustment.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"3d86320a9cd7e38e\",\"topic\":\"Sports\",\"score\":4,\"excluded\":false,\"reason\":\"3 to 5: Live cricket T20 scorecard update for an international match, routine; single source.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"4183876079cafefc\",\"topic\":\"Sports\",\"score\":4,\"excluded\":false,\"reason\":\"3 to 5: Football manager sacking at a lower-profile English club, real but minor; single source.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"418d0c8caecc4229\",\"topic\":\"Science\",\"score\":1,\"excluded\":false,\"reason\":\"0 to 2: Generic programme note pointing to a conference, with no specific finding reported.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"41d8ed7f9c5f02ad\",\"topic\":\"Sports\",\"score\":1,\"excluded\":true,\"reason\":\"0 to 2: Podcast-style reaction piece to a football manager's contract extension, lowered for reaction only.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"441c1a7631061eaa\",\"topic\":\"Tech\",\"score\":4,\"excluded\":false,\"reason\":\"3 to 5: Honorific magazine award naming an AI company CEO; real but not a decision with reach; single source.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"44fdc95ad3fb5874\",\"topic\":\"Science\",\"score\":5,\"excluded\":false,\"reason\":\"3 to 5: NIH director alleges past Havana syndrome research was manipulated and announces an outside investigation; significant but single source and mainly a scientific-governance matter.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"4c913aabd47311fb\",\"topic\":\"Business\",\"score\":4,\"excluded\":false,\"reason\":\"3 to 5: Routine daily rupee currency movement against the dollar, incremental; two items from one outlet.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"4f32728438f106c5\",\"topic\":\"World\",\"score\":2,\"excluded\":false,\"reason\":\"0 to 2: Opinion analysis on India-Nepal economic ties, no new event reported.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"5515d14b0ef2d01e\",\"topic\":\"Business\",\"score\":3,\"excluded\":false,\"reason\":\"3 to 5: Procedural court hearing in a family asset dispute, incremental; single source.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"555bfebb9711fb6b\",\"topic\":\"World\",\"score\":2,\"excluded\":true,\"reason\":\"0 to 2: Celebrity memorabilia sale story about Princess Diana's dress, noise.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"579792c2ca6d7434\",\"topic\":\"Sports\",\"score\":3,\"excluded\":false,\"reason\":\"3 to 5: Announcement of a pilot trial for managers' challenges in a domestic football cup, minor; single source.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"597b3d1f70e55280\",\"topic\":\"World\",\"score\":2,\"excluded\":false,\"reason\":\"0 to 2: Opinion column on a Nobel Peace Prize recognition, no new event reported.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"5ab825fdaa4b605d\",\"topic\":\"World\",\"score\":2,\"excluded\":true,\"reason\":\"0 to 2: Minor crime story about men arrested in Pakistan for a visa scheme, noise.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"5c14907c04d89c91\",\"topic\":\"World\",\"score\":6,\"excluded\":false,\"reason\":\"6: Notable policy action, the UK's first blanket visa ban on all visitors from one country over deportation refusals; single source.\",\"continues\":null,\"new_fact\":null}]}"
+      }
+    ],
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 2002,
+      "output_tokens": 2604,
+      "cache_read_input_tokens": 1785,
+      "cache_creation_input_tokens": 0
+    }
+  },
+  "request_id": "req_011Chv1UzivNm6X8yxLLQeV1"
+}

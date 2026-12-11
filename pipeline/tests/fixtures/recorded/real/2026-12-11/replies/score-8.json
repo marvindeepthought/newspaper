@@ -1,0 +1,20 @@
+{
+  "prompt_version": "score_v1",
+  "model": "claude-haiku-5-5",
+  "response": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"scores\":[{\"cluster_id\":\"f9e9c4caa755fba2\",\"topic\":\"World\",\"score\":8,\"excluded\":false,\"reason\":\"7 to 8: A real decision with global reach, the US Fed raising rates to 4.00-4.25% unanimously; source count is 1 so no adjustment.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"fd64d9a40a92b932\",\"topic\":\"Sports\",\"score\":3,\"excluded\":false,\"reason\":\"3 to 5: Cricket team-security story about an armed robbery near England's hotel on tour; a real but local incident affecting the team, single source so no adjustment.\",\"continues\":null,\"new_fact\":null}]}"
+      }
+    ],
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 396,
+      "output_tokens": 231,
+      "cache_read_input_tokens": 1785,
+      "cache_creation_input_tokens": 0
+    }
+  },
+  "request_id": "req_011Chv1Y9TNNoueAYc75McDv"
+}

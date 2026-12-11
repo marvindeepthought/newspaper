@@ -1,0 +1,20 @@
+{
+  "prompt_version": "summarise_v1",
+  "model": "claude-haiku-5-5",
+  "response": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"headline\":\"Gadi Eisenkot replaces Netanyahu as Israeli prime minister\",\"summary\":\"Former military chief Gadi Eisenkot has replaced Benjamin Netanyahu as prime minister, vowing to change Israel's course. His minority government, drawn from right-wing, ultra-Orthodox, centrist and left parties, won a confidence vote in parliament on Thursday. Eisenkot told the Knesset that Netanyahu's government had not delivered and it was time to heal divisions. Hamas said changing governments does not alter what it called Israel's settler-colonial reality.\",\"why\":null}"
+      }
+    ],
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 342,
+      "output_tokens": 2004,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 1224
+    }
+  },
+  "request_id": "req_011Chv1YWCJNVZ34oPSw2vL1"
+}

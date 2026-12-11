@@ -1,0 +1,20 @@
+{
+  "prompt_version": "summarise_v1",
+  "model": "claude-haiku-5-5",
+  "response": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"headline\":\"India and US launch Energy Security Partnership to expand energy trade\",\"summary\":\"Union petroleum minister Hardeep Singh Puri and US energy secretary Chris Wright launched the India-US Energy Security Partnership on Thursday. It aims to expand energy trade and investment, deepen technical cooperation, promote new technologies and diversify energy supply chains. The partnership covers four technical pillars: oil and gas, power, emerging fuels and technologies, and critical minerals. Both sides agreed to launch taskforces and convene technical pillar meetings soon.\",\"why\":\"The partnership could shape India's energy supplies and investment, with the US now the largest supplier of LNG and LPG after West Asia supplies dwindled following the US-Iran war.\"}"
+      }
+    ],
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1398,
+      "output_tokens": 257,
+      "cache_read_input_tokens": 1224,
+      "cache_creation_input_tokens": 0
+    }
+  },
+  "request_id": "req_011Chv1aHTPYi1xsBb2WQovS"
+}

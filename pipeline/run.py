@@ -74,9 +74,10 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
 import re
 import shutil
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
@@ -89,6 +90,7 @@ from pipeline.health import THIN_BELOW as THIN_BELOW  # PRD section 5.2 floor: f
 from pipeline.meter import CostCapError
 from pipeline.models import (
     ClusterOutput,
+    FeedItem,
     FetchOutput,
     FullTextOutput,
     Model,
@@ -143,6 +145,15 @@ class Rerun:
     version: int  # n + 1
     from_stage: str  # the first stage redone: --from, or DEFAULT_FROM
     reused: tuple[str, ...]  # every stage before from_stage, in STAGES order
+
+
+@dataclass
+class HeldoutCount:
+    """R1 fix round 2: how many fetched items this run's held-out filter dropped, handed from
+    `run_stages` to `recordings.finish` (the manifest's `heldout_dropped`). 0 when nothing was
+    filtered (a run that doesn't record, or a resume that reused `state/fetch.json`)."""
+
+    dropped: int = 0
 
 
 class Killed(Exception):
@@ -207,15 +218,29 @@ def _checkpoint(stage: str, kill_after: str | None) -> None:
         raise Killed(stage)
 
 
-def run_stages(ctx: RunContext, kill_after: str | None = None) -> int:
+def run_stages(ctx: RunContext, kill_after: str | None = None, heldout: HeldoutCount | None = None) -> int:
     """Run the stages in order. Fetch's, cluster's and select's state files, once written, are final
-    for this version (TDD §6), so a restart makes no new cluster call and doesn't select again."""
+    for this version (TDD §6), so a restart makes no new cluster call and doesn't select again.
+
+    R1 fix round 2 (pipeline/README.md, "Held-out filter"): a run that records
+    (`recordings.record_dir_for` returns a folder) drops held-out items after fetch and before
+    `state/fetch.json` is written, and stores the count in `heldout`. It reads the split files
+    before fetching, so unreadable ones stop the run (`RecordingError`) before any model call and
+    before any state is written. A run that doesn't record never reads them."""
     state = _state_path(ctx, "fetch")
     if state.exists():
         fetched = FetchOutput.model_validate_json(state.read_text(encoding="utf-8"))
         log.info("fetch: reusing %s", state)
     else:
+        drop = _heldout_predicate(ctx)
         fetched = stages.fetch(ctx)
+        if drop is not None:
+            kept = [it for it in fetched.items if not drop(it)]
+            dropped = len(fetched.items) - len(kept)
+            fetched = fetched.model_copy(update={"items": kept})
+            log.info("heldout_dropped: %d", dropped)
+            if heldout is not None:
+                heldout.dropped = dropped
         _write_state(ctx, "fetch", fetched)
     _checkpoint("fetch", kill_after)
     state = _state_path(ctx, "cluster")
@@ -254,6 +279,16 @@ def run_stages(ctx: RunContext, kill_after: str | None = None) -> int:
     published = stages.publish(ctx, validated)
     _checkpoint("publish", kill_after)
     return finish(ctx, validated, published)
+
+
+def _heldout_predicate(ctx: RunContext) -> Callable[[FeedItem], bool] | None:
+    """The held-out filter for a recording run, or None for a run that doesn't record."""
+    from pipeline import recordings
+
+    if recordings.record_dir_for(ctx.out_dir, ctx.replies_dir, os.environ) is None:
+        return None
+    held = recordings.load_heldout()
+    return recordings.heldout_filter(held, frozenset(row.id for row in held))
 
 
 def finish(ctx: RunContext, validated: ValidateOutput, published: PublishOutput) -> int:
@@ -438,11 +473,45 @@ def main(args: argparse.Namespace) -> int:
                 log.error("error: %s: %s", type(e).__name__, e)
                 return EXIT_ERROR
     out_dir = rerun.out_dir if rerun is not None else Path(args.out)
+    code = EXIT_ERROR
+    heldout = HeldoutCount()
+    try:
+        code = _run(args, rerun, out_dir, heldout)
+    finally:
+        code = _finish_recording(args, out_dir, code, heldout)
+    return code
+
+
+def _finish_recording(args: argparse.Namespace, out_dir: Path, code: int,
+                      heldout: HeldoutCount | None = None) -> int:
+    """R1 (pipeline/README.md, "Real recordings"): a live run with only the test key ends by
+    finishing its recording set (`recordings.finish`), even when the run failed, so the set is
+    marked `complete: false`. When the article-text guard finds a fetched page's words in the set,
+    the set is deleted and the run fails: exit 1 with an `error: RecordingError:` line naming the
+    file. Any other run records nothing and keeps its exit code."""
+    from pipeline import recordings
+
+    record_dir = recordings.record_dir_for(out_dir, Path(args.replies) if args.replies else None, os.environ)
+    if record_dir is None:
+        return code
+    try:
+        now = parse_now(args.now)
+        artifacts = ARTIFACTS / edition_date(now).isoformat() / f"v{version_from_out(out_dir)}"
+        recordings.finish(record_dir, out_dir, artifacts, Path(args.sources), now, os.environ,
+                          heldout_dropped=heldout.dropped if heldout is not None else 0)
+    except Exception as e:
+        log.error("error: %s: %s", type(e).__name__, e)
+        write_summary(out_dir, f"error: {type(e).__name__}: {e}")
+        return EXIT_ERROR
+    return code
+
+
+def _run(args: argparse.Namespace, rerun: Rerun | None, out_dir: Path, heldout: HeldoutCount | None = None) -> int:
     try:
         if rerun is not None:
-            copy_reused(rerun, ARTIFACTS / day.isoformat())
+            copy_reused(rerun, ARTIFACTS / edition_date(parse_now(args.now)).isoformat())
         ctx = context(args, rerun)
-        return run_stages(ctx, args.kill_after)
+        return run_stages(ctx, args.kill_after, heldout)
     except Killed as k:
         log.warning("killed after %s (--kill-after)", k)
         return EXIT_KILLED

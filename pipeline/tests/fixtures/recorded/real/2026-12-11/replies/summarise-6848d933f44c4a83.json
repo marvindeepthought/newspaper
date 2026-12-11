@@ -1,0 +1,20 @@
+{
+  "prompt_version": "summarise_v1",
+  "model": "claude-haiku-5-5",
+  "response": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"headline\":\"World virtually certain to have hottest year on record in 2027\",\"summary\":\"The Met Office says the world is \\\"virtually certain\\\" to have its hottest year on record in 2027. Its forecast puts global temperatures between 1.58 and 1.82C above the 1850-1900 average, with 1.7C the most likely outcome. The 2024 record is 1.55C. The strongest El Niño on record is adding warmth, but experts say human-induced climate change, driven by burning fossil fuels, is the most significant cause.\",\"why\":\"Met Office chief scientist Stephen Belcher says the world is almost certain to reach 1.5C above pre-industrial levels by the end of this decade. Professor Friederike Otto says extreme weather events will worsen while fossil fuels keep being burned.\"}"
+      }
+    ],
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1604,
+      "output_tokens": 2054,
+      "cache_read_input_tokens": 1224,
+      "cache_creation_input_tokens": 0
+    }
+  },
+  "request_id": "req_011Chv1bnSgkVbYNAAersLTy"
+}

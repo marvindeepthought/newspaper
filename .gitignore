@@ -15,3 +15,6 @@ app/playwright-report/
 /node_modules
 # Fetched article text (P5): the run's artifact folder, never committed (the repo is public)
 /artifacts/
+# Dev-run output (R1): dev-run.yml's run folders and recording set, and a stray recordings/ at the root
+/dev/
+/recordings/

@@ -6,6 +6,9 @@
   name is the prompt version that goes on every `cost.jsonl` row (TDD section 7, "Prompts").
 - `make_meter(ctx)`: the only path to the model. Offline (`--replies`) it replays recordings
   through `RecordedTransport` and never opens a socket; otherwise it uses `AnthropicTransport`.
+  🆕 R1: a live run with only the test key (`recordings.record_dir_for`) wraps it in
+  `recordings.RecordingTransport`, which writes each reply, stripped to model output, to the
+  dev run's `dev/recordings/replies/`.
 - `source_block(name, text)`: untrusted feed text goes into prompts only inside
   `<source name="...">...</source>` blocks (TDD section 7, "Untrusted text"). Angle brackets and
   ampersands in the text are escaped, so a feed can't close the block early.
@@ -16,6 +19,7 @@ from __future__ import annotations
 
 import html
 import json
+import os
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -63,6 +67,11 @@ def make_meter(ctx: RunContext, transport: Transport | None = None) -> Meter:
             transport = RecordedTransport(ctx.replies_dir, ctx.dump_dir)
         else:
             transport = AnthropicTransport()
+            from pipeline import recordings  # here, not at the top: recordings imports the stages' versions
+
+            record_dir = recordings.record_dir_for(ctx.out_dir, None, os.environ)
+            if record_dir is not None:
+                transport = recordings.RecordingTransport(transport, record_dir, recordings.stage_versions())
     return Meter(out_dir=ctx.out_dir, prices=load_prices(PRICES_FILE), transport=transport,
                  clock=lambda: datetime.now(UTC), extra_cost_roots=ctx.month_cost_dirs)
 

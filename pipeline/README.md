@@ -642,3 +642,82 @@ Estimated cost [guess, about 5K input tokens a story]: the Haiku summaries are a
 The `eval` target runs only `score`. Running `summaries` live needs a new target (for example `target: eval-summaries`) in `.github/workflows/dev-run.yml`, which is a protected path. That edit rides on an `approved-by-owner` label in step 3, or waits for E4, and the owner decides which (open question).
 
 Known gaps: docs/known-limits.md, "Summary faithfulness eval".
+
+## Real recordings (issue R1) 🆕
+
+🆕 Contract for R1 (TDD §12 "Recorded replies"): real replies for cluster, score and summarise, made by one `dev-run.yml` run with the test key and committed with the prompt version that made them. Code: `pipeline/recordings.py`; the hooks are in `llm.make_meter` (the wrapper) and `run.main` (`finish`, after the run's last line is written). The recorded-reply file format above does not change.
+
+### Flow
+
+1. **Owner dispatch.** Kirushanth starts `dev-run` (target `pipeline`, `now` empty) from the R1 branch (G10; agents get 403). No workflow change: the run already uploads `dev/recordings/` as `dev-recordings-<run_attempt>`.
+2. **Record (in the run).** `run.py` asks `recordings.record_dir_for(out, replies, env)`. A live run with only the test key set records to `<out>/../../../recordings/`, which is dev-run's `dev/recordings/`; a prod run (live key) or an offline run (`--replies`) never records. 🆕 Nor does a run whose `--out` has fewer than three parents (`v1`, `runs/v1`, `a/b`, `.`): it isn't dev-run's layout, so `record_dir_for` returns None and the run goes on as normal. `llm.make_meter` then wraps `AnthropicTransport` in `RecordingTransport`, which writes each reply, stripped to model output, to `replies/<reply name>.json`. At the end of the run, even a failed one, `recordings.finish` writes the RSS snippets, the manifest and the page-window hashes, then runs the article-text guard (below). A hit deletes the whole set, so nothing is uploaded, and the run fails.
+3. **Download.** 🆕 Kirushanth downloads the zip (his card, 11 Dec: "You download the zip for me"). On the finished run's page (Actions → dev-run → the run), under **Artifacts**, he clicks `dev-recordings-<n>` (`<n>` is the run attempt, normally 1) and attaches the zip in the thread. The agent unzips it into a new empty folder outside the checkout (the zip is untrusted input until the import checks pass) and runs no code from it. Agents never download the artifact themselves for R1.
+4. **Import.** `python -m pipeline.recordings import <unzipped dir>` (run from the checkout) checks the set (Import checks, below) and copies it to `pipeline/tests/fixtures/recorded/real/<edition date>/`, without `page-windows.txt`. Any failed check copies nothing.
+5. **Commit.** The builder commits the folder on the R1 branch with `Role: builder`, together with the CI prompt check, and the PR follows the loop. The recordings are made by the v1 prompts, so no eval is needed for them (Locked 8 Dec, v1 prompts before evals).
+
+### 🆕 Held-out filter (fix round 2)
+
+🆕 Kirushanth's approval, 11 Dec ("lets do it then"), after the first real set was refused by import rule 8: five held-out test-set stories were still in that day's feeds, so the cluster, score and summarise replies named them. A recording run now never shows the model a held-out story.
+
+- **When.** Only when the run records: `recordings.record_dir_for(out, replies, env)` returns a folder (live, only the test key, `--out` deep enough). A run that doesn't record (the production daily run, a `--replies` replay, a run with the live key, both keys or no key, a shallow `--out`) never filters and never reads the split files.
+- **What.** After fetch collects its items and before anything is written to `state/fetch.json`, `run_stages` drops every item that matches a held-out label, so cluster, score and summarise never see it. An item matches a held-out row when its `pipeline.ids.canonical_url` equals the row's, or its `leak.normalise_title(title)` equals the row's (whole title, not a phrase inside it). Dev-half labels never match. 🆕 The filter is also at least as wide as import rule 8: it drops an item when `leak.scan_text` flags its title, URL or description (each scanned on its own) for a held-out row, e.g. a held-out title inside a longer title or a held-out URL in a description. So a filtered set is never refused by rule 8 for a fetched item; a phrase shared with a held-out title is still kept, as rule 8 keeps it. The other items keep their order. So the replies are untouched real output, `feeds/*.xml` (rebuilt from `state/fetch.json`) match it, and import rule 8 still runs unchanged as the backstop.
+- **Seams** (`pipeline/recordings.py`):
+  - `HELDOUT_LABELS = ROOT / split.LABELS_PATH` and `HELDOUT_MANIFEST = ROOT / split.MANIFEST_PATH`: module attributes, read at call time by every caller (the filter and import rule 8), so tests point them at synthetic files.
+  - `load_heldout(labels_path: Path | None = None, manifest_path: Path | None = None) -> tuple[LabelRow, ...]`: the held-out rows, through `split.load_labels`, `split.load_heldout_ids` and `split.halves`; `None` means the module attribute. Raises `RecordingError` when either file is missing or unreadable or `split` refuses it; the message names the file (`labels.jsonl` or `split.json`) and the exception type only, never a title, URL or other line of the file.
+  - `heldout_filter(rows: Sequence[LabelRow], heldout_ids: frozenset[str]) -> Callable[[FeedItem], bool]`: a predicate, true for an item to drop (it matches a row of `rows` whose id is in `heldout_ids`, by the rule above). 🆕 Equality or rule 8's scan, as above. `rows` is all labels, as `split.halves` takes them.
+- **Count.** The number of dropped items, never their titles or URLs, goes to the run's console log as one INFO line holding `heldout_dropped: <n>` (also when 0), and to the set's manifest as `heldout_dropped` (`Manifest.heldout_dropped: int = Field(default=0, ge=0)`; strict, so a bool or a negative is refused). `finish(..., heldout_dropped: int = 0)` takes it as a keyword argument and writes it; import accepts it (rule 2), and a manifest without it reads as 0.
+- **Fail closed.** If the split files can't be read while recording, the run stops before any model call (no `send`, no `count_tokens`) and before `state/fetch.json` is written: exit 1, `summary.txt` and the console say `error: RecordingError: ...` from `load_heldout`. No state file or feed in the set, no reply. Nothing is recorded unfiltered.
+
+### What a recording holds (model output and RSS snippets only)
+
+The model is shown article text: summarise's request carries every source's fetched page (`Body.sources`, `from_rss` false) inside `<source>` blocks. So the set never stores a request, and it keeps only these:
+
+- **Replies.** `strip_reply` keeps the text blocks (the reply JSON), `stop_reason`, the four usage counts and `request_id`, and drops everything else in the API message. That includes `thinking` blocks and their signatures, because the model's reasoning can quote its input. `RecordingTransport` never writes the request, and `--dump-requests` is never set in a dev run.
+- **RSS snippets.** `feeds/<source id>.xml` is rebuilt from the run's `state/fetch.json` with exactly `title`, `link`, `pubDate` and `description` per item. Raw feed bytes are never copied, so `content:encoded` and other full-text elements can't slip in. `state/fetch.json`, `state/cluster.json` and `state/select.json` are copied as written. These are the pre-full_text files the data branch already commits (datawriter, layer 3).
+- **Never in a set:** `full_text.json`, `Body` text, `summary.jsonl` (the summaries are already in the reply files), `cost.jsonl`, `--pages` files, or any request.
+
+Model output can still copy article text: a summary written from a fetched page could repeat a sentence. The guard catches that twice, using datawriter's 20-word rule (`WINDOW_WORDS`, `_windows_of`; RSS windows exempt; every JSON string searched on its own):
+
+- **In the run**, `finish` builds the page windows from `artifacts/<date>/v<n>/full_text.json` and the RSS windows from `state/fetch.json` (`datawriter.page_windows` with `artifacts/` and `dev/` as the checkout), then checks every file in the set with `datawriter.check_article_text`. 🆕 When the set holds a `summarise-*` reply but `full_text.json` (or the whole artifact folder) is missing, `finish` refuses: it deletes the set and raises `RecordingError` naming `full_text.json`, because the guard would otherwise pass with nothing to check against. A `full_text.json` that can't be parsed is reported by exception type only (e.g. `ValueError`, `ValidationError`), never its message, since a parse error can quote the input (pydantic's `input_value`).
+- 🆕 **Inside the reply JSON.** A reply's text is JSON inside a JSON string, so a summary's first and last words carry a quote and a window that starts or ends a summary would not match. Both guards therefore also decode each reply's text and search every string in it on its own, and search each feed element's text with XML entities decoded.
+- **At import**, the page text is gone: `artifacts/` is never uploaded. So `finish` also writes `page-windows.txt`, the sorted first 16 hex characters of the SHA-256 of each page window (words joined by one space), one per line. Import hashes every 20-word window in the set the same way and refuses on any match. The hashes are not article text. They stay in the 30-day artifact and are never committed.
+
+🆕 **`complete`.** `finish` marks a set complete when the reply files hold at least one `cluster-*`, `score-*` and `summarise-*` reply and the run published: `edition.json` is in the run folder and `summary.txt` is a published line (`ok <n> stories`, `thin <n> stories` or `source-down: ...`, exits 0, 6 and 5). An error, a cost cap, an invalid or empty edition, or `--kill-after` gives `complete: false`, and import refuses it.
+
+### Import checks
+
+`import_set` refuses (exit 1, `error: RecordingError: <file>: <rule>`, never quoting words) unless all of these hold:
+
+1. The folder holds only `manifest.json`, `page-windows.txt`, `replies/*.json`, `feeds/*.xml` and `state/{fetch,cluster,select}.json`. There are no symlinks, and each file is under datawriter's `MAX_FILE_BYTES`. 🆕 `manifest.json`, `page-windows.txt` and the three state files must be there.
+2. `manifest.json` parses as `Manifest` (strict), with `complete` true 🆕 and `edition_date` the IST date of `now`. 🆕 `heldout_dropped` (Held-out filter, above) is allowed: a count of 0 or more, 0 when absent. `replies` lists exactly the files in `replies/`, each with the version its file names.
+3. Each reply file parses as `RecordingFile` (strict, no extra keys, text blocks only). Its text parses against the stage's reply schema (`pipeline/schemas/<stage>_reply.schema.json`), unless `stop_reason` is `refusal` or `max_tokens`. There is at least one `cluster-*`, one `score-*` and one `summarise-*` file.
+4. Each prompt version in the manifest equals that stage's `PROMPT_VERSION`, and its SHA-256 equals the current `pipeline/prompts/<version>.md`. So a set made by different prompt text is refused.
+5. `cost_usd`, recomputed from the reply files' usage with `config/prices.toml`, matches the manifest and is under $0.50 (R1's criterion; the run cap stays $1).
+6. Each `feeds/*.xml` parses, has only the four item elements, and matches `state/fetch.json` item for item.
+7. The article-text guard (above) finds no window from `page-windows.txt`. 🆕 Each line is 16 lower-case hex characters and their count is the manifest's `page_windows`.
+8. `pipeline.eval.leak` finds no held-out id, URL or title in the set (E2). 🆕 The held-out rows come from `load_heldout()`, so the same files as the filter.
+9. The destination `real/<edition date>/` doesn't exist. A set is new-only; a new day or prompt version gets a new folder.
+
+### File layout
+
+```
+pipeline/tests/fixtures/recorded/
+  cluster/ score/ summarise/   hand-written, synthetic: kept only for cases a real day may not
+                               produce (a refusal, a max_tokens stop, a repair), each named in its test
+  real/<edition date>/         one imported set per dev run
+    manifest.json
+    replies/cluster-0.json, score-<n>.json, summarise-<story id>.json
+    feeds/<source id>.xml      RSS snippets (title, link, pubDate, description)
+    state/fetch.json, cluster.json, select.json
+```
+
+`real/<date>/replies/` is a `--replies` folder as it stands. The black-box replay is `python -m pipeline run --now <manifest now> --feeds real/<date>/feeds/ --replies real/<date>/replies/ --out <tmp>/runs/<date>/v1/`, with no `--pages`. So summarise sees RSS text, not the page text the live call saw. The replay is exact for cluster and score. Summarise replays a subset: a story the live run kept may be thin or dropped on RSS text, and a thin story's `why` is null. A recording is never missing for a story the replay sends, because a story thin on RSS text alone was thin live too. Stage-level tests can instead feed `state/*.json` into the stage functions.
+
+### Prompt-version check (CI)
+
+`recordings.check_prompts()` returns a problem for each file in `pipeline/prompts/` that no `real/*/manifest.json` lists with the SHA-256 of its current bytes and at least one reply file. A pytest test in `pipeline/tests/` asserts the list is empty, so CI (`ci.yml`, pull requests touching `pipeline/`) fails when:
+
+- a prompt file is edited in place, so its hash no longer matches any set;
+- a new version (`score_v2.md`) lands without a set made by it.
+
+`python -m pipeline.recordings check` runs the same check locally. Hand-written fixtures never satisfy it. The check needs no workflow change. It goes live in the same PR as the first real sets; before that, all three v1 prompts would fail it.

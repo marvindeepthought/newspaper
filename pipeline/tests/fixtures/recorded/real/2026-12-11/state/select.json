@@ -1,0 +1,202 @@
+{
+  "stories": [
+    {
+      "cluster_id": "7568e0f0176c73de",
+      "story_id": "7568e0f0176c73de",
+      "topic": "World",
+      "score": 8,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/videos/cvx2x3ee98reo?at_medium=RSS&at_campaign=rss"
+        },
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/hamas-vows-palestinians-will-continue-resistance-under-new-israeli-government/article71801671.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "f9e9c4caa755fba2",
+      "story_id": "f9e9c4caa755fba2",
+      "topic": "World",
+      "score": 8,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (business)",
+          "url": "https://www.thehindu.com/business/Economy/us-fed-rate-hike-fed-chair-says-not-late-in-raising-rates-to-fight-inflation/article71797209.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "2eff0a45181ecbdf",
+      "story_id": "2eff0a45181ecbdf",
+      "topic": "Tech",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Ars Technica",
+          "url": "https://arstechnica.com/security/2026/12/critical-windows-vulnerability-is-under-mass-exploitation-by-dozens-of-adversaries/"
+        }
+      ]
+    },
+    {
+      "cluster_id": "1060fab2d683d2c8",
+      "story_id": "1060fab2d683d2c8",
+      "topic": "World",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/putin-boasts-about-russias-position-in-ukraine-nuclear-arsenal-in-his-year-end-news-conference/article71801223.ece"
+        },
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/cvglr3gj8dlgo?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "2922b6579dd4b4db",
+      "story_id": "2922b6579dd4b4db",
+      "topic": "India",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/india/india-us-energy-cooperation-supply-chains-critical-minerals-emerging-fuels-technologies-energy-trade-investment-11796917437872.html"
+        },
+        {
+          "name": "The Hindu (business)",
+          "url": "https://www.thehindu.com/business/india-us-launch-energy-security-pact-to-deepen-trade-investment/article71801130.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "092379b0a0169844",
+      "story_id": "092379b0a0169844",
+      "topic": "Business",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC Technology",
+          "url": "https://www.bbc.co.uk/news/articles/cw62pd2vdv0go?at_medium=RSS&at_campaign=rss"
+        },
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/nvidia-boss-jensen-huang-agrees-to-1-salary-forfeits-189-million-in-stock/article71798143.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "3139c4b9d3f5e951",
+      "story_id": "3139c4b9d3f5e951",
+      "topic": "Tech",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/india/whatsapp-breather-india-relaxes-sim-binding-rules-11796922524880.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "9a24766bcc36645f",
+      "story_id": "9a24766bcc36645f",
+      "topic": "World",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/trump-says-will-extend-china-trade-truce/article71801264.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "6bf23a6d90221985",
+      "story_id": "6bf23a6d90221985",
+      "topic": "World",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/houthi-media-say-saudis-hit-yemen-after-riyadh-tower-attack/article71801185.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "ae78c6595646f2f0",
+      "story_id": "ae78c6595646f2f0",
+      "topic": "Economy",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (business)",
+          "url": "https://www.thehindu.com/business/rbi-issues-guidance-for-banks-to-ensure-human-assistance-alongside-ai-driven-services/article71799917.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "5c14907c04d89c91",
+      "story_id": "5c14907c04d89c91",
+      "topic": "World",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/uk-bars-eritrean-nationals-citing-refusal-to-accept-deportations/article71799501.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "2605da224cbc35af",
+      "story_id": "2605da224cbc35af",
+      "topic": "Business",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (business)",
+          "url": "https://www.thehindu.com/business/Industry/bse-suspends-trading-in-shares-of-cash-strapped-spicejet/article71798395.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "6848d933f44c4a83",
+      "story_id": "6848d933f44c4a83",
+      "topic": "Science",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC Science",
+          "url": "https://www.bbc.co.uk/weather/articles/c95y1ez21rmjo?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    }
+  ]
+}
