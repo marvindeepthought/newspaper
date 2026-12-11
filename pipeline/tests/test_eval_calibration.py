@@ -28,6 +28,15 @@ Owner readings still open (his card may change them, so each is isolated in `tes
   R4 only The Hindu and Mint hosts are calibrated (`calibration.HOSTS`).
 Tests outside `test_reading_*` avoid depending on R1 to R4: their disagreements differ on both
 items, pass against fail, and they pass `--hosts` and explicit paths.
+
+Fix round 3 (reviewer at 4ff5d48; contract lines marked 🆕 in pipeline/README.md):
+  H  `calibration.HOSTS` is a hard limit (Locked 11 Dec, Hindu and Mint only): `--hosts` outside it
+     is exit 3, and `load_bundle` (desk and import) refuses a bundle with an item off it. The
+     `_synthetic_hosts` fixture sets `calibration.HOSTS` to the two synthetic feed hosts for every
+     test; `LOCKED_HOSTS` keeps the value the module was imported with. Tests `test_*locked_hosts*`.
+  G  `calibrated(...)` is true only when the passing result's `grades_sha256` and `verdicts_sha256`
+     match the committed grades and verdicts files (defaults relative to the working folder,
+     overridable with `grades=` and `verdicts=`). Tests `test_calibrated_*`.
 """
 from __future__ import annotations
 
@@ -100,6 +109,16 @@ def _offline(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(pages_mod, "_live_getter", refuse)
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     monkeypatch.setenv("GITHUB_SHA", GIT_SHA)
+
+
+LOCKED_HOSTS: tuple[str, ...] = tuple(calibration.HOSTS)  # as imported, before any test patches it
+
+
+@pytest.fixture(autouse=True)
+def _synthetic_hosts(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The synthetic feed hosts stand in for the Locked hosts (README: the tests monkeypatch
+    `calibration.HOSTS`); a test that needs another limit sets it again."""
+    monkeypatch.setattr(calibration, "HOSTS", (syn.HOST, SECOND_HOST))
 
 
 def sha_bytes(data: bytes) -> str:
@@ -1559,6 +1578,133 @@ def test_import_existing_verdicts_file_is_exit_3_kept_and_nothing_written(tmp_pa
     assert not sc.grades_out.exists()
 
 
+# --- the Locked hosts (calibration.HOSTS is a hard limit) ------------------------------------------------
+
+
+def assert_requested_nothing(sc: Cal) -> None:
+    assert not (sc.out / "cost.jsonl").exists()
+    assert sc.dumped() == []
+    assert not (sc.bundle / "manifest.json").exists()
+
+
+def assert_quotes_no_story(sc: Cal, out: str) -> None:
+    for needle in (SOURCE_MARK, MIDDLE_MARK, SUMMARY_MARK, "Invented headline", "lantern displays"):
+        assert needle not in out, needle
+
+
+def test_bundle_hosts_entry_outside_the_locked_hosts_is_exit_3_and_requests_nothing(
+        tmp_path: Path, capsys, monkeypatch: pytest.MonkeyPatch):
+    sc = build(tmp_path, dev=2, second=22)  # 22 usable rows on SECOND_HOST, so only the limit can refuse
+    monkeypatch.setattr(calibration, "HOSTS", (syn.HOST,))
+    code, out = run(sc.bundle_argv(hosts=SECOND_HOST), capsys)
+    assert code == EXIT_BAD_INPUT, out
+    assert out.startswith("error:")
+    assert_requested_nothing(sc)
+
+
+def test_bundle_hosts_mixing_a_locked_and_an_outside_host_is_exit_3(tmp_path: Path, capsys,
+                                                                   monkeypatch: pytest.MonkeyPatch):
+    sc = build(tmp_path)
+    monkeypatch.setattr(calibration, "HOSTS", (syn.HOST,))
+    code, out = run(sc.bundle_argv(hosts=f"{syn.HOST},{SECOND_HOST}"), capsys)
+    assert code == EXIT_BAD_INPUT, out
+    assert out.startswith("error:")
+    assert_requested_nothing(sc)
+
+
+def test_bundle_synthetic_hosts_are_refused_under_the_real_locked_hosts(tmp_path: Path, capsys,
+                                                                       monkeypatch: pytest.MonkeyPatch):
+    sc = build(tmp_path)
+    monkeypatch.setattr(calibration, "HOSTS", LOCKED_HOSTS)  # Hindu and Mint only
+    code, out = run(sc.bundle_argv(), capsys)
+    assert code == EXIT_BAD_INPUT, out
+    assert out.startswith("error:")
+    assert_requested_nothing(sc)
+
+
+def bundle_on_both_hosts(sc: Cal, capsys: pytest.CaptureFixture[str]) -> None:
+    """A complete bundle on syn.HOST and SECOND_HOST (both allowed by the fixture), with at
+    least one item on SECOND_HOST."""
+    code, out = run(sc.bundle_argv(hosts=f"{syn.HOST},{SECOND_HOST}"), capsys)
+    assert code == EXIT_PASS, out
+    on_second = {story_id(r.url) for r in sc.second}
+    assert {it["story_id"] for it in bundle_manifest(sc)["items"]} & on_second, "no item on SECOND_HOST"
+
+
+def set_manifest_hosts(sc: Cal, hosts: list[str]) -> None:
+    m = bundle_manifest(sc)
+    m["hosts"] = hosts
+    (sc.bundle / "manifest.json").write_text(json.dumps(m), encoding="utf-8")
+
+
+def test_desk_bundle_with_an_item_off_the_locked_hosts_is_exit_3_without_quoting_it(
+        tmp_path: Path, capsys, monkeypatch: pytest.MonkeyPatch):
+    sc = build(tmp_path, dev=20, second=4)
+    bundle_on_both_hosts(sc, capsys)
+    set_manifest_hosts(sc, [syn.HOST])  # only the items' URLs are off the limit
+    monkeypatch.setattr(calibration, "HOSTS", (syn.HOST,))
+    code, out = run(sc.desk_argv(), capsys)
+    assert code == EXIT_BAD_INPUT, out
+    assert out.startswith("error:")
+    assert_quotes_no_story(sc, out)
+    assert not sc.seed.exists()
+    cached = [p for p in sc.desk_cache.rglob("*") if p.is_file()] if sc.desk_cache.exists() else []
+    assert cached == [], "a page was fetched before the bundle checks refused it"
+
+
+def test_desk_bundle_whose_manifest_hosts_leave_the_locked_hosts_is_exit_3(tmp_path: Path, capsys,
+                                                                          monkeypatch: pytest.MonkeyPatch):
+    sc = build(tmp_path)
+    code, out = make_bundle(sc, capsys)  # every item on syn.HOST
+    assert code == EXIT_PASS, out
+    set_manifest_hosts(sc, [syn.HOST, SECOND_HOST])
+    monkeypatch.setattr(calibration, "HOSTS", (syn.HOST,))
+    code, out = run(sc.desk_argv(), capsys)
+    assert code == EXIT_BAD_INPUT, out
+    assert out.startswith("error:")
+    assert not sc.seed.exists()
+
+
+def test_desk_synthetic_bundle_is_refused_under_the_real_locked_hosts(tmp_path: Path, capsys,
+                                                                     monkeypatch: pytest.MonkeyPatch):
+    sc = build(tmp_path)
+    code, out = make_bundle(sc, capsys)
+    assert code == EXIT_PASS, out
+    monkeypatch.setattr(calibration, "HOSTS", LOCKED_HOSTS)  # Hindu and Mint only
+    code, out = run(sc.desk_argv(), capsys)
+    assert code == EXIT_BAD_INPUT, out
+    assert out.startswith("error:")
+    assert_quotes_no_story(sc, out)
+    assert not sc.seed.exists()
+
+
+def test_import_bundle_with_an_item_off_the_locked_hosts_is_exit_3_and_writes_nothing(
+        tmp_path: Path, capsys, monkeypatch: pytest.MonkeyPatch):
+    sc = build(tmp_path, dev=20, second=4)
+    bundle_on_both_hosts(sc, capsys)
+    code, out = run(sc.desk_argv(), capsys)
+    assert code == EXIT_PASS, out
+    write_answers(sc, all_pass_answers(json.loads(sc.seed.read_text(encoding="utf-8"))))
+    monkeypatch.setattr(calibration, "HOSTS", (syn.HOST,))
+    code, out = run(sc.import_argv(), capsys)
+    assert code == EXIT_BAD_INPUT, out
+    assert out.startswith("error:")
+    assert_quotes_no_story(sc, out)
+    assert not sc.grades_out.exists() and not sc.verdicts_out.exists()
+
+
+def test_import_synthetic_bundle_is_refused_under_the_real_locked_hosts(tmp_path: Path, capsys,
+                                                                       monkeypatch: pytest.MonkeyPatch):
+    sc = build(tmp_path)
+    seed = make_seed(sc, capsys)
+    write_answers(sc, all_pass_answers(seed))
+    monkeypatch.setattr(calibration, "HOSTS", LOCKED_HOSTS)  # Hindu and Mint only
+    code, out = run(sc.import_argv(), capsys)
+    assert code == EXIT_BAD_INPUT, out
+    assert out.startswith("error:")
+    assert not sc.grades_out.exists() and not sc.verdicts_out.exists()
+
+
 # --- bars.check_judge ---------------------------------------------------------------------------------------
 
 
@@ -1625,11 +1771,135 @@ def current_judge() -> dict[str, str]:
             "effort": judge.EFFORT}
 
 
-def test_calibrated_true_after_a_passing_calibration_of_this_judge(tmp_path: Path, capsys):
-    files = cal_files(tmp_path, agreeing(18))
+def commit_at_default_paths(work: Path, files: CalFiles) -> tuple[Path, Path]:
+    """Copy the grades and verdicts to their default paths (GRADES_PATH, verdicts_path) under
+    `work`, as the committed files sit in the checkout."""
+    grades = work / calibration.GRADES_PATH
+    verdicts = work / calibration.verdicts_path(JUDGE_PROMPT)
+    for src, dst in ((files.grades, grades), (files.verdicts, verdicts)):
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        dst.write_bytes(src.read_bytes())
+    return grades, verdicts
+
+
+def test_calibrated_true_after_a_passing_calibration_of_this_judge(tmp_path: Path, capsys,
+                                                                    monkeypatch: pytest.MonkeyPatch):
+    files = cal_files(tmp_path / "cal", agreeing(18))
     code, _out, _result = calibrate(files, capsys)
     assert code == EXIT_PASS
+    work = tmp_path / "work"
+    commit_at_default_paths(work, files)
+    monkeypatch.chdir(work)  # the defaults are read from the working folder (the checkout root)
     assert calibration.calibrated(files.results, **current_judge()) is True
+
+
+def calibrated_with(results: Path, *, grades: Path, verdicts: Path) -> bool:
+    """`calibrated(...)` for the current judge with the 🆕 `grades=` and `verdicts=` overrides
+    (README); typed loosely so the red tests type-check before the stub grows the keywords."""
+    call = cast("Callable[..., bool]", calibration.calibrated)
+    return call(results, **current_judge(), grades=grades, verdicts=verdicts)
+
+
+def test_calibrated_true_with_explicit_grades_and_verdicts_paths(tmp_path: Path, capsys,
+                                                                 monkeypatch: pytest.MonkeyPatch):
+    files = cal_files(tmp_path / "cal", agreeing(18))
+    code, _out, _result = calibrate(files, capsys)
+    assert code == EXIT_PASS
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    monkeypatch.chdir(empty)  # nothing at the default paths: only the explicit files count
+    assert calibrated_with(files.results, grades=files.grades, verdicts=files.verdicts) is True
+
+
+def test_calibrated_false_for_a_forged_passing_result_with_no_grades_file(tmp_path: Path, capsys,
+                                                                          monkeypatch: pytest.MonkeyPatch):
+    """A genuine passing result copied somewhere with no committed grades or verdicts beside it."""
+    files = cal_files(tmp_path / "cal", agreeing(20))
+    code, _out, _result = calibrate(files, capsys)
+    assert code == EXIT_PASS
+    forged = tmp_path / "forged" / "results"
+    forged.mkdir(parents=True)
+    (forged / files.result_path.name).write_bytes(files.result_path.read_bytes())
+    work = tmp_path / "work"
+    work.mkdir()
+    monkeypatch.chdir(work)
+    assert not (work / calibration.GRADES_PATH).exists()
+    assert calibration.calibrated(forged, **current_judge()) is False
+
+
+def test_calibrated_false_for_a_hand_written_passing_result_matching_no_committed_file(
+        tmp_path: Path, capsys, monkeypatch: pytest.MonkeyPatch):
+    """Committed grades and verdicts exist, but the forged result's hashes are not theirs."""
+    files = cal_files(tmp_path / "cal", agreeing(20))
+    work = tmp_path / "work"
+    commit_at_default_paths(work, files)
+    results = tmp_path / "results"
+    results.mkdir()
+    forged = {"version": 1, "kind": "calibration", "pass": True, "rule": "both_items_equal",
+              "judge_model": judge.MODEL, "judge_prompt_version": judge.PROMPT_VERSION,
+              "judge_prompt_sha256": sha_file(RUBRIC), "judge_effort": judge.EFFORT,
+              "now": "2026-12-11T01:30:00+00:00", "git_sha": GIT_SHA,
+              "grades_sha256": "0" * 64, "verdicts_sha256": "1" * 64, "bars_sha256": sha_file(files.bars),
+              "counts": {"graded": 20, "agreed": 20, "disagreed": 0, "verdicts": 22}, "disagreements": [],
+              "bars": []}
+    (results / f"calibration-{JUDGE_PROMPT}-{syn.NOW_STAMP}.json").write_text(
+        json.dumps(forged, sort_keys=True, indent=2) + "\n", encoding="utf-8")
+    monkeypatch.chdir(work)
+    assert calibration.calibrated(results, **current_judge()) is False
+
+
+def _grades_absent(grades: Path, _verdicts: Path) -> None:
+    grades.unlink()
+
+
+def _grades_changed(grades: Path, _verdicts: Path) -> None:
+    lines = read_jsonl(grades)
+    lines[0]["faithfulness"] = "fail" if lines[0]["faithfulness"] != "fail" else "pass"
+    grades.write_text("".join(json.dumps(g) + "\n" for g in lines), encoding="utf-8")
+
+
+def _verdicts_absent_beside(_grades: Path, verdicts: Path) -> None:
+    verdicts.unlink()
+
+
+def _verdicts_changed(_grades: Path, verdicts: Path) -> None:
+    verdicts.write_bytes(verdicts.read_bytes() + b"\n")
+
+
+COMMITTED_MISMATCH: dict[str, Callable[[Path, Path], None]] = {
+    "grades_file_absent": _grades_absent,
+    "grades_file_differs": _grades_changed,
+    "verdicts_file_absent": _verdicts_absent_beside,
+    "verdicts_file_differs": _verdicts_changed,
+}
+
+
+@pytest.mark.parametrize("case", sorted(COMMITTED_MISMATCH))
+def test_calibrated_false_when_the_committed_files_do_not_match_the_result(
+        tmp_path: Path, capsys, monkeypatch: pytest.MonkeyPatch, case: str):
+    files = cal_files(tmp_path / "cal", agreeing(20))
+    code, _out, _result = calibrate(files, capsys)
+    assert code == EXIT_PASS
+    work = tmp_path / "work"
+    grades, verdicts = commit_at_default_paths(work, files)
+    COMMITTED_MISMATCH[case](grades, verdicts)
+    monkeypatch.chdir(work)
+    assert calibration.calibrated(files.results, **current_judge()) is False
+
+
+@pytest.mark.parametrize("case", sorted(COMMITTED_MISMATCH))
+def test_calibrated_false_when_the_explicit_files_do_not_match_the_result(
+        tmp_path: Path, capsys, monkeypatch: pytest.MonkeyPatch, case: str):
+    files = cal_files(tmp_path / "cal", agreeing(20))
+    code, _out, _result = calibrate(files, capsys)
+    assert code == EXIT_PASS
+    work = tmp_path / "work"
+    grades, verdicts = commit_at_default_paths(work, files)
+    COMMITTED_MISMATCH[case](grades, verdicts)
+    elsewhere = tmp_path / "elsewhere"
+    commit_at_default_paths(elsewhere, files)  # matching files at the defaults must not rescue it
+    monkeypatch.chdir(elsewhere)
+    assert calibrated_with(files.results, grades=grades, verdicts=verdicts) is False
 
 
 @pytest.mark.parametrize("field", ["model", "prompt_version", "prompt_sha256", "effort"])
@@ -1772,8 +2042,9 @@ def test_reading_grades_path_is_config_testset_calibration_grades(tmp_path: Path
 
 
 def test_reading_hosts_are_the_hindu_and_mint_only():
-    assert calibration.HOSTS == ("www.thehindu.com", "www.livemint.com")
+    # LOCKED_HOSTS is calibration.HOSTS as the module was imported (the autouse fixture patches it)
+    assert LOCKED_HOSTS == ("www.thehindu.com", "www.livemint.com")
     hosts = ("www.thehindu.com", "www.livemint.com", "www.bbc.co.uk", "arstechnica.com")
     rows = [syn.make_row(f"hostrow{names('', i + 1)[-1]}", "in", host=h) for i, h in enumerate(hosts)]
-    got = calibration.pick_rows(rows, frozenset(), calibration.HOSTS)
+    got = calibration.pick_rows(rows, frozenset(), LOCKED_HOSTS)
     assert sorted(r.id for r in got) == sorted(r.id for r in rows[:2])
