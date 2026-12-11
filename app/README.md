@@ -14,3 +14,7 @@ How A7 reads PRD 8.1 where the event table names an action but not its moment. T
 - `card_advance` `dwell_ms` counts only the time the card was in view: time on Saved or Stats and time in the background are left out.
 - `client_error` {where, message} is also logged for an uncaught error (`where` `window`) and an unhandled promise rejection (`where` `promise`), at most 10 per open of the app.
 - Stepping back from the end card logs no `card_back` (it has no story; docs/known-limits.md).
+
+## Preview links (O4, O1b) 🆕
+
+A same-repo PR into `main` that changes `app/` gets a preview deploy from `.github/workflows/preview.yml`: the PR's app is built with no secrets, then main's `pipeline/` deploys it with a synthetic sample edition to the `pr-<n>` branch of the Pages project named by the `PAGES_PROJECT` repo variable. The link is posted as one PR comment, edited in place on each push. Sample stories start `Sample:` and link to `example.com`; real editions are only ever deployed to production by `deploy-app.yml` and the daily run.

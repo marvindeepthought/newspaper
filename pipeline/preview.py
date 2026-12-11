@@ -15,7 +15,8 @@ How it works:
   author picks (a fork's branch can be named `main`). Every result matches `PREVIEW_BRANCH` and so
   can never equal `pipeline.deploy.PRODUCTION_BRANCH` (`main`), whatever the input; it is lower
   case, ASCII, and short enough (at most `MAX_BRANCH_CHARS`) that Cloudflare uses it unchanged as the
-  alias in `https://pr-<n>.<project>.pages.dev`. A second guard is `pipeline.deploy`'s own: `main`
+  alias in `https://pr-<n>.<subdomain>.pages.dev` (the subdomain can differ from the project name,
+  e.g. `newspaper` -> `newspaper-6e7`). A second guard is `pipeline.deploy`'s own: `main`
   without `--production` is a usage error (exit 2), and `preview.yml` never passes `--production`.
 - **Sample editions** (`sample_edition`, `write_sample_editions`). Synthetic, schema-valid editions
   for previews only: never fetched article text, never a real edition from the `data` branch, never

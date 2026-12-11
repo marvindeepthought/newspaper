@@ -211,7 +211,7 @@ All token figures are \[guess\]. Prices are \[verified\]: $0.10 per million inpu
 
 There is no API of our own: the app reads one static file per day.
 
-- **Request:** `GET https://<project>.pages.dev/editions/<IST date>.json`. The default `pages.dev` address is used, so no domain is bought \[choice\].
+- **Request:** `GET https://<project>.pages.dev/editions/<IST date>.json` (🆕 the live site is `https://newspaper-6e7.pages.dev`: Cloudflare gave project `newspaper` that subdomain, 11 Dec). The default `pages.dev` address is used, so no domain is bought \[choice\].
 - **Answers:** 200 with the edition; 404 means not published yet, shown as Delayed. A file that fails the schema is treated like a 404 and logged as `client_error`.
 - **Caching** (set in the site's `_headers` file): edition files `Cache-Control: no-cache`, so a phone always asks the host whether the Delayed state has cleared. App files carry content hashes in their names and are cached for a year.
 - **Service worker:** the app shell is precached, so the app opens offline. The service worker caches the app shell only, never editions. The app fetches the edition itself with a 3-second timeout and no HTTP cache, then stores it in IndexedDB, which is the one source after the first load that day \[PRD §11: re-published editions\].
@@ -279,7 +279,7 @@ Each failure writes a one-line reason to the run's summary page, which the email
 | Problem | Fix | Who |
 | --- | --- | --- |
 | A bad edition | `--rerun` publishes version 2 in its own folder; version 1 stays | agent |
-| A bad app deploy | revert the pull request, which redeploys; the Cloudflare dashboard's rollback is the backup \[guess, checked in the spike\] | agent; you for the dashboard |
+| A bad app deploy | revert the pull request, which redeploys; the Cloudflare dashboard's rollback is the backup \[guess; 🆕 Cloudflare's docs allow it for any successful production deploy, tried live in O2 (his card, 11 Dec)\] | agent; you for the dashboard |
 | A leaked key | revoke it in the Console, create a new one, update the secret | you, guided |
 | 🆕 GitHub's runners start late or are down | the 6:07 retry covers a late start; after an outage, rerun by hand, and the fixed fetch window still builds that morning's edition | agent |
 
@@ -372,7 +372,7 @@ Approving this page approves four secrets, one access rule and the hosts below; 
 
 🆕 Wrangler's usage metrics are turned off (`WRANGLER_SEND_METRICS=false` in its environment on every deploy), so `sparrow.cloudflare.com` is never contacted.
 
-**Hosts the phone reaches:** only `<project>.pages.dev`. Read original opens the article in Safari, outside the app.
+**Hosts the phone reaches:** only 🆕 `newspaper-6e7.pages.dev` (the Pages project `newspaper`). Read original opens the article in Safari, outside the app.
 
 ## 14. Platform limits, verified
 
@@ -402,7 +402,7 @@ Also verified on 4 Dec: on GitHub Free, protected branches, code owners, environ
 | Feeds and article pages answer GitHub's hosted runners (🆕 back to the original spike) | the spike, the day the repo exists | sources as locked 3 Dec |
 | 🆕 Whether the job's commits to the data branch count as activity for the 60-day pause | the spike | the watchdog emails if the schedule pauses |
 | Whether Direct Upload deploys count toward the 500 builds | the spike | assume they do; \~40 a month fits either way |
-| Cloudflare's rollback button | the spike | revert the pull request instead |
+| Cloudflare's rollback button | 🆕 O2, after its first two production deploys (moved from O1b, his card 11 Dec) | revert the pull request instead |
 | The new Console account's rate-limit tier | Gate D, when you create the key | 2 calls in flight |
 | Agents' GitHub access without the Workflows permission | repo setup | CI check plus your label |
 | GitHub Pro's price and minutes | only if you choose Pro | about $4 a month and 3,000 minutes \[guess\] |

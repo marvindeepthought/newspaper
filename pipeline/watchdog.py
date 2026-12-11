@@ -15,7 +15,7 @@ Inputs.
 - `--data <dir>`: a checkout of the `data` branch. A run has started when any folder
   `<data>/runs/<today>/v<n>/` exists (n >= 1, named as `pipeline.run.version_of` accepts). Its
   contents (`summary.txt` or not) don't matter. A missing `runs/` or date folder means no run.
-- `--site <base-url>`: where editions are served (`https://<project>.pages.dev` in production; a
+- `--site <base-url>`: where editions are served (`https://newspaper-6e7.pages.dev` in production; a
   `file://` folder URL in tests, since CI has no network). The edition URL is
   `<base-url>/editions/<today>.json` (base URL with any trailing `/` dropped).
 

@@ -102,7 +102,7 @@ The workflow copies `summary.txt` to the run's summary page, which GitHub's fail
 `python -m ops.watchdog --now <ts> --data <dir> --site <base-url>` (script built in P9, scheduled by O3's `watchdog.yml` at 06:11 and 07:11 IST):
 
 - `--data <dir>`: a checkout of the `data` branch; it reads `runs/<date>/` for today's IST date.
-- `--site <base-url>`: where the edition is served (`https://<project>.pages.dev` in production; tests pass a `file://` folder URL, since CI has no network). It reads `<base-url>/editions/<date>.json`.
+- `--site <base-url>`: where the edition is served (`https://newspaper-6e7.pages.dev` in production, 🆕 the subdomain Cloudflare gave project `newspaper`; tests pass a `file://` folder URL, since CI has no network). It reads `<base-url>/editions/<date>.json`.
 - Before 07:11 IST: exit 1 with `missing-run <date>` if no `runs/<date>/v*/` folder exists.
 - From 07:11 IST: also exit 1 with `missing-edition <date>` if the edition is not live, meaning the URL doesn't return a JSON edition whose `edition_date` is today.
 - Otherwise exit 0 with `ok <date>`. It prints one line on stdout either way.
@@ -136,7 +136,7 @@ The workflow copies `summary.txt` to the run's summary page, which GitHub's fail
 | --- | --- | --- |
 | Production concurrency group | `pages-production`, `cancel-in-progress: false` | Literal in `deploy-app.yml` and O2's `daily.yml`, the only two workflows that deploy to production (TDD §6). Never cancel a running publish. In `deploy-app.yml` it is set once, at the workflow level, and on no job |
 | Preview concurrency group | `preview-${{ github.event.pull_request.number }}`, `cancel-in-progress: true` | `preview.yml` only; a new push replaces an older preview build of the same PR. Previews never join `pages-production`, so a PR can't delay the morning edition |
-| Pages project name | `${{ vars.PAGES_PROJECT }}`, passed as `--project` | Repo variable (not a secret; it is the public `<project>.pages.dev` name). **The owner creates the project and sets this variable** (G7, O1b). Both workflows fail in their first step, before any build, with `PAGES_PROJECT is not set` when it is empty |
+| Pages project name | `${{ vars.PAGES_PROJECT }}`, passed as `--project` | Repo variable (not a secret; it is the project's name; 🆕 the public address can differ, `newspaper` is `newspaper-6e7.pages.dev`). **The owner creates the project and sets this variable** (G7, O1b). Both workflows fail in their first step, before any build, with `PAGES_PROJECT is not set` when it is empty |
 | Runner | `${{ vars.NEWS_RUNNER \|\| 'ubuntu-latest' }}`, except the preview's `build` job (and any job that checks out PR code), which is always `ubuntu-latest` | TDD §6 (each workflow reads its runner from `NEWS_RUNNER`); falls back to hosted. PR code never runs on a runner `NEWS_RUNNER` could point at a self-hosted machine |
 | Token permissions | `contents: read` at the top; `pull-requests: write` only on the preview's comment job | |
 | Actions | pinned to commit SHAs, as in `ci.yml` (`checkout` with `persist-credentials: false`, `setup-python` 3.12, `setup-node` 22) | |
@@ -181,7 +181,7 @@ Secrets, both workflows: `CLOUDFLARE_API_TOKEN` (Account, Cloudflare Pages, Edit
              --out "$RUNNER_TEMP/site" --project "$PAGES_PROJECT" --branch "$BRANCH"
 
      `PR_NUMBER` is `github.event.pull_request.number`, passed through `env:` (never interpolated into the script). Never `--production`.
-  3. Job `comment` (needs `deploy`; `pull-requests: write`; no Cloudflare secrets): writes the URL to the job summary and posts one PR comment, edited in place on later pushes (found by the marker `<!-- preview-link -->`), with the deployment URL, the branch alias `https://<branch>.<project>.pages.dev`, the head SHA, and the line "Sample news only; opens after 7:00 AM IST".
+  3. Job `comment` (needs `deploy`; `pull-requests: write`; no Cloudflare secrets): writes the URL to the job summary and posts one PR comment, edited in place on later pushes (found by the marker `<!-- preview-link -->`), with the deployment URL, the branch alias (🆕 the deployment URL's host with its first label replaced by the branch, e.g. `https://pr-108.newspaper-6e7.pages.dev`; the project's subdomain can differ from its name), the head SHA, and the line "Sample news only; opens after 7:00 AM IST".
 - **Preview branch name:** `pr-<number>` from `pipeline.preview.preview_branch`, only ever from the PR number (never the head ref, which a fork can name `main`). It always matches `^pr-[1-9][0-9]*$`, so it can't be `main`; and `pipeline.deploy` refuses `--branch main` without `--production` (exit 2), so there are two guards.
 - **Sample edition:** made at deploy time by `python -m pipeline.preview sample-editions`: synthetic stories (headlines start `Sample:`, links on `example.com`), one `<date>.v1.json` per IST date for 7 days from the deploy's date, because the app shows only today's IST edition. Never the `data` branch, never fetched text, never a recorded reply.
 

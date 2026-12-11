@@ -120,9 +120,11 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           URL: ${{ needs.deploy.outputs.url }}
           BRANCH: ${{ needs.deploy.outputs.branch }}
-          PAGES_PROJECT: ${{ vars.PAGES_PROJECT }}
         run: |
-          alias_url="https://${BRANCH}.${PAGES_PROJECT}.pages.dev"
+          # The alias swaps the deployment host's first label for the branch; the
+          # project's subdomain can differ from its name (newspaper -> newspaper-6e7).
+          host="${URL#https://}"; host="${host%%/*}"
+          alias_url="https://${BRANCH}.${host#*.}"
           body="$(printf '%s\n' \
             '<!-- preview-link -->' \
             "**App preview** for ${HEAD_SHA}" \
