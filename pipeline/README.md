@@ -346,7 +346,7 @@ Either way, if a ruleset or branch protection covers `data`, `GITHUB_TOKEN` (`gi
 
 Never `push`, `workflow_run`, `workflow_call`, `repository_dispatch`, `pull_request_target`, issue or comment events (TDD §9). No `${{ }}` inside a `run:` script; values reach scripts through `env:`.
 
-🆕 **Reading: the watchdog follows `daily.yml`'s off switch.** A schedule is live as soon as the file reaches `main`, but until he sets `DAILY_LIVE` (after E4) there is no `data` branch and no edition, so an ungated watchdog would fail twice a day for weeks and teach the inbox to ignore it. So `watch` runs on a schedule only when `vars.DAILY_LIVE == 'true'`, the same variable (no new one). The cost: if `DAILY_LIVE` is never set, the watchdog never checks anything, so it can't warn that the switch was forgotten. Once it is set, a `daily.yml` that never runs is still caught, because the gate is the variable, not `daily.yml` having run. Listed for his card in the PR; the alternative is no gate.
+🆕 **Reading: the watchdog follows `daily.yml`'s off switch.** A schedule is live as soon as the file reaches `main`, but until he sets `DAILY_LIVE` (after E4) there is no `data` branch and no edition, so an ungated watchdog would fail twice a day for weeks and teach the inbox to ignore it. So `watch` runs on a schedule only when `vars.DAILY_LIVE == 'true'`, the same variable (no new one). The cost: if `DAILY_LIVE` is never set, the watchdog never checks anything, so it can't warn that the switch was forgotten. Once it is set, a `daily.yml` that never runs is still caught, because the gate is the variable, not `daily.yml` having run. His card, 11 Dec, chose this gate (Locked line).
 
 ### Jobs
 
