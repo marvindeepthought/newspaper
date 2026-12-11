@@ -18,8 +18,8 @@ matched case-insensitively, entities unescaped, whitespace collapsed); else the 
 `DESCRIPTION_CHARS` characters of `pipeline.fulltext.extract_text(html)`. Truncated to
 `DESCRIPTION_CHARS`. Empty → the label is missing with reason `no_text`.
 
-Fetching (online; `get` given or `pipeline.fetch.httpx_getter()` built lazily)
------------------------------------------------------------------------------
+Fetching (online; `get` given or `pipeline.fetch.httpx_final_getter()` built lazily)
+-----------------------------------------------------------------------------------
 For each label, in id order, before any model call:
 
 1. **Host.** The URL's host (lower-cased, port dropped) must be in

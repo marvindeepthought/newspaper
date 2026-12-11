@@ -11,9 +11,10 @@ the eval never splits on its own. `heldout` (the default) is the set the bars ar
 section 12: "half are held out"; consistency is "each held-out story scored 3 times"; E4's criterion
 22 is "on the held-out set"), so only a `heldout` result can be linked as a passing eval for a
 prompt or model PR (G6); its result file has `"gate": true`. `dev` is for working on a prompt: the
-same metrics, `"gate": false`, never a pass for G6. One difference: a `dev` split with no `must`
-label at all passes the must-include bar (nothing to recall); on `heldout` that bar is then not
-measurable and fails, as when every must label is missing (bars.py).
+same metrics and the same bar checks, `"gate": false`, never a pass for G6: a dev result's
+`"pass": true` (and exit 0) says only that its bars held on the dev half, never that it is a passing
+eval. A split with no scored `must` label (none in it, or all missing) makes the must-include bar
+not measurable, which fails, on either split (bars.py).
 
 Model input
 -----------
@@ -115,7 +116,7 @@ import logging
 import os
 import subprocess
 from collections.abc import Mapping, Sequence
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Literal
@@ -483,17 +484,6 @@ def _meters(config: EvalConfig) -> list[Meter]:
     return meters
 
 
-def _dev_without_must(config: EvalConfig, rows: Sequence[LabelRow],
-                      results: Sequence[BarResult]) -> list[BarResult]:
-    """A `dev` split that holds no `must` label at all has nothing to recall, so its must-include
-    bar passes (by "Which labels": dev is never a gate). Every other case is `check_scoring`'s: a
-    held-out half without a must label, or one whose must labels are all missing, fails."""
-    if config.split != "dev" or any(r.label == "must" for r in rows):
-        return list(results)
-    return [replace(b, status="pass", note="no must-include label in this dev split")
-            if b.key == "must_include_min_pct" and b.status == "not_measurable" else b for b in results]
-
-
 def run(config: EvalConfig) -> int:
     """The whole eval: check folders, load labels/manifest/bars/excluded ids, fetch blurbs
     (pages.py), score `REPS` times, compute metrics, check bars, write the result. Returns the exit
@@ -510,7 +500,7 @@ def run(config: EvalConfig) -> int:
         reps = run_reps(config, clusters, _meters(config))
         scored = [r for r in inputs.rows if r.id in blurbs and blurbs[r.id].ok]
         metrics = compute_metrics(scored, reps, inputs.excluded_ids)
-        results = _dev_without_must(config, inputs.rows, bars_mod.check_scoring(inputs.bars, metrics))
+        results = bars_mod.check_scoring(inputs.bars, metrics)
         result = build_result(config, inputs.rows, blurbs, reps, metrics, inputs.bars, results)
         path = write_result(result, inputs.path)
     except CostCapError as e:

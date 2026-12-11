@@ -153,18 +153,26 @@ def test_a_bad_cache_line_stops_the_eval(tmp_path: Path, capsys):
     assert list(sc.results.glob("*.json")) == []
 
 
-# --- must-include with no must label in the split ---------------------------------------------------
+# --- must-include with no scored must label: not measurable and fails on either split (bars.py) ------
 
 
-def test_no_must_label_passes_only_a_dev_split(tmp_path: Path):
-    from pipeline.eval.bars import BarResult
+def test_a_dev_split_whose_must_labels_are_all_missing_fails_must_include(tmp_path: Path, capsys):
+    sc = syn.build(tmp_path, dev_must=True, missing=["D3"])  # D3 is the dev half's only must label
+    sent = sc.sent(sc.dev)
+    sc.write_reps(sent, [sc.correct(sent)] * 3)
+    code = main(sc.argv(split="dev"))
+    capsys.readouterr()
+    _, result = syn.read_result(sc.results)
+    must = next(b for b in result["bars"] if b["key"] == "must_include_min_pct")
+    assert (must["status"], must["numerator"], must["denominator"]) == ("not_measurable", 0, 0)
+    assert (result["pass"], result["gate"], code) == (False, False, scoring.EXIT_BAR_FAILED)
+    assert not hasattr(scoring, "_dev_without_must"), "no dev-only exception to the bars contract"
 
-    sc = syn.build(tmp_path)
-    unmeasured = [BarResult("scoring", "must_include_min_pct", 90, None, 0, 0, "not_measurable", "none")]
-    dev = config_from(parser().parse_args(sc.argv(split="dev")))
-    held = config_from(parser().parse_args(sc.argv(split="heldout")))
-    assert [b.status for b in scoring._dev_without_must(dev, sc.dev, unmeasured)] == ["pass"]
-    no_must = [r for r in sc.heldout if r.label != "must"]
-    assert [b.status for b in scoring._dev_without_must(held, no_must, unmeasured)] == ["not_measurable"]
-    with_must = [*sc.dev, sc.row("M1")]
-    assert [b.status for b in scoring._dev_without_must(dev, with_must, unmeasured)] == ["not_measurable"]
+
+def test_a_passing_dev_result_is_still_not_a_gate(tmp_path: Path, capsys):
+    sc = syn.build(tmp_path, dev_must=True)
+    sc.write_reps(sc.dev, [sc.correct(sc.dev)] * 3)
+    assert main(sc.argv(split="dev")) == scoring.EXIT_PASS
+    capsys.readouterr()
+    _, result = syn.read_result(sc.results)
+    assert (result["split"], result["pass"], result["gate"]) == ("dev", True, False)
