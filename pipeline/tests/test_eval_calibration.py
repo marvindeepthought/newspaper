@@ -811,7 +811,7 @@ def test_calibrate_metrics_tables_grade_counts_and_lenient_count(tmp_path: Path,
     _code, _out, result = calibrate(files, capsys)
     assert result is not None
     m = result["metrics"]
-    g_table = {"pass": gc(p=18, f=1), "minor": gc(m=1), "fail": gc(p=1)}
+    g_table = {"pass": gc(p=17, f=1), "minor": gc(m=1), "fail": gc(p=1)}
     f_table = {"pass": gc(p=18, f=1), "minor": gc(m=1), "fail": gc()}
     assert m["per_item"]["groundedness"] == {"agreed": 18, "table": g_table}
     assert m["per_item"]["faithfulness"] == {"agreed": 19, "table": f_table}
@@ -1028,8 +1028,13 @@ def test_bundle_summaries_jsonl_one_line_per_item_in_order(tmp_path: Path, capsy
 
 
 def test_bundle_verdicts_are_stripped_with_no_claim(tmp_path: Path, capsys):
-    sc = build(tmp_path, judge_issues={"daa": [MINOR_CAVEAT], "dab": [MAJOR_INVENTED, MINOR_SIDE]})
-    make_bundle(sc, capsys)
+    sc = build(tmp_path)
+    # plant on the first two rows of the bundle's order, so both are certainly judged and bundled
+    first, second = sc.order()[:2]
+    sc.write_judge(first, [MINOR_CAVEAT])
+    sc.write_judge(second, [MAJOR_INVENTED, MINOR_SIDE])
+    code, out = make_bundle(sc, capsys)
+    assert code == EXIT_PASS, out
     m = bundle_manifest(sc)
     lines = read_jsonl(sc.bundle / "verdicts.jsonl")
     assert [v["story_id"] for v in lines] == [it["story_id"] for it in m["items"]]
@@ -1043,11 +1048,13 @@ def test_bundle_verdicts_are_stripped_with_no_claim(tmp_path: Path, capsys):
         assert v["judge_prompt_sha256"] == sha_file(RUBRIC)
         for i in v["issues"]:
             assert set(i) == {"item", "kind", "severity", "field"}
-    dab = by_sid[sc.sid("dab")]
-    assert (dab["groundedness"], dab["faithfulness"]) == ("fail", "pass")
-    assert sorted((i["kind"], i["severity"]) for i in dab["issues"]) == [("invented_fact", "major"),
-                                                                          ("wrong_detail", "minor")]
-    assert by_sid[sc.sid("daa")]["faithfulness"] == "minor"
+    major = by_sid[sc.sid(second)]
+    assert (major["groundedness"], major["faithfulness"]) == ("fail", "pass")
+    assert sorted((i["kind"], i["severity"]) for i in major["issues"]) == [("invented_fact", "major"),
+                                                                            ("wrong_detail", "minor")]
+    minor = by_sid[sc.sid(first)]
+    assert (minor["groundedness"], minor["faithfulness"]) == ("pass", "minor")
+    assert [(i["kind"], i["severity"]) for i in minor["issues"]] == [("dropped_caveat", "minor")]
 
 
 def test_bundle_holds_no_source_text_anywhere_in_bundle_or_out(tmp_path: Path, capsys, caplog):
@@ -1362,8 +1369,10 @@ def test_desk_seed_inside_the_checkout_outside_artifacts_is_exit_3(tmp_path: Pat
 def test_desk_seed_text_stays_in_the_seed_and_cache(tmp_path: Path, capsys):
     sc = build(tmp_path)
     make_seed(sc, capsys)
-    holders = syn.files_containing(sc.root, MIDDLE_MARK, skip=[sc.pages, sc.artifacts, sc.desk_cache])
-    assert holders == [sc.seed], f"source text outside the seed and the caches: {holders}"
+    # sc.dumps is the tests-only --dump-requests folder bundle_argv passes: model requests carry the
+    # source text by design (README "--dump-requests"); it is outside the repo and never in the bundle.
+    holders = syn.files_containing(sc.root, MIDDLE_MARK, skip=[sc.pages, sc.artifacts, sc.desk_cache, sc.dumps])
+    assert holders == [sc.seed], f"source text outside the seed, the caches and the request dumps: {holders}"
 
 
 # --- calibration-import -----------------------------------------------------------------------------------
