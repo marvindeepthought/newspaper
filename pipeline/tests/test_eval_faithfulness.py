@@ -681,9 +681,9 @@ def test_page_text_is_cached_only_in_artifacts_texts_jsonl(tmp_path: Path, capsy
     by_id = {line["id"]: line for line in lines}
     assert set(by_id) == {r.id for r in sc.heldout}
     for line in lines:
-        assert set(line) == {"id", "status", "reason", "text"}
+        assert set(line) == {"id", "status", "reason", "text", "from_rss"}  # from_rss: paywall fallback, 11 Dec
     assert by_id[sc.row("haa").id] == {"id": sc.row("haa").id, "status": "missing", "reason": "no_page_file",
-                                       "text": None}
+                                       "text": None, "from_rss": False}
     hab = by_id[sc.row("hab").id]
     assert (hab["status"], hab["reason"]) == ("ok", None)
     assert hab["text"] == fulltext.extract_text(page_html("hab"))

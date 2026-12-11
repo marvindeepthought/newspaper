@@ -25,7 +25,8 @@ Owner readings still open (his card may change them, so each is isolated in `tes
   R1 "agrees" = both grades equal, on the full pass/minor/fail scale (rule `both_items_equal`).
   R2 the run cap for `calibration-bundle` only is $1.50 (the stub keeps `meter.RUN_CAP_USD`, $1).
   R3 his grades live at `config/testset/calibration_grades.jsonl` (protected, G4).
-  R4 only The Hindu and Mint hosts are calibrated (`calibration.HOSTS`).
+  R4 the calibrated hosts (`calibration.HOSTS`): every dev-half article host (was The Hindu and Mint
+     only; changed with the paywall fallback, pending his card, 11 Dec).
 Tests outside `test_reading_*` avoid depending on R1 to R4: their disagreements differ on both
 items, pass against fail, and they pass `--hosts` and explicit paths.
 
@@ -1036,7 +1037,8 @@ def test_bundle_manifest_header_fields(tmp_path: Path, capsys):
     assert set(m) == {"version", "kind", "complete", "now", "git_sha", "summary_model", "summary_prompt_version",
                       "summary_prompt_sha256", "judge_model", "judge_prompt_version", "judge_prompt_sha256",
                       "judge_effort", "judge_max_tokens", "labels_sha256", "manifest_sha256", "hosts", "count",
-                      "items", "missing", "unjudged", "dropped_article_text", "verdicts_sha256", "cost"}
+                      "items", "missing", "unjudged", "dropped_article_text", "verdicts_sha256", "cost",
+                      "from_blurb"}  # from_blurb: paywall fallback, 11 Dec
     assert (m["version"], m["kind"], m["complete"]) == (calibration.BUNDLE_VERSION, "calibration-bundle", True)
     assert m["version"] == 1
     assert m["git_sha"] == GIT_SHA
@@ -2041,10 +2043,11 @@ def test_reading_grades_path_is_config_testset_calibration_grades(tmp_path: Path
     assert len(read_jsonl(work / "config" / "testset" / "calibration_grades.jsonl")) == 20
 
 
-def test_reading_hosts_are_the_hindu_and_mint_only():
-    # LOCKED_HOSTS is calibration.HOSTS as the module was imported (the autouse fixture patches it)
-    assert LOCKED_HOSTS == ("www.thehindu.com", "www.livemint.com")
+def test_reading_hosts_are_every_dev_half_article_host():
+    # LOCKED_HOSTS is calibration.HOSTS as the module was imported (the autouse fixture patches it).
+    # Was "The Hindu and Mint only"; changed with the paywall fallback (pending his card, 11 Dec).
+    assert set(LOCKED_HOSTS) == {"www.thehindu.com", "www.livemint.com", "www.bbc.co.uk", "arstechnica.com"}
     hosts = ("www.thehindu.com", "www.livemint.com", "www.bbc.co.uk", "arstechnica.com")
     rows = [syn.make_row(f"hostrow{names('', i + 1)[-1]}", "in", host=h) for i, h in enumerate(hosts)]
     got = calibration.pick_rows(rows, frozenset(), LOCKED_HOSTS)
-    assert sorted(r.id for r in got) == sorted(r.id for r in rows[:2])
+    assert sorted(r.id for r in got) == sorted(r.id for r in rows[:4])

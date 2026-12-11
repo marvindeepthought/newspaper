@@ -13,11 +13,14 @@ Flow (`run`)
 2. Source text (`fetch_texts`): each label's page fetched once, with `pages.fetch_blurbs`' rules
    and code (host, robots.txt, one GET, statuses, `redirected`, `MAX_PAGES`); text
    `fulltext.extract_text`. Missing: any `pages.py` reason, `paywalled`, or `thin_source` (under
-   `fulltext.THIN_WORDS` words). Offline (`--replies`) pages only from `--pages`. Cached only in
-   `<artifacts>/texts.jsonl` (`{"id", "status", "reason", "text"}`); never under `--out`, in the
+   `fulltext.THIN_WORDS` words). 🆕 A paywalled page falls back to its blurb
+   (`pages.meta_description`, whole), `from_rss` true, as the daily run falls back to RSS text;
+   `thin_source` under `fulltext.THIN_WORDS` words, `paywalled` with no blurb. Offline
+   (`--replies`) pages only from `--pages`. Cached only in
+   `<artifacts>/texts.jsonl` (`{"id", "status", "reason", "text", "from_rss"}`); never under `--out`, in the
    result, or in a log line or message. Online, the getter is `get` when given (builder tests),
    else `pipeline.fetch.httpx_final_getter()`, built only when a page must be requested.
-3. Summaries: `story_for(row, text)` gives the `Selected` and `Body`; production
+3. Summaries: `story_for(row, text, from_rss=...)` gives the `Selected` and `Body`; production
    `summarise.summarise_story` with `ctx.out_dir` = `<out>` and the model and prompt under test
    (new keyword arguments, defaults unchanged). A summary that fails twice is missing,
    `summary_failed`.
@@ -161,6 +164,7 @@ class PageText:
     status: str  # "ok" or "missing"
     reason: str | None
     text: str | None
+    from_rss: bool = False  # the text is a paywalled page's blurb, standing in for RSS text
 
 
 @dataclass(frozen=True)
@@ -222,10 +226,18 @@ def _missing(label_id: str, reason: str) -> PageText:
 
 
 def page_text(label_id: str, html: str) -> PageText:
-    """One page's outcome from its HTML: `paywalled`, else `thin_source` (under
-    `fulltext.THIN_WORDS` words of `fulltext.extract_text`), else ok with that text. Pure."""
+    """One page's outcome from its HTML. A paywalled page falls back to its blurb
+    (`pages.meta_description`, whole) as production falls back to RSS text: ok with `from_rss`
+    true, `thin_source` under `fulltext.THIN_WORDS` words, `paywalled` with no blurb. A free page:
+    `thin_source` under `fulltext.THIN_WORDS` words of `fulltext.extract_text`, else ok with that
+    text. Pure."""
     if fulltext.paywalled(html):
-        return _missing(label_id, "paywalled")
+        blurb = pages.meta_description(html)
+        if not blurb:
+            return _missing(label_id, "paywalled")
+        if fulltext.word_count(blurb) < fulltext.THIN_WORDS:
+            return _missing(label_id, "thin_source")
+        return PageText(id=label_id, status="ok", reason=None, text=blurb, from_rss=True)
     text = fulltext.extract_text(html)
     if fulltext.word_count(text) < fulltext.THIN_WORDS:
         return _missing(label_id, "thin_source")
@@ -244,12 +256,13 @@ def _read_texts(path: Path) -> dict[str, PageText]:
         try:
             obj = json.loads(line)
             label_id, status, reason, text = obj["id"], obj["status"], obj["reason"], obj["text"]
+            rss = obj.get("from_rss", False)
         except (json.JSONDecodeError, KeyError, TypeError) as e:
             raise ValueError(f"{path} line {number}: not a cache line ({type(e).__name__})") from None
-        if not isinstance(label_id, str):
+        if not isinstance(label_id, str) or not isinstance(rss, bool):
             raise ValueError(f"{path} line {number}: not a cache line")
         if status == "ok" and isinstance(text, str) and text and reason is None:
-            cached.setdefault(label_id, PageText(id=label_id, status="ok", reason=None, text=text))
+            cached.setdefault(label_id, PageText(id=label_id, status="ok", reason=None, text=text, from_rss=rss))
         elif status == "missing" and isinstance(reason, str) and reason and text is None:
             cached.setdefault(label_id, _missing(label_id, reason))
         else:
@@ -294,14 +307,15 @@ def fetch_texts(rows: Sequence[LabelRow], config: SummariesConfig, *,
     return out
 
 
-def story_for(row: LabelRow, text: str) -> tuple[Selected, Body]:
-    """The `Selected` and `Body` that production summarise is given for one label."""
+def story_for(row: LabelRow, text: str, *, from_rss: bool = False) -> tuple[Selected, Body]:
+    """The `Selected` and `Body` that production summarise is given for one label. `from_rss`
+    marks the text as a paywalled page's blurb, as production marks a story from RSS text."""
     sid = story_id(row.url)
     topic = cast(Topic, row.topic.capitalize())
     selected = Selected(cluster_id=sid, story_id=sid, topic=topic, score=0, is_update=False,
                         sources=[Source(name=row.source, url=row.url)])
-    body = Body(story_id=sid, text=text, from_rss=False,
-                sources=[SourceText(name=row.source, url=row.url, text=text, from_rss=False)])
+    body = Body(story_id=sid, text=text, from_rss=from_rss,
+                sources=[SourceText(name=row.source, url=row.url, text=text, from_rss=from_rss)])
     return selected, body
 
 
@@ -459,6 +473,7 @@ def build_result(config: SummariesConfig, metrics: SummariesMetrics, bars: Seque
         "counts": extra["counts"],
         "missing": extra["missing"],
         "unjudged": extra["unjudged"],
+        "from_blurb": extra.get("from_blurb", {"summarised": 0, "judged": 0, "story_ids": []}),
         "metrics": _metrics_dict(metrics),
         "bars": [asdict(b) for b in results],
         "cost": _cost(config.out_dir),
@@ -640,10 +655,12 @@ def run(config: SummariesConfig) -> int:
         verdicts: list[Verdict] = []
         unjudged: list[str] = []
         per_story: dict[str, object] = {}
+        blurb_ids: list[str] = []
+        blurb_judged = 0
         for row in usable:
             text = texts[row.id].text
             assert text is not None
-            selected, body = story_for(row, text)
+            selected, body = story_for(row, text, from_rss=texts[row.id].from_rss)
             sid = selected.story_id
             out = summarise.run(ctx, SelectOutput(stories=[selected]), FullTextOutput(bodies=[body]),
                                 ThinOutput(kept=[sid], thin=[]), meter, model=config.model,
@@ -664,6 +681,9 @@ def run(config: SummariesConfig) -> int:
                 unjudged.append(sid)
             else:
                 verdicts.append(verdict)
+            if body.from_rss:
+                blurb_ids.append(sid)
+                blurb_judged += verdict is not None
             if config.split == "dev":
                 per_story[sid] = _per_story(row, check, verdict)
         # Pure, so recomputed in full on every run (a restart rewrites it).
@@ -677,6 +697,7 @@ def run(config: SummariesConfig) -> int:
                        "judged": len(verdicts), "unjudged": len(unjudged)},
             "missing": [{"id": i, "reason": missing[i]} for i in sorted(missing)],
             "unjudged": unjudged,
+            "from_blurb": {"summarised": len(blurb_ids), "judged": blurb_judged, "story_ids": blurb_ids},
             "per_story": per_story if config.split == "dev" else None,
         }
         result = build_result(config, metrics, results, extra)
