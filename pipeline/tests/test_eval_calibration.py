@@ -325,6 +325,22 @@ def build(root: Path, dev: int = 24, *, heldout: int = 4, second: int = 2,
     return sc
 
 
+def plant(sc: Cal, planted: Mapping[str, Sequence[Mapping[str, str]]]) -> None:
+    """Write `planted[name]` into that story's recorded judge reply (after build)."""
+    for name, issues in planted.items():
+        sc.write_judge(name, issues)
+
+
+def assert_planted_in_bundle(sc: Cal, planted: Mapping[str, Sequence[Mapping[str, str]]]) -> None:
+    """Each planted story is in the bundle and its verdict carries exactly the planted issues,
+    so a plant on a row that never reaches the bundle fails loudly instead of doing nothing."""
+    by_sid = {v["story_id"]: v for v in read_jsonl(sc.bundle / "verdicts.jsonl")}
+    for name, issues in planted.items():
+        assert sc.sid(name) in by_sid, f"planted row {name} is not in the bundle"
+        got = sorted((i["item"], i["kind"], i["severity"]) for i in by_sid[sc.sid(name)]["issues"])
+        assert got == sorted((i["item"], i["kind"], i["severity"]) for i in issues), name
+
+
 def run(argv: list[str], capsys: pytest.CaptureFixture[str]) -> tuple[int, str]:
     code = main(argv)
     return code, capsys.readouterr().out
@@ -452,8 +468,13 @@ def test_c1_seed_item_keys_are_exactly_what_the_desk_shows_and_ties_to(tmp_path:
 
 
 def test_c1_seed_no_key_names_a_grade_verdict_issue_model_or_prompt(tmp_path: Path, capsys):
-    sc = build(tmp_path, judge_issues={"daa": [MINOR_CAVEAT], "dab": [MAJOR_INVENTED]})
+    sc = build(tmp_path)
+    # plant on rows of the bundle's order, so both are certainly judged and bundled
+    first, second = sc.order()[:2]
+    planted = {first: [MINOR_CAVEAT], second: [MAJOR_INVENTED]}
+    plant(sc, planted)
     seed = make_seed(sc, capsys)
+    assert_planted_in_bundle(sc, planted)
     bad = sorted({k for k in json_keys(seed) if any(part in k.lower() for part in FORBIDDEN_SEED_KEY_PARTS)})
     assert bad == [], f"seed keys that name the judge's output: {bad}"
 
@@ -693,9 +714,15 @@ def test_c2_spare_verdicts_with_no_grade_are_ignored(tmp_path: Path, capsys):
 
 
 def test_c2_end_to_end_bundle_desk_import_calibrate_passes_when_he_matches_the_judge(tmp_path: Path, capsys):
-    planted = {"daa": [MINOR_CAVEAT], "dab": [MAJOR_INVENTED], "dac": [MINOR_SIDE, MINOR_CAVEAT]}
-    sc = build(tmp_path, judge_issues=planted)
+    sc = build(tmp_path)
+    # plant on rows of the bundle's order, so all three are certainly judged, bundled and graded
+    a, b, c = sc.order()[:3]
+    planted = {a: [MINOR_CAVEAT], b: [MAJOR_INVENTED], c: [MINOR_SIDE, MINOR_CAVEAT]}
+    plant(sc, planted)
     seed = make_seed(sc, capsys)
+    assert_planted_in_bundle(sc, planted)
+    graded = {sc.name_of(it["label_id"]) for it in seed["items"]}
+    assert set(planted) <= graded, "a planted row is not among the 20 he grades"
     answers = {}
     for it in seed["items"]:
         issues = planted.get(sc.name_of(it["label_id"]), [])
@@ -1393,11 +1420,16 @@ def test_import_writes_grades_sorted_by_story_id_ids_hashes_and_grades_only(tmp_
 
 
 def test_import_copies_verdicts_byte_for_byte_all_22_lines(tmp_path: Path, capsys):
-    sc = build(tmp_path, judge_issues={"daa": [MINOR_CAVEAT]})
+    sc = build(tmp_path)
+    # plant on a row of the bundle's order, so a non-empty issue list is certainly copied
+    planted = {sc.order()[0]: [MINOR_CAVEAT]}
+    plant(sc, planted)
     seed = make_seed(sc, capsys)
+    assert_planted_in_bundle(sc, planted)
     write_answers(sc, all_pass_answers(seed))
     code, out = run(sc.import_argv(), capsys)
     assert code == EXIT_PASS, out
+    assert "dropped_caveat" in sc.verdicts_out.read_text(encoding="utf-8")
     assert sc.verdicts_out.read_bytes() == (sc.bundle / "verdicts.jsonl").read_bytes()
     assert len(read_jsonl(sc.verdicts_out)) == 22
     assert sha_file(sc.verdicts_out) == bundle_manifest(sc)["verdicts_sha256"]
