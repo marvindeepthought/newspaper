@@ -152,12 +152,17 @@ def record_dir_for(out_dir: Path, replies_dir: Path | None, environ: Mapping[str
     """Where a run records, or None. Records only when the run is live (`replies_dir` is None) with
     the test key (`ANTHROPIC_API_KEY_DEV` set and non-empty, `ANTHROPIC_API_KEY` unset or empty):
     then `out_dir.parents[2] / "recordings"`, which for dev-run.yml's `dev/runs/<date>/v1/` is the
-    `dev/recordings/` folder it uploads. A prod run (live key) and an offline run never record."""
+    `dev/recordings/` folder it uploads. A prod run (live key) and an offline run never record, and
+    neither does a run whose `--out` is too shallow to have that grandparent (`v1`, `runs/v1`, `.`):
+    such a run is not a dev-run.yml layout, so it runs as normal and leaves no set."""
     if replies_dir is not None:
         return None
     if environ.get("ANTHROPIC_API_KEY", "") or not environ.get("ANTHROPIC_API_KEY_DEV", ""):
         return None
-    return out_dir.parents[2] / "recordings"
+    parents = out_dir.parents
+    if len(parents) < 3:
+        return None
+    return parents[2] / "recordings"
 
 
 def strip_reply(reply: Mapping[str, object], prompt_version: str, model: str) -> RecordingFile:
@@ -253,16 +258,22 @@ def _reached_validate(out_dir: Path) -> bool:
     return line.startswith(PUBLISHED_PREFIXES)
 
 
-def _page_windows(artifacts_dir: Path, fetch_file: Path) -> set[tuple[str, ...]]:
+def _page_windows(artifacts_dir: Path, fetch_file: Path, *, need_full_text: bool = False) -> set[tuple[str, ...]]:
     """datawriter's page windows for one run: every WINDOW_WORDS-word window of fetched-page text
     (`from_rss` false) in `<artifacts_dir>/full_text.json`, minus every window of RSS text (RSS
     sources in full_text.json, and each item's title and description in `fetch_file`). No
-    full_text.json (the run stopped before full text): no windows. Unreadable: RecordingError."""
+    full_text.json (the run stopped before full text): no windows, unless `need_full_text` (the set
+    holds `summarise-*` replies, which only follow full text): then RecordingError, since the guard
+    would otherwise pass with nothing to check against. Unreadable: RecordingError naming the
+    exception type only (a parse error can quote the input, which is article text)."""
     page: set[tuple[str, ...]] = set()
     rss: set[tuple[str, ...]] = set()
     path = artifacts_dir / datawriter.FULL_TEXT_FILE
     try:
         raw = datawriter._read_capped(path, "full_text.json")
+        if raw is None and need_full_text:
+            raise RecordingError("full_text.json: missing from the run's artifact folder, but the set holds "
+                                 "summarise replies; the article-text check has nothing to check against")
         if raw is not None:
             full = FullTextOutput.model_validate_json(raw)
             for body in full.bodies:
@@ -273,8 +284,10 @@ def _page_windows(artifacts_dir: Path, fetch_file: Path) -> set[tuple[str, ...]]
             for item in FetchOutput.model_validate_json(fetch_raw).items:
                 rss |= datawriter._windows_of(item.title)
                 rss |= datawriter._windows_of(item.description)
-    except (datawriter.ArticleTextFound, ValueError) as e:
+    except datawriter.ArticleTextFound as e:  # our own message: a file name and a rule, no input text
         raise RecordingError(f"the article-text check can't read its inputs: {e}") from None
+    except (ValueError, TypeError) as e:  # pydantic's message quotes input_value: name the type only
+        raise RecordingError(f"the article-text check can't read its inputs: {type(e).__name__}") from None
     return page - rss
 
 
@@ -351,7 +364,8 @@ def _finish(record_dir: Path, out_dir: Path, artifacts_dir: Path, sources_file: 
             (record_dir / "feeds").mkdir(exist_ok=True)
             (record_dir / "feeds" / f"{sid}.xml").write_bytes(_rss_bytes(items))
 
-    windows = _page_windows(artifacts_dir, fetch_file)
+    has_summaries = replies_dir.is_dir() and any(replies_dir.glob("summarise-*.json"))
+    windows = _page_windows(artifacts_dir, fetch_file, need_full_text=has_summaries)
     hashes = sorted({window_hash(w) for w in windows})
     (record_dir / PAGE_WINDOWS).write_text("".join(h + "\n" for h in hashes), encoding="utf-8")
 
