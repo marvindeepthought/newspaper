@@ -49,6 +49,8 @@ def _offline(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(meter.AnthropicTransport, "__init__", refuse)
     monkeypatch.setattr(fetch, "httpx_getter", refuse)
+    if hasattr(fetch, "httpx_final_getter"):
+        monkeypatch.setattr(fetch, "httpx_final_getter", refuse)
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     monkeypatch.setenv("GITHUB_SHA", GIT_SHA)
 
@@ -427,7 +429,7 @@ def test_c4_heldout_result_never_shows_which_stories_were_wrong(recorded):
 
 
 def test_c4_dev_result_is_not_a_gate_and_has_per_story_detail(tmp_path: Path, capsys):
-    sc = syn.build(tmp_path)
+    sc = syn.build(tmp_path, dev_must=True)  # D1 in, D2 out, D3 must: every scoring bar measurable
     sc.write_reps(sc.dev, [sc.correct(sc.dev)] * 3)
     code = main(sc.argv(split="dev"))
     capsys.readouterr()
@@ -436,12 +438,26 @@ def test_c4_dev_result_is_not_a_gate_and_has_per_story_detail(tmp_path: Path, ca
     assert code == scoring.EXIT_PASS
     assert result["split"] == "dev"
     assert result["gate"] is False
-    assert result["counts"]["labels"] == 2
+    assert result["counts"]["labels"] == 3
     assert result["per_story"] is not None
     detail = json.dumps(result["per_story"])
-    assert sc.row("D1").id in detail and sc.row("D2").id in detail
+    assert all(sc.row(n).id in detail for n in ("D1", "D2", "D3"))
     text = path.read_text(encoding="utf-8")
     assert not any(r.id in text for r in sc.heldout), "a dev result names a held-out id"
+
+
+def test_c3_dev_split_without_must_label_makes_must_include_not_measurable_and_fails(tmp_path: Path, capsys):
+    """bars.py contract: must count 0 -> `not_measurable`, which fails, on either split (no dev exception)."""
+    sc = syn.build(tmp_path)  # dev is D1 in, D2 out: no must label
+    sc.write_reps(sc.dev, [sc.correct(sc.dev)] * 3)
+    code = main(sc.argv(split="dev"))
+    stdout = capsys.readouterr().out
+    path, result = syn.read_result(sc.results)
+    must = next(b for b in result["bars"] if b["key"] == "must_include_min_pct")
+    assert (must["status"], must["numerator"], must["denominator"]) == ("not_measurable", 0, 0)
+    assert result["pass"] is False
+    assert code == scoring.EXIT_BAR_FAILED == 8
+    assert stdout.startswith(f"fail {path}: ") and "must_include_min_pct" in stdout
 
 
 def test_c4_write_result_refuses_to_overwrite(tmp_path: Path):

@@ -34,6 +34,8 @@ def _offline(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(meter.AnthropicTransport, "__init__", refuse)
     monkeypatch.setattr(fetch, "httpx_getter", refuse)
+    if hasattr(fetch, "httpx_final_getter"):
+        monkeypatch.setattr(fetch, "httpx_final_getter", refuse)
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     monkeypatch.setenv("GITHUB_SHA", "0" * 40)
 

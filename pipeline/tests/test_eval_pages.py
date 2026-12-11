@@ -29,6 +29,8 @@ def _offline(monkeypatch: pytest.MonkeyPatch) -> None:
         raise AssertionError("the live page getter was built; tests pass a fake one")
 
     monkeypatch.setattr(fetch, "httpx_getter", refuse)
+    if hasattr(fetch, "httpx_final_getter"):
+        monkeypatch.setattr(fetch, "httpx_final_getter", refuse)
 
 
 class FakeWeb:

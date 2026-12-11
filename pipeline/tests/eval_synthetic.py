@@ -221,9 +221,10 @@ class Scenario:
 
 
 def build(root: Path, *, missing: Sequence[str] = (), excluded_names: Sequence[str] = ("O1", "O2", "D2"),
-          excluded_file: bool = True) -> Scenario:
+          excluded_file: bool = True, dev_must: bool = False) -> Scenario:
     """20 held-out labels (M1-M4 must, I1-I8 in, O1-O8 out) and 2 dev labels (D1 in, D2 out),
-    with a page per label except `missing`, and the approved bars."""
+    plus a third dev label D3 (must) when `dev_must`, with a page per label except `missing`,
+    and the approved bars."""
     inputs = root / "inputs"
     inputs.mkdir(parents=True)
     by_name: dict[str, LabelRow] = {}
@@ -235,8 +236,10 @@ def build(root: Path, *, missing: Sequence[str] = (), excluded_names: Sequence[s
         by_name[f"O{i}"] = make_row(f"O{i}", "out")
     by_name["D1"] = make_row("D1", "in")
     by_name["D2"] = make_row("D2", "out")
+    if dev_must:
+        by_name["D3"] = make_row("D3", "must")
     heldout = [r for n, r in by_name.items() if not n.startswith("D")]
-    dev = [by_name["D1"], by_name["D2"]]
+    dev = [r for n, r in by_name.items() if n.startswith("D")]
     sc = Scenario(root=root, by_name=by_name, heldout=heldout, dev=dev,
                   excluded=[by_name[n] for n in excluded_names], missing=list(missing))
     write_sources(sc.sources)
