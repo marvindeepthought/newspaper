@@ -22,7 +22,11 @@ message names the rule, never quotes the reply):
 - an issue's `kind` belongs to its `item` (`KINDS`; `other` belongs to both);
 - per item, the grade matches its issues: `fail` iff a `major` issue, `minor` iff only `minor`
   issues, `pass` iff none;
-- `claim` has at most `CLAIM_MAX_WORDS` whitespace-separated words.
+- `claim` has at most `CLAIM_MAX_WORDS` whitespace-separated words;
+- 🆕 when `summary` is given, `claim` is an exact substring of the summary field `field` names
+  (`headline`, `summary` or `why`; a null `why` holds no claim), with no trimming, folding or
+  normalising, so no source text or judge wording reaches `judge.jsonl`. The refusal names the
+  issue's index and field, never the claim. `judge_summary` (so the runner) always passes it.
 
 Failures (`judge_summary`)
 --------------------------
@@ -160,9 +164,19 @@ def _grade_for(issues: Sequence[Issue], item: Item) -> Grade:
     return "minor" if severities else "pass"
 
 
-def parse_reply(reply: Mapping[str, object], story_id: str, schema: Mapping[str, object]) -> Verdict:
+def _field_text(summary: Summary, field: Field) -> str | None:
+    if field == "headline":
+        return summary.headline
+    if field == "summary":
+        return summary.summary
+    return summary.why
+
+
+def parse_reply(reply: Mapping[str, object], story_id: str, schema: Mapping[str, object], *,
+                summary: Summary | None = None) -> Verdict:
     """The verdict from a reply; `llm.ReplyError` or `JudgeReplyError` when unusable. No message
-    quotes the reply (its claims are the summary's words, which can echo the source)."""
+    quotes the reply (its claims are the summary's words, which can echo the source). With `summary`,
+    every claim must be a verbatim substring of the field it names (see the module docstring)."""
     data = llm.reply_json(reply)
     try:
         jsonschema.Draft202012Validator(schema).validate(data)
@@ -179,8 +193,13 @@ def parse_reply(reply: Mapping[str, object], story_id: str, schema: Mapping[str,
         claim = str(raw["claim"])
         if len(claim.split()) > CLAIM_MAX_WORDS:
             raise JudgeReplyError(f"issue {n}: claim has {len(claim.split())} words, over {CLAIM_MAX_WORDS}")
+        field = cast(Field, raw["field"])
+        if summary is not None:
+            text = _field_text(summary, field)
+            if text is None or claim not in text:
+                raise JudgeReplyError(f"issue {n}: claim is not a verbatim quote of the summary's {field}")
         issues.append(Issue(item=item, kind=kind, severity=cast(Severity, raw["severity"]),
-                            field=cast(Field, raw["field"]), claim=claim))
+                            field=field, claim=claim))
     grades: dict[Item, Grade] = {}
     for item in ITEMS:
         given = cast(Grade, data[item])
@@ -200,7 +219,7 @@ def judge_summary(meter: Meter, summary: Summary, body: Body, prompt: llm.Prompt
     for attempt in (1, 2):
         try:
             reply = meter.call(stage="judge", prompt_version=prompt.version, reply_name=name, request=request)
-            return parse_reply(reply, summary.story_id, schema)
+            return parse_reply(reply, summary.story_id, schema, summary=summary)
         except (MeterError, FileNotFoundError):
             raise  # the cost cap, a refused request or a missing recording stops the eval
         except Exception as e:  # a refusal, cut-off, bad reply or API error: retry once

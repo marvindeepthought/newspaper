@@ -2,9 +2,10 @@
 
 Unit tests of the code check's word rules, `judge.parse_reply`'s consistency rules, `judge.count`,
 `bars.check_summaries`, the page-text cache, online fetching through `fetch_texts`' getter seam,
-the result's `cost.by_stage`, the judge.jsonl resume state, and summarise's new `model` and
-`prompt_version` arguments. Synthetic data only: `.test` hosts, invented text, no network and no
-paid API (pipeline/README.md, "Summary faithfulness eval (E1b)", "Where the tests live").
+the result's `cost.by_stage`, the judge.jsonl resume state, `check_resume`'s matching rule, and
+summarise's new `model` and `prompt_version` arguments. Synthetic data only: `.test` hosts,
+invented text, no network and no paid API (pipeline/README.md, "Summary faithfulness eval (E1b)",
+"Where the tests live").
 """
 from __future__ import annotations
 
@@ -242,6 +243,14 @@ def test_parse_reply_keeps_issue_order_and_claims():
     assert [i.claim for i in v.issues] == ["first", "second"]
 
 
+def test_parse_reply_without_a_summary_skips_only_the_verbatim_rule():
+    data = {"groundedness": "pass", "faithfulness": "minor", "issues": [iss("faithfulness", "other", "minor", MARK)]}
+    assert judge.parse_reply(reply(data), "s", SCHEMA).issues[0].claim == MARK
+    with pytest.raises(judge.JudgeReplyError, match="issue 0.*summary") as info:
+        judge.parse_reply(reply(data), "s", SCHEMA, summary=summ("the fair opened"))
+    assert MARK not in str(info.value)
+
+
 # --- the judge request --------------------------------------------------------------------------------
 
 
@@ -388,3 +397,38 @@ def test_story_for_topic_is_capitalised_to_a_model_topic():
     for topic, want in (("india", "India"), ("science", "Science"), ("economy", "Economy")):
         selected, _b = faithfulness.story_for(syn.make_row("btopic", "in", topic=topic), long_text("t"))
         assert selected.topic == want
+
+
+# --- resume only into a matching --out ----------------------------------------------------------------
+
+
+def cost_line(stage: str, model: str, prompt_version: str) -> str:
+    return json.dumps({"stage": stage, "model": model, "prompt_version": prompt_version, "usd": 0.0}) + "\n"
+
+
+def test_check_resume_accepts_no_cost_file_and_matching_rows(tmp_path: Path):
+    config = config_for(tmp_path, [])
+    faithfulness.check_resume(config)
+    Path(config.out_dir).mkdir(parents=True)
+    (Path(config.out_dir) / "cost.jsonl").write_text(
+        cost_line("summarise", "claude-haiku-5-5", "summarise_v1") + "\n" + cost_line("judge", judge.MODEL, "judge_v1"),
+        encoding="utf-8")
+    faithfulness.check_resume(config)
+
+
+def test_check_resume_refuses_another_judge_model(tmp_path: Path):
+    config = config_for(tmp_path, [])
+    Path(config.out_dir).mkdir(parents=True)
+    (Path(config.out_dir) / "cost.jsonl").write_text(cost_line("judge", "claude-sonnet-5-5", "judge_v1"),
+                                                     encoding="utf-8")
+    with pytest.raises(faithfulness.EvalError, match="judge model"):
+        faithfulness.check_resume(config)
+
+
+def test_check_resume_refuses_a_cost_line_that_is_not_json(tmp_path: Path):
+    config = config_for(tmp_path, [])
+    Path(config.out_dir).mkdir(parents=True)
+    (Path(config.out_dir) / "cost.jsonl").write_text(MARK + "\n", encoding="utf-8")
+    with pytest.raises(faithfulness.EvalError, match="line 1") as info:
+        faithfulness.check_resume(config)
+    assert MARK not in str(info.value)

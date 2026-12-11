@@ -23,6 +23,10 @@ Flow (`run`)
    `summary_failed`.
 4. `code_check` on every summary (one `checks.jsonl` line each, recomputed on restart).
 5. `judge.judge_summary` on every summary (one `judge.jsonl` line each, reused on restart).
+
+🆕 Before step 1, `check_resume` reads `<out>/cost.jsonl`: a `summarise` row of another model or
+prompt version, or a `judge` row of another prompt version or a model other than `judge.MODEL`, is
+bad input (exit 3), with nothing under `--out` touched and nothing requested.
 6. `bars.check_summaries`, `build_result`, `write_result`; the exit code.
 
 One `Meter` (`out_dir` = `<out>`): stage `summarise` for summaries, stage `judge` for the judge;
@@ -476,6 +480,32 @@ class _Inputs:
     path: Path
 
 
+def check_resume(config: SummariesConfig) -> None:
+    """Refuse (`EvalError`, exit 3) an `--out` whose `cost.jsonl` records calls of another summary model,
+    summary prompt or judge prompt (or another judge model), so two runs' lines are never mixed. Reads only."""
+    path = Path(config.out_dir) / "cost.jsonl"
+    if not path.exists():
+        return
+    expected = {"summarise": {"model": config.model, "prompt_version": config.prompt_version},
+                "judge": {"model": judge.MODEL, "prompt_version": config.judge_prompt_version}}
+    what = {("summarise", "model"): "summary model", ("summarise", "prompt_version"): "summary prompt",
+            ("judge", "model"): "judge model", ("judge", "prompt_version"): "judge prompt"}
+    for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+        if not line.strip():
+            continue
+        try:
+            row = json.loads(line)
+        except ValueError:
+            raise EvalError(f"{path} line {n} is not JSON; use a new --out") from None
+        stage = row.get("stage") if isinstance(row, dict) else None
+        if stage not in expected:
+            continue
+        for key, want in expected[stage].items():
+            if row.get(key) != want:
+                raise EvalError(f"--out {config.out_dir} holds an earlier run with another {what[stage, key]} "
+                                f"({row.get(key)!r}, not {want!r}); use a new --out")
+
+
 def _load_inputs(config: SummariesConfig) -> _Inputs:
     """Everything checked before any request; `EvalError` (exit 3) on any bad input."""
     check_folders(config.artifacts_dir, config.out_dir, config.results_dir, config.replies_dir, config.pages_dir)
@@ -494,6 +524,7 @@ def _load_inputs(config: SummariesConfig) -> _Inputs:
         for model in (config.model, judge.MODEL):
             if model not in priced:
                 raise EvalError(f"model {model!r} has no price in config/prices.toml")
+        check_resume(config)
     except (SplitError, BarsError, MeterError) as e:
         raise EvalError(str(e)) from None
     except (OSError, ValueError) as e:
