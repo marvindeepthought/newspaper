@@ -821,6 +821,147 @@ If E4 also needs a `summaries` target (E1b's open question), both targets can ri
 - The minor/major line is a judgement call on both sides; the strict rule counts every disagreement on it.
 - The bundle (summaries and stripped verdicts) is a public artifact for 30 days, as R1's recordings and the dev-run folder are.
 
+## Model pick (E4) 🆕
+
+🆕 Issue E4 (step-0 contract; built in step 3 once E3 has merged with a passing calibration; TDD §7 "AI calls and budget", §12 "Model evals"; PRD criteria 22 and 23; docs/decisions.md 11 Dec: every scoring bar on each of 3 reps, the held-out half is the gate; `judged_summaries: 60` is at least 60 judged; E1b "merges before its first passing result, E4's run links the first passing summaries result"; E3's $1.50 cap for `calibration-bundle` alone). Code: `pipeline/eval/pick.py` (stubs now; its docstring is the unit contract) and three subcommands in `pipeline/eval/__main__.py`. It adds no eval logic: it runs E1a's `scoring.run` and E1b's `faithfulness.run` unchanged, per model, and reads their result files and `cost.jsonl`. Eval kind: code + model test set. CI runs every command offline only (synthetic labels and pages, hand-written replies); the live pick runs only in `dev-run.yml` with the test key, started by the owner (G10).
+
+### The flow: one dispatch
+
+| Step | Who | What |
+| --- | --- | --- |
+| 1 | agent | After E3 merges: merges `main` into this branch (no force-push), so the branch holds E3's committed calibration result, his grades and the judge's verdicts. Builds step 3, CI green, reviewer pass. One card asks for his label, the caps and the dispatch together (decisions below). |
+| 2 | Kirushanth | Labels the PR `approved-by-owner` (the `dev-run.yml` change), then starts `dev-run` from this branch, target `e4`, `now` empty. **One dispatch.** |
+| 3 | the run | `python -m pipeline.eval pick`: scoring on Haiku 5.5, then Sonnet 5.5 only if Haiku fails; summaries on Haiku 5.5, then Sonnet 5.5 only if Haiku fails; writes every result and the pick file to `eval/results/`, uploaded in `dev-run-<n>`; the job summary prints each result file's SHA-256. |
+| 4 | Kirushanth | Downloads `dev-run-<n>` from the run page and attaches the zip in the thread (as R1 and E3; agents don't download artifacts: Locked 11 Dec, R1, and the proxy refuses GitHub's artifact storage). |
+| 5 | agent | Unzips into a new empty folder outside the checkout; `pick-import` checks it and copies the results into `eval/results/`; `cost-report` writes `docs/cost.md`; replaces TDD §7's token table (a spec edit, on the card); pushes (a push after his label, so it rides on the step-6 card). |
+| 6 | Kirushanth | One card: the model per step (G6), the measured-cost Locked line, and the post-label push. Pass on both steps with Haiku: the card is "keep Haiku 5.5 for every step". |
+
+If any step has no passing model, the thread stops after step 5 and reports; the next step is his card (below, "When a model fails a bar").
+
+### `pick` (dev-run only)
+
+```
+python -m pipeline.eval pick --now <ts> --out <dir> [--steps score,summaries]
+    [--labels <file>] [--manifest <file>] [--bars <file>] [--excluded-ids <file>] [--results <dir>]
+    [--artifacts <dir>] [--sources <file>] [--replies <dir>] [--pages <dir>] [--month-costs <dir>]...
+```
+
+- **Pre-flight, before any page fetch or model call** (each failure is exit 3, nothing requested): both `pick.CANDIDATES` (`claude-haiku-5-5`, `claude-sonnet-5-5`, cheapest first) have a price in `config/prices.toml`; the excluded-ids file exists (without it the leaks bar is `not_measurable` on every model, so the run would spend for nothing); **the judge is calibrated**, `faithfulness.judge_calibrated(...)` true for the summaries config (E3's committed, passing `calibration-*.json` for exactly `judge.MODEL`, `judge_v1`'s current bytes and `judge.EFFORT`, matching the committed grades and verdicts), whenever `summaries` is in `--steps`; `--steps` names only `score` and `summaries`; no result file the run would write exists. So criterion 23 can never be met by an uncalibrated judge: the run refuses before spending, and every summaries result it writes carries `"judge_calibrated": true`.
+- **Per step, per model, in order** (`score` then `summaries`; Haiku then Sonnet): the step's eval in-process, held-out split, production prompt (`score_v1`, `summarise_v1`), `--model` the candidate, into `<out>/<step>-<model>/` with its own `cost.jsonl`, so each sub-eval has its own run cap (`pick.RUN_CAP_USD`, below) and the month cap reads `<out>/../` (every sub-eval of this pick) plus `--month-costs`. The page caches go to `<artifacts>/<step>/`, shared by both models of a step, so each page is fetched once per step. Offline, `--replies <dir>/<step>-<model>/` in that eval's own layout.
+- **The fallback rule** (`pick.fallback_ok`):
+  - exit 0: that model is the step's pick; the next model is **not** run.
+  - exit 8, and every failing bar of the step's section has status `fail` and is a quality bar (`agreement_min_pct`, `must_include_min_pct`, `excluded_leaks_max`, `flips_max_pct`; `unsupported_numbers_max`, `invented_facts_max`, `minor_issues_max`): run the next model.
+  - exit 8 with any `not_measurable` bar, or `judged_summaries` failing (more than one held-out page missing, so fewer than 60 can be judged): no other model can fix that, so the step has **no pick** and the next model is not run (saves about $4.4 \[guess] on summaries).
+  - the last model fails: the step has no pick.
+  - A step with no pick does not stop the other step: scoring and summaries are picked independently (TDD §12), and the other step's result stays valid for the later re-run.
+  - exit 2 (a cost cap), 3 or 1 from any sub-eval: **stop the whole pick at once**, no further request, write the pick file with the runs so far, and return that code.
+- **Cheapest that meets every bar.** Haiku 5.5 costs a twentieth of Sonnet 5.5 per input and output token (`config/prices.toml`), and Sonnet runs only when Haiku fails, so the first passing model is the cheapest; the pick file also records each run's measured cost.
+- **The judge never changes**: Opus 5.5, `judge_v1`, effort medium, `MAX_TOKENS` 8,000, the one E3 calibrated. Only the summary model under test changes.
+- **Cluster is not picked.** It stays Haiku 5.5 (TDD §15 Locked line, approved 8 Dec: "Claude Haiku 5.5 for all model steps"); E4's goal names scoring and summaries only. See decision 7 for P2's "quality checked in E4 on 3 real runs".
+
+Exit codes: 0 both steps have a pick; 8 pick file written and a step has no pick; 2 a sub-eval hit its cost cap; 3 bad input, nothing requested; 1 anything else. One stdout line: `pick <path> score=<model|none> summaries=<model|none>` or `error: ...`.
+
+### The pick file
+
+`eval/results/pick-<YYYYMMDDTHHMMZ>.json` (E1a's format: UTF-8, sorted keys, 2-space indent, never overwritten). Ids, counts, hashes and numbers only:
+
+```json
+{"version": 1, "kind": "pick", "now": "<ISO>", "git_sha": "...", "split": "heldout",
+ "candidates": ["claude-haiku-5-5", "claude-sonnet-5-5"], "judge_calibrated": true,
+ "judge": {"model": "claude-opus-5-5", "prompt_version": "judge_v1", "prompt_sha256": "...", "effort": "medium"},
+ "runs": [{"step": "score", "model": "claude-haiku-5-5", "exit": 0, "result": "score-heldout-claude-haiku-5-5-score_v1-<ts>.json",
+           "result_sha256": "...", "pass": true, "failing": [], "cost_usd": 0.0}, ...],
+ "chosen": {"score": "claude-haiku-5-5", "summaries": "claude-haiku-5-5"},
+ "stopped": null,
+ "measured": [{"stage": "score", "model": "claude-haiku-5-5", "calls": 15, "input_tokens": 0, "output_tokens": 0,
+               "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0, "usd": 0.0}, ...],
+ "cost_usd": 0.0}
+```
+
+`chosen[step]` is null when no candidate passed. `stopped` is null, or `{"exit": 2, "step": ..., "model": ...}` when a sub-eval stopped the pick. `measured` sums every `cost.jsonl` row under `<out>` per (stage, model): `score`, `summarise` and `judge`.
+
+### Caps and spend (decisions 1 and 2)
+
+| Sub-eval | Calls | Estimate | Basis |
+| --- | --- | --- | --- |
+| score, Haiku | 15 (61 labels in batches of 15, 3 reps) | **$0.015** | measured $0.00098 a call (11 Dec recording) × 15 |
+| score, Sonnet | 15 | **$0.29** \[guess] | the recording's score tokens at Sonnet prices, $0.0194 a call |
+| summaries, Haiku | 61 summaries + 61 judge calls | **$3.12** \[guess] | measured $0.00108 a summary; judge $0.05 a call (E1b's guess) |
+| summaries, Sonnet | 61 + 61 | **$4.36** \[guess] | the recording's summarise tokens at Sonnet prices, $0.0215 a summary, plus the judge |
+
+- **The $1 run cap doesn't fit summaries** (E1b's known limit): the meter reserves counted input plus 8,000 output tokens (about $0.17 for an Opus judge call) before each call, so a $1-capped summaries eval stops with exit 2 after about 15 to 20 judged summaries. **Proposal: `pick.RUN_CAP_USD["summaries"]` = $6.00, inside `pick` only** (about $4.36 plus the last reservation of $0.17 and a third for the guess being low). `score` keeps $1 (worst case about $0.29 plus a $0.17 reservation). Plain `summaries`, `score` and the daily run keep $1; `calibration-bundle` keeps $1.50; the $15 month cap is unchanged. `SummariesConfig` gains `run_cap_usd: float = meter.RUN_CAP_USD` (passed to its `Meter`), which only `pick` sets. G5: no agent raises a cap; the number is his.
+- **Totals by path** \[guess]: Haiku passes both **$3.14**; Sonnet needed for scoring **$3.43**; for summaries **$7.50**; for both **$7.79**. The cap-bounded worst case is $14 (1 + 1 + 6 + 6); the month cap stops the run before $15 in any case.
+- **December's dev spend before E4**: R1's two runs (about $0.05; the second measured at $0.0226) and E3's calibration (about $1.12 \[guess], capped at $1.50), so about **$1.17 to $1.55**.
+- **The Console's $5 dev limit (decision 2).** Path "Haiku passes both" comes to about $4.31 to $4.69 for December: under $5 only if the judge guess holds. Any Sonnet fallback on summaries reaches about $8.70 to $9.30. When the Console limit is hit the API refuses calls, the sub-eval fails (exit 1) and the pick stops with no summaries result: a wasted dispatch. **Recommendation: he raises the dev Console limit to $10 for December** (his Console step; back to $5 in January). The meter's $15 month cap stays the binding limit: worst case $9.34 dev plus 20 Haiku launch days (about $0.74) is $10.08.
+- **Time.** Summaries run one story at a time: page fetch (up to 10 s), the summary, then the Opus judge, about 40 to 60 s a story \[guess], so 40 to 60 minutes a model and up to about 2.5 hours on the Sonnet path. The job's 45-minute timeout doesn't fit: **`timeout-minutes` becomes 180 for target `e4` only** (an expression on `inputs.target`; 45 otherwise). A timed-out run still uploads its cost rows (`if: always()`); the results written so far are kept, the pick file is not, and a new dispatch starts again from nothing (each run has a fresh runner and `--out`).
+
+### When a model fails a bar (decision 6)
+
+- A step whose last candidate fails, or whose failure no model can fix (`not_measurable`, `judged_summaries` short), has no pick: `pick` exits 8, the thread stops and reports which bars failed and on which model (bar keys and counts only; a held-out result never says which stories were wrong), and the next step is his card. `daily.yml` stays off (`DAILY_LIVE` unset) until both steps have a pick (Locked 8 Dec, daily stays off until E4 passes).
+- The card's options, by case: scoring fails on both models → prompt work on `score_v1` against the dev split, then a new dispatch (`--steps score`, about $0.02 to $0.31); summaries fails on both → prompt work on `summarise_v1`, then a new dispatch (`--steps summaries`, about $3.1 to $7.5 \[guess]); more than one held-out page missing → more labels or a bar change (his, G4). `--steps` needs a `steps` input in `dev-run.yml` or a second target; it is not added now (fewest changes), so a re-run needs one more label on the workflow.
+- A cost-cap stop (exit 2) or an API error (exit 1, for example the Console limit) stops the pick and is reported; raising a cap is his.
+
+### `pick-import` (agent's session)
+
+```
+python -m pipeline.eval pick-import --artifact <unzipped dev-run-<n> folder> [--results eval/results]
+```
+
+The artifact is untrusted until checked; no code from it is run, and it is unzipped into a new empty folder outside the checkout. Checks (any failure is exit 3, nothing copied, and the error names the file and rule): the folder holds only `eval/results/*.json` and, at most, an empty `dev/runs/` (no symlinks, each file under datawriter's `MAX_FILE_BYTES`); exactly one `pick-*.json`; every file parses strictly as version 1 with `kind` `pick`, `score` or `summaries`; every run in the pick file names a file that is present with that `result_sha256`, and no other file is present; every result has `split` `heldout` and `gate` true, and the same `git_sha` as the pick file, which is an ancestor of `HEAD`; every summaries result has `judge_calibrated` true and the pick file's judge fields; `per_story` is null everywhere; `pipeline.eval.leak.scan_text` finds no held-out id, URL or title in any file (E2); no file already exists in `--results`. Then copies every file byte for byte. The reviewer compares each committed file's SHA-256 with the run's job summary, which an agent can't edit (E3's anchor).
+
+### `cost-report` and `docs/cost.md`
+
+```
+python -m pipeline.eval cost-report --pick <eval/results/pick-*.json> [--recording pipeline/tests/fixtures/recorded/real/2026-12-11]
+    [--results eval/results] [--out docs/cost.md]
+```
+
+Pure: no network, no key; reads only committed files. Refuses (exit 3) a pick file with a step that has no pick, a recording whose replies' usage doesn't add up to its manifest's `cost_usd` (R1's import rule), or an existing `--out`. Writes `docs/cost.md` with these sections, every number from a named file:
+
+1. **Measured daily run.** The 11 Dec recording (dev-run 48791155126, Haiku 5.5, 7 summaries), per step from the replies' `usage`, priced with `config/prices.toml`, beside TDD §7's guesses:
+
+   | Step | Calls | Input | Cache read | Cache write | Output | Measured | TDD §7 guess |
+   | --- | --- | --- | --- | --- | --- | --- | --- |
+   | Cluster | 1 | 21,180 | 0 | 0 | 8,225 | $0.0062 | ~36K in, ~6K out, $0.007 |
+   | Score | 9 | 16,789 | 14,280 | 1,785 | 13,499 | $0.0088 | ~75K in, ~27K out, $0.021 |
+   | Summarise | 7 | 8,608 | 7,344 | 1,224 | 12,931 | $0.0076 | ~100K in, ~12K out, $0.016 |
+   | **Total** | 17 | | | | | **$0.0226** (manifest `cost_usd` 0.022577565) | $0.045 |
+
+   (Computed for this contract from the committed replies; `cost-report` recomputes it.) The rubric caches (1,785 cache-read tokens on every score call after the first), and output is mostly thinking (about 1,850 output tokens a summary against TDD's guess of 600).
+2. **Measured per call, by model,** from the pick's `measured`: per stage and model, calls, tokens and dollars a call.
+3. **Projected daily run for the chosen models** (`pick.project_daily`): cluster and the score call count from the recording; the chosen model's measured cost a call from the eval (the recording's own when it is Haiku); summaries for the recorded day's 7 and for the worst case of 20 (`WORST_CASE_STORIES`, the selection cap). Estimates now \[guess for Sonnet]: Haiku for both, $0.023 (7 stories) and **$0.037** (20); Sonnet scoring, $0.20 (20); Sonnet summaries, $0.45 (20); both, $0.61 (20).
+4. **Under $1 with room.** Passes when the worst-case day is at most `pick.ROOM_USD` = **$0.35** (proposal, decision 3): 31 such days are $10.85, which leaves about $4 of the $15 month cap for reruns and dev runs. Also shown: the peak the meter checks, the worst-case day plus two in-flight reservations (2 at most, TDD §7).
+5. **Month projection**: 31 × the worst-case day, plus 2 reruns, against $15, and the Console limits ($10 prod; dev per decision 2).
+6. **Locked line proposal**, text for his card; it goes into docs/decisions.md only after his answer. Draft for the expected case: *"2026-12-1x, **Locked:** model per step after E4: cluster, score and summarise stay Claude Haiku 5.5 (score result `<file>`, summaries result `<file>`, pick `<file>`, judge calibrated `<file>`). Measured cost of a daily run: $0.023 for 7 stories, $0.037 projected for 20 (docs/cost.md), under the $1 run cap with room ($0.35). Supersedes TDD §7's token guesses."*
+
+The same PR replaces TDD §7's token table with the measured one and a link to docs/cost.md (a spec edit; on the card). If Sonnet is picked for a step, the PR also makes the step's model a per-step constant (`score.MODEL`, `summarise.MODEL`, default `llm.MODEL`) and the Locked line supersedes TDD §15's "Claude Haiku 5.5 for all model steps" line (approved 8 Dec); R1's recordings were made by Haiku, so that step's recorded replies are then stale until a new R1-style recording (a known limit, recorded then).
+
+### `dev-run.yml` change (protected; step 3, under his `approved-by-owner` label)
+
+- `target` gains the option `e4` (description: "e4 (the E4 model pick: score and summaries evals per model)").
+- The target's `case` gains `e4) python -m pipeline.eval pick --now "$NOW" --out "$EVAL_OUT" "${roots[@]}" ;;`. Its `cost.jsonl` files (under `dev/evals/`) go up in `dev-cost-<n>` as for `eval`; its result files (under `eval/results/`) in `dev-run-<n>`, as for `eval`. `artifacts/` (page caches) and the sub-eval folders (summaries, claims) are never uploaded.
+- Job `timeout-minutes: ${{ inputs.target == 'e4' && 180 || 45 }}`.
+- The "Summary" step also appends `sha256sum eval/results/*.json` (when any exist) to the job summary: the anchor for `pick-import` and the reviewer.
+- No new secret, host, permission or input. He dispatches from this branch after labelling it.
+
+### Where the tests live
+
+- `pipeline/tests/test_eval_pick.py` (step 1, test author, from this contract), offline through the CLI with synthetic labels, `.test` pages and hand-written replies under `<replies>/<step>-<model>/`: Haiku passing both steps runs no Sonnet sub-eval (no Sonnet `cost.jsonl` row, no Sonnet result); Haiku failing a quality bar runs Sonnet and picks it; both failing gives `chosen` null and exit 8, and the other step still runs; a `not_measurable` or short `judged_summaries` failure runs no next model; an uncalibrated judge, a missing excluded-ids file or an existing result is exit 3 with no request (no `cost.jsonl` anywhere); a sub-eval cost cap stops the pick with exit 2 and no later sub-eval; each sub-eval has its own `cost.jsonl`; the summaries sub-eval runs under `RUN_CAP_USD["summaries"]` and plain `summaries` under $1; the pick file's keys, hashes and that it holds no text. `pick-import`: a good artifact is copied byte for byte; a hash mismatch, an extra file, a dev-split result, `judge_calibrated` false, a `git_sha` that isn't an ancestor or an existing file is exit 3 with nothing copied. `cost-report`: the 11 Dec recording gives the measured table above; a pick with no pick for a step is exit 3; an existing `--out` is exit 3.
+- `pipeline/tests/test_eval_pick_builder.py` (step 3, builder): units of `fallback_ok`, `measured`, `project_daily`, `pick_path`, `SummariesConfig.run_cap_usd`.
+- `tests/workflows/test_dev_run_e4_builder.py` (step 3, builder, with the workflow edit): the `e4` option, its `case` line, the timeout expression and the job-summary hashes.
+- Nothing goes in `tests/acceptance/` or `ops/`. No real label, id, URL or title appears in `pipeline/tests` (E2's leak guard). Criteria 22 and 23 are evals, checked by the committed results the PR links, not by an acceptance test.
+
+### Decisions for his card (batched; none taken by an agent)
+
+1. **Summaries run cap inside `pick`**: $6.00 per summaries sub-eval (`pick.RUN_CAP_USD`), `pick` only; everything else unchanged. Recommended. Alternative: keep $1 and run 4 dispatches of 15 stories per model, which doesn't work, because one eval's 60 judged summaries must come from one result.
+2. **Dev Console limit**: raise from $5 to $10 for December (his Console step). Recommended; without it any Sonnet summaries fallback (about $9 for December's dev spend \[guess]) is cut off mid-run.
+3. **"With room"**: the worst-case 20-story day at most $0.35 (31 days $10.85 of the $15 month). Recommended. Haiku for both steps is about $0.037; Sonnet summaries at about $0.45 would fail it, which is a card in any case (it would also put December's launch days, about $9, at risk under the month cap with E4's spend).
+4. **The `dev-run.yml` edit**: target `e4`, 180-minute timeout for it, result hashes in the summary, all on this PR's `approved-by-owner` label. Recommended.
+5. **One dispatch, results by zip**: he dispatches once and attaches `dev-run-<n>`; the agent imports and pushes the results and docs/cost.md after his label, and that push rides on the model-pick card. Recommended.
+6. **A failing model**: stop, report, card; the other step still runs in the same dispatch. Recommended.
+7. **P2's "cluster quality checked in E4 on 3 real runs"**: not in E4's criteria. Recommended: check it on R1's 11 Dec recording plus L1's two live mornings (no extra dispatch), and record it in docs/known-limits.md.
+8. **PRD criterion 23's wording** still says "a spot-check of 20 real summaries, at most 2 minor issues"; the approved bars (7 Dec amendment, `bars.yaml`) are 60 judged and at most 3 minor. Recommended: the PR updates the PRD line to match the bars (a spec edit).
+
 ## Real recordings (issue R1) 🆕
 
 🆕 Contract for R1 (TDD §12 "Recorded replies"): real replies for cluster, score and summarise, made by one `dev-run.yml` run with the test key and committed with the prompt version that made them. Code: `pipeline/recordings.py`; the hooks are in `llm.make_meter` (the wrapper) and `run.main` (`finish`, after the run's last line is written). The recorded-reply file format above does not change.
