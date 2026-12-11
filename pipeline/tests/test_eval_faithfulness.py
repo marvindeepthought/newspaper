@@ -32,6 +32,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any, cast
 
 import pytest
 
@@ -262,8 +263,9 @@ def run_cli(sc: Scenario, capsys: pytest.CaptureFixture[str], *extra: str, split
     return code, capsys.readouterr().out
 
 
-def bar(result: Mapping[str, object], key: str) -> dict:
-    found = [b for b in result["bars"] if b["key"] == key]  # type: ignore[union-attr, index]
+def bar(result: Mapping[str, object], key: str) -> dict[str, Any]:
+    rows = cast("list[dict[str, Any]]", result["bars"])
+    found = [b for b in rows if b["key"] == key]
     assert len(found) == 1, f"bar {key} not in the result once: {found}"
     return found[0]
 
