@@ -417,6 +417,19 @@ Known gaps: docs/known-limits.md, "Scoring eval".
 4. **Import.** `python -m pipeline.recordings import <unzipped dir>` (run from the checkout) checks the set (Import checks, below) and copies it to `pipeline/tests/fixtures/recorded/real/<edition date>/`, without `page-windows.txt`. Any failed check copies nothing.
 5. **Commit.** The builder commits the folder on the R1 branch with `Role: builder`, together with the CI prompt check, and the PR follows the loop. The recordings are made by the v1 prompts, so no eval is needed for them (Locked 8 Dec, v1 prompts before evals).
 
+### 🆕 Held-out filter (fix round 2)
+
+🆕 Kirushanth's approval, 11 Dec ("lets do it then"), after the first real set was refused by import rule 8: five held-out test-set stories were still in that day's feeds, so the cluster, score and summarise replies named them. A recording run now never shows the model a held-out story.
+
+- **When.** Only when the run records: `recordings.record_dir_for(out, replies, env)` returns a folder (live, only the test key, `--out` deep enough). A run that doesn't record (the production daily run, a `--replies` replay, a run with the live key, both keys or no key, a shallow `--out`) never filters and never reads the split files.
+- **What.** After fetch collects its items and before anything is written to `state/fetch.json`, `run_stages` drops every item that matches a held-out label, so cluster, score and summarise never see it. An item matches a held-out row when its `pipeline.ids.canonical_url` equals the row's, or its `leak.normalise_title(title)` equals the row's (whole title, not a phrase inside it). Dev-half labels never match. The other items keep their order. So the replies are untouched real output, `feeds/*.xml` (rebuilt from `state/fetch.json`) match it, and import rule 8 still runs unchanged as the backstop.
+- **Seams** (`pipeline/recordings.py`):
+  - `HELDOUT_LABELS = ROOT / split.LABELS_PATH` and `HELDOUT_MANIFEST = ROOT / split.MANIFEST_PATH`: module attributes, read at call time by every caller (the filter and import rule 8), so tests point them at synthetic files.
+  - `load_heldout(labels_path: Path | None = None, manifest_path: Path | None = None) -> tuple[LabelRow, ...]`: the held-out rows, through `split.load_labels`, `split.load_heldout_ids` and `split.halves`; `None` means the module attribute. Raises `RecordingError` when either file is missing or unreadable or `split` refuses it; the message names the file (`labels.jsonl` or `split.json`) and the exception type only, never a title, URL or other line of the file.
+  - `heldout_filter(rows: Sequence[LabelRow], heldout_ids: frozenset[str]) -> Callable[[FeedItem], bool]`: a predicate, true for an item to drop (it matches a row of `rows` whose id is in `heldout_ids`, by the rule above). `rows` is all labels, as `split.halves` takes them.
+- **Count.** The number of dropped items, never their titles or URLs, goes to the run's console log as one INFO line holding `heldout_dropped: <n>` (also when 0), and to the set's manifest as `heldout_dropped` (`Manifest.heldout_dropped: int = Field(default=0, ge=0)`; strict, so a bool or a negative is refused). `finish(..., heldout_dropped: int = 0)` takes it as a keyword argument and writes it; import accepts it (rule 2), and a manifest without it reads as 0.
+- **Fail closed.** If the split files can't be read while recording, the run stops before any model call (no `send`, no `count_tokens`) and before `state/fetch.json` is written: exit 1, `summary.txt` and the console say `error: RecordingError: ...` from `load_heldout`. No state file or feed in the set, no reply. Nothing is recorded unfiltered.
+
 ### What a recording holds (model output and RSS snippets only)
 
 The model is shown article text: summarise's request carries every source's fetched page (`Body.sources`, `from_rss` false) inside `<source>` blocks. So the set never stores a request, and it keeps only these:
@@ -438,13 +451,13 @@ Model output can still copy article text: a summary written from a fetched page 
 `import_set` refuses (exit 1, `error: RecordingError: <file>: <rule>`, never quoting words) unless all of these hold:
 
 1. The folder holds only `manifest.json`, `page-windows.txt`, `replies/*.json`, `feeds/*.xml` and `state/{fetch,cluster,select}.json`. There are no symlinks, and each file is under datawriter's `MAX_FILE_BYTES`. 🆕 `manifest.json`, `page-windows.txt` and the three state files must be there.
-2. `manifest.json` parses as `Manifest` (strict), with `complete` true 🆕 and `edition_date` the IST date of `now`. `replies` lists exactly the files in `replies/`, each with the version its file names.
+2. `manifest.json` parses as `Manifest` (strict), with `complete` true 🆕 and `edition_date` the IST date of `now`. 🆕 `heldout_dropped` (Held-out filter, above) is allowed: a count of 0 or more, 0 when absent. `replies` lists exactly the files in `replies/`, each with the version its file names.
 3. Each reply file parses as `RecordingFile` (strict, no extra keys, text blocks only). Its text parses against the stage's reply schema (`pipeline/schemas/<stage>_reply.schema.json`), unless `stop_reason` is `refusal` or `max_tokens`. There is at least one `cluster-*`, one `score-*` and one `summarise-*` file.
 4. Each prompt version in the manifest equals that stage's `PROMPT_VERSION`, and its SHA-256 equals the current `pipeline/prompts/<version>.md`. So a set made by different prompt text is refused.
 5. `cost_usd`, recomputed from the reply files' usage with `config/prices.toml`, matches the manifest and is under $0.50 (R1's criterion; the run cap stays $1).
 6. Each `feeds/*.xml` parses, has only the four item elements, and matches `state/fetch.json` item for item.
 7. The article-text guard (above) finds no window from `page-windows.txt`. 🆕 Each line is 16 lower-case hex characters and their count is the manifest's `page_windows`.
-8. `pipeline.eval.leak` finds no held-out id, URL or title in the set (E2).
+8. `pipeline.eval.leak` finds no held-out id, URL or title in the set (E2). 🆕 The held-out rows come from `load_heldout()`, so the same files as the filter.
 9. The destination `real/<edition date>/` doesn't exist. A set is new-only; a new day or prompt version gets a new folder.
 
 ### File layout
