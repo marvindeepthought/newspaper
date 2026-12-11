@@ -16,6 +16,9 @@ Issue P8b criteria (docs/issues.md) and how each is covered here:
   a missing artifact (the run's pre-full_text files, state, score, cost, log, summary.txt and feed
   health, are committed; its summary.jsonl, edition.json and editions file are refused, exit 4),
   unreadable inputs (fail closed), and error messages that never print the matching words.
+  Cost salvage (reviewer, PR 107; tests `test_p8b_2_cost_salvage_*`, contract in the comment above
+  them): a run with no artifact may always commit its cost.jsonl when every line is a strict
+  pipeline.meter CostRow; a run past full_text then commits that file alone and exits 4.
 - The rest of the contract (module docstring of pipeline/datawriter.py): tests `test_p8b_contract_*`:
   path allowlist (layer 1; dates and versions ASCII 0-9 only), `artifacts/`, `full_text.json`,
   symlinks, non-regular files, the size cap,
@@ -41,12 +44,13 @@ import re
 import subprocess
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
 
 from pipeline import datawriter as dw
+from pipeline.meter import CostRow
 from pipeline.models import (
     Body,
     Cluster,
@@ -178,6 +182,45 @@ def jsonl(*rows: object) -> bytes:
     return "".join(json.dumps(r) + "\n" for r in rows).encode()
 
 
+def cost_row(stage: str = "summarise", usd: float = 0.01, input_tokens: int = 900, **over: object) -> dict[str, object]:
+    """One `cost.jsonl` row exactly as the meter writes it (pipeline.meter.CostRow, its field order;
+    `estimated` only when true), as a dict; `over` replaces or adds keys (to build invalid rows)."""
+    row = CostRow(
+        stage=stage,  # type: ignore[arg-type]
+        prompt_version=f"{stage}_v1",
+        model="claude-haiku-4-5",
+        input_tokens=input_tokens,
+        output_tokens=120,
+        cache_read_input_tokens=0,
+        cache_creation_input_tokens=0,
+        usd=usd,
+        request_id="req_synthetic_01",
+        at=datetime(2026, 12, 11, 0, 40, tzinfo=UTC),
+    )
+    out: dict[str, object] = json.loads(row.model_dump_json(exclude={"estimated"}))
+    out.update(over)
+    return out
+
+
+def bad_row(**over: object) -> dict[str, object]:
+    """A valid cost row with keys replaced or added (to build rows the meter refuses)."""
+    return {**cost_row(), **over}
+
+
+def cost_jsonl(*rows: dict[str, object]) -> bytes:
+    """A cost.jsonl of the given rows, or of one valid summarise row."""
+    return jsonl(*(rows or (cost_row(),)))
+
+
+def parses_as_cost_row(line: bytes | str) -> bool:
+    """The meter's own strict reading of one cost.jsonl line (pipeline/meter.py `_read_rows`)."""
+    try:
+        CostRow.model_validate_json(line, strict=True)
+    except ValueError:
+        return False
+    return True
+
+
 def edition_json(date: str, summary: str) -> bytes:
     edition = {
         "schema_version": 1,
@@ -210,7 +253,7 @@ def today_run_files() -> dict[str, bytes]:
             {"story_id": "s1", "headline": "Harbour council votes", "summary": TODAY_SUMMARY}
         ),
         f"{RUN}/log.jsonl": jsonl({"stage": "fetch", "items": 1, "first": STANDFIRST}, {"stage": "publish"}),
-        f"{RUN}/cost.jsonl": jsonl({"stage": "summarise", "usd": 0.01, "input_tokens": 900}),
+        f"{RUN}/cost.jsonl": cost_jsonl(),
         f"{RUN}/edition.json": edition_json(TODAY, TODAY_SUMMARY),
         f"{RUN}/summary.txt": b"Run 2026-12-11 v1: 1 story published.\n",
         f"editions/{TODAY}.v1.json": edition_json(TODAY, TODAY_SUMMARY),
@@ -227,7 +270,7 @@ def seed_files() -> dict[str, bytes]:
         f"{YRUN}/score.jsonl": jsonl({"cluster_id": "c1", "score": 6}),
         f"{YRUN}/summary.jsonl": jsonl({"story_id": "s1", "summary": YSTANDFIRST}),
         f"{YRUN}/log.jsonl": jsonl({"stage": "fetch", "items": 1}),
-        f"{YRUN}/cost.jsonl": jsonl({"stage": "summarise", "usd": 0.01}),
+        f"{YRUN}/cost.jsonl": cost_jsonl(cost_row("score", 0.002, 400), cost_row()),
         f"{YRUN}/edition.json": edition_json(YESTERDAY, YSTANDFIRST),
         f"{YRUN}/summary.txt": b"Run 2026-12-10 v1: 1 story published.\n",
     }
@@ -766,11 +809,16 @@ def test_p8b_2_json_escaped_text_is_caught_through_decoded_strings(repo: Repo) -
 
 
 def test_p8b_2_missing_artifact_for_a_run_that_reached_full_text_is_refused(repo: Repo) -> None:
+    """Every file of the run is refused (exit 4) except its cost.jsonl, which is valid CostRow lines
+    and is committed and pushed alone (cost salvage, below)."""
     (repo.artifacts / TODAY / "v1" / dw.FULL_TEXT_FILE).unlink()
-    repo.write_all(today_run_files())
-    head, tip = repo.head(), repo.remote_tip()
-    assert run_main(repo.main_argv(), Recorder()) == dw.EXIT_ARTICLE_TEXT
-    _assert_nothing_committed(repo, head, tip)
+    files = today_run_files()
+    repo.write_all(files)
+    tip = repo.remote_tip()
+    rec = Recorder()
+    assert run_main(repo.main_argv(), rec) == dw.EXIT_ARTICLE_TEXT
+    _assert_only_these_committed(repo, tip, [f"{RUN}/cost.jsonl"], rec)
+    assert _work_tree_changes(repo) == set(files) - {f"{RUN}/cost.jsonl"}
 
 
 def test_p8b_2_missing_artifact_folder_with_a_run_that_reached_full_text_is_refused(repo: Repo) -> None:
@@ -803,7 +851,7 @@ def crash_in_full_text_files(run: str = FRUN) -> dict[str, bytes]:
         f"{run}/state/cluster.json": cluster_json(),
         f"{run}/state/select.json": select_json(1),
         f"{run}/score.jsonl": jsonl({"cluster_id": "c1", "score": 7, "reason": "civic vote"}),
-        f"{run}/cost.jsonl": jsonl({"stage": "score", "usd": 0.002, "input_tokens": 400}),
+        f"{run}/cost.jsonl": cost_jsonl(cost_row("score", 0.002, 400)),
         f"{run}/log.jsonl": jsonl({"stage": "select", "stories": 1}, {"stage": "full_text", "error": "crashed"}),
         f"{run}/summary.txt": b"Run 2026-12-12 v1: run failed in full_text.\n",
         "runs/feed-health.json": json.dumps({SOURCE_NAME: 0, RSS_NAME: 1}).encode(),
@@ -860,16 +908,17 @@ def test_p8b_2_missing_artifact_feed_health_with_a_crashed_run_may_be_committed(
 def test_p8b_2_missing_artifact_crash_with_summaries_or_an_edition_is_refused_exit_4(
     repo: Repo, rel: str, data: bytes
 ) -> None:
-    """The crashed run's pre-full_text files plus any one of the three post-full_text files: exit 4,
-    nothing committed, nothing staged, the work tree as it was."""
-    repo.write_all(crash_in_full_text_files())
+    """The crashed run's pre-full_text files plus any one of the three post-full_text files: exit 4;
+    only its cost.jsonl (valid CostRow lines) is committed and pushed, every other file is refused,
+    left in the work tree as it was and not staged."""
+    files = crash_in_full_text_files()
+    repo.write_all(files)
     repo.write(rel, data)
-    head, tip, status = repo.head(), repo.remote_tip(), repo.status()
+    tip = repo.remote_tip()
     rec = Recorder()
     assert run_main(repo.main_argv(), rec) == dw.EXIT_ARTICLE_TEXT
-    _assert_nothing_committed(repo, head, tip)
-    assert repo.status() == status
-    assert rec.count("commit") == 0 and rec.count("push") == 0
+    _assert_only_these_committed(repo, tip, [f"{FRUN}/cost.jsonl"], rec)
+    assert _work_tree_changes(repo) == (set(files) | {rel}) - {f"{FRUN}/cost.jsonl"}
 
 
 def test_p8b_2_missing_artifact_does_not_switch_off_other_runs_checks(repo: Repo) -> None:
@@ -892,7 +941,7 @@ def test_p8b_2_missing_artifact_crash_then_resume_commits_the_rest(repo: Repo) -
     first = dw.commit_and_push(repo.checkout, repo.artifacts, MESSAGE, Recorder())
     assert first.sha == repo.remote_tip()
     repo.write_artifact(FRESH, 1, full_text_json())
-    cost = files[f"{FRUN}/cost.jsonl"] + jsonl({"stage": "summarise", "usd": 0.01, "input_tokens": 900})
+    cost = files[f"{FRUN}/cost.jsonl"] + cost_jsonl()
     log = files[f"{FRUN}/log.jsonl"] + jsonl({"stage": "publish", "resumed": True})
     repo.write(f"{FRUN}/cost.jsonl", cost)
     repo.write(f"{FRUN}/log.jsonl", log)
@@ -923,7 +972,7 @@ def test_p8b_2_missing_artifact_with_summaries_or_an_edition_is_refused(repo: Re
 def test_p8b_2_run_that_stopped_before_select_needs_no_artifact(repo: Repo) -> None:
     repo.write(f"{FRUN}/state/fetch.json", fetch_json())
     repo.write(f"{FRUN}/log.jsonl", jsonl({"stage": "cluster", "error": "crashed"}))
-    repo.write(f"{FRUN}/cost.jsonl", jsonl({"stage": "cluster", "usd": 0.0}))
+    repo.write(f"{FRUN}/cost.jsonl", cost_jsonl(cost_row("cluster", 0.0, 300)))
     result = dw.commit_and_push(repo.checkout, repo.artifacts, MESSAGE, Recorder())
     assert result.sha == repo.remote_tip()
     assert f"{FRUN}/log.jsonl" in repo.remote_files()
@@ -937,6 +986,376 @@ def test_p8b_2_run_with_zero_selected_stories_needs_no_artifact(repo: Repo) -> N
     repo.write(f"{FRUN}/summary.txt", b"Run 2026-12-12 v1: run failed, 0 stories.\n")
     result = dw.commit_and_push(repo.checkout, repo.root / "no-such-artifacts", MESSAGE, Recorder())
     assert result.sha == repo.remote_tip()
+
+
+# --- Cost salvage: a run's cost.jsonl is always committable (reviewer, PR 107) ----------------------
+#
+# Both spend caps read only committed cost.jsonl files (pipeline/meter.py, "Caps"), and TDD section 6
+# says no spend goes unrecorded. So, for a run touched whose full_text.json is missing (layer 3):
+#
+# - Its `runs/<date>/v<n>/cost.jsonl` must be, line by line, what the meter itself accepts: every
+#   non-empty line parses with `CostRow.model_validate_json(line, strict=True)` (pipeline.meter;
+#   `extra="forbid"`, so a row can't carry an extra free-text field). A line that doesn't is
+#   refused with `ArticleTextFound` (exit 4) and nothing at all is committed. This holds whether or
+#   not the run passed full_text.
+# - A valid cost.jsonl is committable even when the run shows a sign of having passed full_text.
+#   Mixed commit (my reading of the reviewer's recommendation): when the only refusals are layer 3's
+#   `artifact missing` ones, the writer commits and pushes the changed cost.jsonl files alone (every
+#   other changed file is refused: left in the work tree as it was, not staged, not committed,
+#   including `runs/feed-health.json` and other runs' files), then raises `ArticleTextFound`, so
+#   `main` exits 4. Its message names the committed paths and the pushed sha; the console carries the
+#   `datawriter: pushed ...` line and the `datawriter: article text: <first refused path>: ...` line.
+#   No page words are ever printed (a pydantic error quotes its input, so the writer must not).
+# - The change rules still apply first: a committed cost.jsonl may only grow by prefix (exit 3, and
+#   then nothing is committed). Any layer 1, change-rule or layer 2 failure still refuses the whole
+#   call with nothing committed; salvage is only for layer 3.
+# - A run whose only change is a valid cost.jsonl is an ordinary push, exit 0.
+
+
+def _work_tree_changes(repo: Repo) -> set[str]:
+    """Paths `git status` still lists (untracked or modified, unstaged)."""
+    out = git(repo.checkout, "status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames")
+    entries = [e for e in out.split("\0") if e]
+    for e in entries:
+        assert e[0] in (" ", "?"), f"left staged: {e!r}"
+    return {e[3:] for e in entries}
+
+
+def _assert_only_these_committed(repo: Repo, tip: str, paths: Sequence[str], rec: Recorder) -> None:
+    """One new commit on top of `tip`, pushed, that changes exactly `paths` to their work-tree bytes."""
+    new = repo.remote_tip()
+    assert new != tip, "nothing was pushed"
+    assert repo.head() == new, "the local commit is not what was pushed"
+    assert git(repo.origin, "rev-parse", f"{new}^").strip() == tip, "not one commit on top of the old tip"
+    changed = git(repo.origin, "diff", "--name-only", "--no-renames", tip, new).split()
+    assert sorted(changed) == sorted(paths)
+    for rel in paths:
+        assert repo.remote_blob(rel) == (repo.checkout / rel).read_bytes(), rel
+    assert repo.staged() == "", "something was left staged"
+    _assert_never_forced(rec)
+    _assert_fast_forward_only(repo)
+
+
+def _expire_yesterdays_artifact(repo: Repo) -> None:
+    """Yesterday's run has its summaries and edition committed (seed); its artifact is now gone."""
+    (repo.artifacts / YESTERDAY / "v1" / dw.FULL_TEXT_FILE).unlink()
+
+
+def _grow(repo: Repo, rel: str, extra: bytes) -> bytes:
+    grown = (repo.checkout / rel).read_bytes() + extra
+    repo.write(rel, grown)
+    return grown
+
+
+# Invalid cost lines: none of them is a CostRow by the meter's strict reading (checked below).
+INVALID_COST_LINES = {
+    "extra-free-text-field": jsonl(bad_row(note="retried after a timeout")),
+    "extra-empty-field": jsonl(bad_row(comment="")),
+    "missing-at": jsonl({k: v for k, v in cost_row().items() if k != "at"}),
+    "missing-usd": jsonl({k: v for k, v in cost_row().items() if k != "usd"}),
+    "usd-as-string": jsonl(bad_row(usd="0.01")),
+    "usd-negative": jsonl(bad_row(usd=-0.01)),
+    "tokens-as-float": jsonl(bad_row(input_tokens=900.0)),
+    "tokens-as-string": jsonl(bad_row(output_tokens="120")),
+    "unknown-stage": jsonl(bad_row(stage="full_text")),
+    "estimated-as-string": jsonl(bad_row(estimated="true")),
+    "bad-at": jsonl(bad_row(at="yesterday morning")),
+    "not-json": b"stage=summarise usd=0.01\n",
+    "json-array": b'["summarise", 0.01]\n',
+    "json-string": b'"summarise 0.01"\n',
+    "log-row-in-cost": jsonl({"stage": "summarise", "usd": 0.01, "input_tokens": 900}),
+}
+
+
+def _page_text_cost_lines(words: Sequence[str]) -> dict[str, bytes]:
+    """A run's page text pasted into a cost line, each way making the line an invalid CostRow."""
+    text = " ".join(words[5:35])
+    return {
+        "page-text-in-extra-field": jsonl(bad_row(note=text)),
+        "page-text-as-stage": jsonl(bad_row(stage=text)),
+        "page-text-as-a-key": jsonl(bad_row(**{text: 1})),
+        "page-text-as-raw-line": (text + "\n").encode(),
+        "page-text-as-json-string": (json.dumps(text) + "\n").encode(),
+        "page-text-replacing-the-row": jsonl({"stage": "summarise", "text": text}),
+    }
+
+
+YPAGE_COST_LINES = _page_text_cost_lines(YWORDS)
+PAGE_COST_LINES = _page_text_cost_lines(WORDS)
+
+
+def test_p8b_2_cost_salvage_fixtures_are_what_they_claim() -> None:
+    """The valid rows parse with the meter's own strict parser; every invalid line does not."""
+    for data in (cost_jsonl(), seed_files()[f"{YRUN}/cost.jsonl"], crash_in_full_text_files()[f"{FRUN}/cost.jsonl"]):
+        assert all(parses_as_cost_row(ln) for ln in data.splitlines() if ln.strip())
+    for name, data in {**INVALID_COST_LINES, **YPAGE_COST_LINES, **PAGE_COST_LINES}.items():
+        assert not parses_as_cost_row(data.strip()), name
+
+
+# (a) the artifact is gone and the summaries are committed: new cost lines still commit
+
+
+@pytest.mark.parametrize("artifacts", ["artifacts", "no-such-artifacts"])
+def test_p8b_2_cost_salvage_artifact_gone_summaries_committed_cost_commits_rest_refused_exit_4(
+    repo: Repo, artifacts: str
+) -> None:
+    _expire_yesterdays_artifact(repo)
+    cost = _grow(repo, f"{YRUN}/cost.jsonl", cost_jsonl(cost_row("summarise", 0.02, 1500)))
+    _grow(repo, f"{YRUN}/log.jsonl", jsonl({"stage": "publish", "retried": True}))
+    repo.write(f"{YRUN}/summary.txt", b"Run 2026-12-10 v1: retried, 1 story published.\n")
+    tip = repo.remote_tip()
+    art = repo.artifacts if artifacts == "artifacts" else repo.root / artifacts
+    rec = Recorder()
+    assert run_main(repo.main_argv_with(art), rec) == dw.EXIT_ARTICLE_TEXT
+    _assert_only_these_committed(repo, tip, [f"{YRUN}/cost.jsonl"], rec)
+    assert repo.remote_blob(f"{YRUN}/cost.jsonl") == cost
+    assert _work_tree_changes(repo) == {f"{YRUN}/log.jsonl", f"{YRUN}/summary.txt"}
+    assert rec.count("push") == 1
+
+
+def test_p8b_2_cost_salvage_raises_naming_what_was_committed(
+    repo: Repo, caplog: pytest.LogCaptureFixture, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _expire_yesterdays_artifact(repo)
+    _grow(repo, f"{YRUN}/cost.jsonl", cost_jsonl())
+    _grow(repo, f"{YRUN}/log.jsonl", jsonl({"stage": "publish"}))
+    caplog.set_level(logging.DEBUG, logger="pipeline.datawriter")
+    with pytest.raises(dw.ArticleTextFound) as exc:
+        dw.commit_and_push(repo.checkout, repo.artifacts, MESSAGE, Recorder())
+    sha = repo.remote_tip()
+    msg = str(exc.value)
+    assert f"{YRUN}/cost.jsonl" in msg and f"{YRUN}/log.jsonl" in msg
+    assert sha[:7] in msg
+    assert_no_page_words(msg)
+    out = capsys.readouterr()
+    assert_no_page_words(caplog.text + out.out + out.err)
+
+
+def test_p8b_2_cost_salvage_cli_prints_the_pushed_and_the_article_text_lines(
+    repo: Repo, caplog: pytest.LogCaptureFixture
+) -> None:
+    _expire_yesterdays_artifact(repo)
+    _grow(repo, f"{YRUN}/cost.jsonl", cost_jsonl())
+    _grow(repo, f"{YRUN}/log.jsonl", jsonl({"stage": "publish"}))
+    repo.write(f"{YRUN}/summary.txt", b"Run 2026-12-10 v1: retried.\n")
+    caplog.set_level(logging.DEBUG, logger="pipeline.datawriter")
+    assert run_main(repo.main_argv(), Recorder()) == dw.EXIT_ARTICLE_TEXT
+    m = re.search(r"datawriter: pushed ([0-9a-f]{7,40}) \(1 files, 1 pushes\)", caplog.text)
+    assert m, caplog.text
+    assert repo.remote_tip().startswith(m.group(1))
+    assert f"datawriter: article text: {YRUN}/log.jsonl: " in caplog.text
+
+
+def test_p8b_2_cost_salvage_cost_alone_for_a_run_past_full_text_is_an_ordinary_push(repo: Repo) -> None:
+    _expire_yesterdays_artifact(repo)
+    cost = _grow(repo, f"{YRUN}/cost.jsonl", cost_jsonl(cost_row(estimated=True)))
+    rec = Recorder()
+    assert run_main(repo.main_argv(), rec) == dw.EXIT_OK
+    assert repo.remote_blob(f"{YRUN}/cost.jsonl") == cost
+    assert repo.status() == ""
+    _assert_never_forced(rec)
+
+
+def test_p8b_2_cost_salvage_artifact_lost_before_the_first_commit_commits_cost_only(repo: Repo) -> None:
+    """The run passed full_text (summaries and edition in the work tree, none committed) and its
+    artifact is gone: its new cost.jsonl is committed alone, everything else refused."""
+    files = crash_in_full_text_files()
+    files[f"{FRUN}/summary.jsonl"] = jsonl({"story_id": "s1", "summary": "Short."})
+    files[f"{FRUN}/edition.json"] = edition_json(FRESH, "Short.")
+    files[f"editions/{FRESH}.v1.json"] = edition_json(FRESH, "Short.")
+    files[f"{FRUN}/cost.jsonl"] = cost_jsonl(cost_row("score", 0.002, 400), cost_row())
+    repo.write_all(files)
+    tip = repo.remote_tip()
+    rec = Recorder()
+    assert run_main(repo.main_argv(), rec) == dw.EXIT_ARTICLE_TEXT
+    _assert_only_these_committed(repo, tip, [f"{FRUN}/cost.jsonl"], rec)
+    assert _work_tree_changes(repo) == set(files) - {f"{FRUN}/cost.jsonl"}
+
+
+def test_p8b_2_cost_salvage_feed_health_is_not_committed_with_the_salvaged_cost(repo: Repo) -> None:
+    _expire_yesterdays_artifact(repo)
+    _grow(repo, f"{YRUN}/cost.jsonl", cost_jsonl())
+    _grow(repo, f"{YRUN}/log.jsonl", jsonl({"stage": "publish"}))
+    repo.write("runs/feed-health.json", json.dumps({SOURCE_NAME: 1}).encode())
+    tip = repo.remote_tip()
+    rec = Recorder()
+    assert run_main(repo.main_argv(), rec) == dw.EXIT_ARTICLE_TEXT
+    _assert_only_these_committed(repo, tip, [f"{YRUN}/cost.jsonl"], rec)
+    assert _work_tree_changes(repo) == {f"{YRUN}/log.jsonl", "runs/feed-health.json"}
+
+
+def test_p8b_2_cost_salvage_rewritten_cost_is_still_refused_exit_3_nothing_committed(repo: Repo) -> None:
+    """Grow by prefix only: a rewritten cost.jsonl (valid rows, not a prefix) is a refused change."""
+    _expire_yesterdays_artifact(repo)
+    repo.write(f"{YRUN}/cost.jsonl", cost_jsonl(cost_row("summarise", 0.0, 0)))
+    _grow(repo, f"{YRUN}/log.jsonl", jsonl({"stage": "publish"}))
+    head, tip, status = repo.head(), repo.remote_tip(), repo.status()
+    rec = Recorder()
+    assert run_main(repo.main_argv(), rec) == dw.EXIT_REFUSED
+    _assert_nothing_committed(repo, head, tip)
+    assert repo.status() == status
+    assert rec.count("commit") == 0 and rec.count("push") == 0
+
+
+def test_p8b_2_cost_salvage_never_overrides_a_layer_2_finding(repo: Repo) -> None:
+    """Today's run (artifact present) has page text in its log; yesterday's (artifact gone) grows
+    a valid cost.jsonl. Layer 2 refuses the whole call: nothing is committed, not even the cost."""
+    _expire_yesterdays_artifact(repo)
+    _grow(repo, f"{YRUN}/cost.jsonl", cost_jsonl())
+    files = today_run_files()
+    files[f"{RUN}/log.jsonl"] = jsonl({"stage": "full_text", "sample": copied(30)})
+    repo.write_all(files)
+    head, tip = repo.head(), repo.remote_tip()
+    rec = Recorder()
+    assert run_main(repo.main_argv(), rec) == dw.EXIT_ARTICLE_TEXT
+    _assert_nothing_committed(repo, head, tip)
+    assert rec.count("commit") == 0 and rec.count("push") == 0
+
+
+# (b) a cost line that isn't a valid CostRow, or has an extra free-text field, is refused
+
+
+@pytest.mark.parametrize("name", sorted(INVALID_COST_LINES))
+def test_p8b_2_cost_salvage_invalid_cost_row_after_full_text_is_refused_exit_4_nothing_committed(
+    repo: Repo, name: str
+) -> None:
+    _expire_yesterdays_artifact(repo)
+    _grow(repo, f"{YRUN}/cost.jsonl", cost_jsonl() + INVALID_COST_LINES[name])
+    _grow(repo, f"{YRUN}/log.jsonl", jsonl({"stage": "publish"}))
+    head, tip, status = repo.head(), repo.remote_tip(), repo.status()
+    rec = Recorder()
+    assert run_main(repo.main_argv(), rec) == dw.EXIT_ARTICLE_TEXT
+    _assert_nothing_committed(repo, head, tip)
+    assert repo.status() == status
+    assert rec.count("commit") == 0 and rec.count("push") == 0
+
+
+@pytest.mark.parametrize("name", sorted(INVALID_COST_LINES))
+def test_p8b_2_cost_salvage_invalid_cost_row_alone_after_full_text_is_refused(repo: Repo, name: str) -> None:
+    """The cost.jsonl is the run's only change: still refused, with ArticleTextFound."""
+    _expire_yesterdays_artifact(repo)
+    _grow(repo, f"{YRUN}/cost.jsonl", INVALID_COST_LINES[name])
+    head, tip = repo.head(), repo.remote_tip()
+    with pytest.raises(dw.ArticleTextFound) as exc:
+        dw.commit_and_push(repo.checkout, repo.artifacts, MESSAGE, Recorder())
+    assert f"{YRUN}/cost.jsonl" in str(exc.value)
+    _assert_nothing_committed(repo, head, tip)
+
+
+# (c) page text pasted into a cost line (which makes it invalid) is refused, and never printed
+
+
+@pytest.mark.parametrize("name", sorted(YPAGE_COST_LINES))
+def test_p8b_2_cost_salvage_page_text_in_a_cost_line_is_refused_and_never_printed(
+    repo: Repo, name: str, caplog: pytest.LogCaptureFixture, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Yesterday's artifact is gone, so its page windows can't be built; the strict CostRow parse is
+    what refuses the pasted text. The refusal never quotes the line (pydantic errors quote input)."""
+    _expire_yesterdays_artifact(repo)
+    _grow(repo, f"{YRUN}/cost.jsonl", YPAGE_COST_LINES[name])
+    _grow(repo, f"{YRUN}/log.jsonl", jsonl({"stage": "publish"}))
+    head, tip = repo.head(), repo.remote_tip()
+    caplog.set_level(logging.DEBUG, logger="pipeline.datawriter")
+    rec = Recorder()
+    assert run_main(repo.main_argv(), rec) == dw.EXIT_ARTICLE_TEXT
+    _assert_nothing_committed(repo, head, tip)
+    assert rec.count("push") == 0
+    out = capsys.readouterr()
+    text = caplog.text + out.out + out.err
+    assert f"datawriter: article text: {YRUN}/cost.jsonl: " in text
+    assert_no_page_words(text)
+
+
+@pytest.mark.parametrize("name", sorted(PAGE_COST_LINES))
+def test_p8b_2_cost_salvage_page_text_in_a_crashed_runs_cost_line_is_refused(
+    repo: Repo, name: str, caplog: pytest.LogCaptureFixture, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A run that passed full_text (summaries in the work tree) and lost its artifact before the
+    writer ran, with its own page text pasted into a cost line: nothing is committed."""
+    (repo.artifacts / TODAY / "v1" / dw.FULL_TEXT_FILE).unlink()
+    files = today_run_files()
+    files[f"{RUN}/cost.jsonl"] = cost_jsonl() + PAGE_COST_LINES[name]
+    repo.write_all(files)
+    head, tip = repo.head(), repo.remote_tip()
+    caplog.set_level(logging.DEBUG, logger="pipeline.datawriter")
+    with pytest.raises(dw.ArticleTextFound) as exc:
+        dw.commit_and_push(repo.checkout, repo.artifacts, MESSAGE, Recorder())
+    _assert_nothing_committed(repo, head, tip)
+    out = capsys.readouterr()
+    assert_no_page_words(str(exc.value) + caplog.text + out.out + out.err)
+
+
+# (d) the same rule for a run that never reached full_text
+
+
+def _never_reached_full_text(shape: str) -> dict[str, bytes]:
+    """`crashed-in-full-text`: select has stories, no artifact; `stopped-before-select`: fetch only."""
+    if shape == "crashed-in-full-text":
+        return crash_in_full_text_files()
+    return {
+        f"{FRUN}/state/fetch.json": fetch_json(),
+        f"{FRUN}/log.jsonl": jsonl({"stage": "cluster", "error": "crashed"}),
+        f"{FRUN}/cost.jsonl": cost_jsonl(cost_row("cluster", 0.0, 300)),
+    }
+
+
+SHAPES = ["crashed-in-full-text", "stopped-before-select"]
+
+
+@pytest.mark.parametrize("shape", SHAPES)
+def test_p8b_2_cost_salvage_before_full_text_valid_cost_rows_commit_with_the_run(repo: Repo, shape: str) -> None:
+    files = _never_reached_full_text(shape)
+    files[f"{FRUN}/cost.jsonl"] = cost_jsonl(cost_row("cluster", 0.001, 300), cost_row("score", 0.002, 400))
+    repo.write_all(files)
+    rec = Recorder()
+    assert run_main(repo.main_argv(), rec) == dw.EXIT_OK
+    for rel, data in files.items():
+        assert repo.remote_blob(rel) == data, rel
+    assert repo.status() == ""
+
+
+@pytest.mark.parametrize("shape", SHAPES)
+@pytest.mark.parametrize("name", sorted(INVALID_COST_LINES))
+def test_p8b_2_cost_salvage_before_full_text_invalid_cost_row_is_refused_exit_4_nothing_committed(
+    repo: Repo, shape: str, name: str
+) -> None:
+    files = _never_reached_full_text(shape)
+    files[f"{FRUN}/cost.jsonl"] = files[f"{FRUN}/cost.jsonl"] + INVALID_COST_LINES[name]
+    repo.write_all(files)
+    head, tip, status = repo.head(), repo.remote_tip(), repo.status()
+    rec = Recorder()
+    assert run_main(repo.main_argv(), rec) == dw.EXIT_ARTICLE_TEXT
+    _assert_nothing_committed(repo, head, tip)
+    assert repo.status() == status
+    assert rec.count("commit") == 0 and rec.count("push") == 0
+
+
+@pytest.mark.parametrize("shape", SHAPES)
+@pytest.mark.parametrize("name", sorted(PAGE_COST_LINES))
+def test_p8b_2_cost_salvage_before_full_text_page_text_in_a_cost_line_is_refused(
+    repo: Repo, shape: str, name: str, caplog: pytest.LogCaptureFixture, capsys: pytest.CaptureFixture[str]
+) -> None:
+    files = _never_reached_full_text(shape)
+    files[f"{FRUN}/cost.jsonl"] = PAGE_COST_LINES[name]
+    repo.write_all(files)
+    head, tip = repo.head(), repo.remote_tip()
+    caplog.set_level(logging.DEBUG, logger="pipeline.datawriter")
+    assert run_main(repo.main_argv(), Recorder()) == dw.EXIT_ARTICLE_TEXT
+    _assert_nothing_committed(repo, head, tip)
+    out = capsys.readouterr()
+    assert_no_page_words(caplog.text + out.out + out.err)
+
+
+@pytest.mark.parametrize("shape", SHAPES)
+def test_p8b_2_cost_salvage_before_full_text_rewritten_cost_is_refused_exit_3(repo: Repo, shape: str) -> None:
+    """Committed first, then rewritten (valid rows, not a prefix): the change rule refuses it."""
+    files = _never_reached_full_text(shape)
+    repo.write_all(files)
+    assert run_main(repo.main_argv(), Recorder()) == dw.EXIT_OK
+    repo.write(f"{FRUN}/cost.jsonl", cost_jsonl(cost_row("cluster", 0.0, 1)))
+    head, tip = repo.head(), repo.remote_tip()
+    assert run_main(repo.main_argv(), Recorder()) == dw.EXIT_REFUSED
+    _assert_nothing_committed(repo, head, tip)
 
 
 def test_p8b_2_unparseable_artifact_is_refused(repo: Repo) -> None:
