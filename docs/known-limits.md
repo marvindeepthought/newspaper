@@ -345,7 +345,7 @@
 - 🆕 **A dev run before the `data` branch exists counts dev costs only.** The branch first arrives with P8b and O2. Until then the job's probe (`git ls-remote --exit-code --heads origin data`, git exit 2) skips the `data` checkout, passes only `--month-costs dev-costs/`, and starts with an empty `dev/editions/`. That is correct while no prod run has spent, but if the branch is ever deleted or renamed later, dev runs would silently stop counting prod spend against the $15 month (a `::notice::` in the log is the only sign). Any other `ls-remote` failure (network, auth) fails the job rather than reading as "missing".
 - 🆕 **The 30-day re-run window is GitHub's behaviour, not ours, and is unchecked \[guess].** `devcost fetch` lists dev runs created from 31 days before the first of the UTC month because GitHub is understood to allow a re-run up to 30 days after the run (`LOOKBACK`, 30 days plus one for a re-run that settles after midnight). The GitHub docs ("Re-running workflows and jobs", docs.github.com) could not be reached from the build session on 10 Dec, so this is from memory. If GitHub's window is longer, a re-run of an older run would be missed by the month cap; the Console's $5 dev limit is the backstop.
 - 🆕 **Both keys set is refused.** The meter uses `ANTHROPIC_API_KEY`, or `ANTHROPIC_API_KEY_DEV` when the first is unset or empty, and raises `MeterError` when both are set (his card, 11 Dec; Locked line). A job that sets both makes no model call.
-- 🆕 **The `eval` target fails at once until E1a exists,** after the devcost fetch and before any model call. `dev-recordings-<attempt>` is uploaded with `if-no-files-found: ignore` from `dev/recordings/`; nothing writes there until R1's recorder does, so it is normally absent.
+- 🆕 **The `eval` target runs the E1a scoring eval** (see "Scoring eval" below); before E1a it failed at once. `dev-recordings-<attempt>` is uploaded with `if-no-files-found: ignore` from `dev/recordings/`; nothing writes there until R1's recorder does, so it is normally absent.
 
 ## Daily workflow (`daily.yml`, `pipeline/daily.py`), added by O2 🆕
 
@@ -363,8 +363,6 @@
 - 🆕 **The `NEWS_RUNNER` warning (as for `deploy-app.yml`) also applies to `daily.yml`.** `build` (npm) and `publish` (the live key, the Cloudflare token, the `GITHUB_TOKEN` push) are split into two jobs on the assumption that each gets a fresh runner. On a reused self-hosted `NEWS_RUNNER` machine, files `build`'s npm left behind could outlast it into `publish`, so the split is only as clean as the runner.
 - 🆕 **A dispatched run or rerun from a branch other than `main` skips both jobs and shows green.** Both jobs need `github.ref == 'refs/heads/main'`, so "Use workflow from" any other branch makes no edition and no error; only the run's empty job list shows it.
 - 🆕 **The rollback check is still open.** After the first two production deploys he rolls back in the dashboard (Workers & Pages → `newspaper` → Deployments → Rollback to this deployment); the result goes here.
-
-- 🆕 **The `eval` target runs the E1a scoring eval** (see "Scoring eval" below); before E1a it failed at once. `dev-recordings-<attempt>` is uploaded with `if-no-files-found: ignore` from `dev/recordings/`; nothing writes there until R1's recorder does, so it is normally absent.
 
 ## Scoring eval (`pipeline/eval/scoring.py`, `pages.py`, `bars.py`, `pipeline/eval/bars.yaml`), added by E1a 🆕
 
