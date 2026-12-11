@@ -99,7 +99,7 @@ The workflow copies `summary.txt` to the run's summary page, which GitHub's fail
 
 ## Watchdog
 
-`python -m ops.watchdog --now <ts> --data <dir> --site <base-url>` (script built in P9, scheduled by O3's `watchdog.yml` at 06:11 and 07:11 IST):
+`python -m ops.watchdog --now <ts> --data <dir> --site <base-url>` (script built in P9, scheduled by O3's `watchdog.yml` at 06:11 and 07:11 IST; 🆕 workflow contract in "Watchdog workflow (`watchdog.yml`), issue O3" below):
 
 - `--data <dir>`: a checkout of the `data` branch; it reads `runs/<date>/` for today's IST date.
 - `--site <base-url>`: where the edition is served (`https://newspaper-6e7.pages.dev` in production, 🆕 the subdomain Cloudflare gave project `newspaper`; tests pass a `file://` folder URL, since CI has no network). It reads `<base-url>/editions/<date>.json`.
@@ -331,6 +331,82 @@ Either way, if a ruleset or branch protection covers `data`, `GITHUB_TOKEN` (`gi
 - **The 6:07 retry fetches the article pages again.** The 5:07 run's `full_text.json` is in its own artifact, not on the next runner; pages may have changed, and the writer's verbatim check uses the new text.
 - **The article-text artifact is public for 3 days.** Artifacts in a public repo can be downloaded by any signed-in GitHub user (TDD §6 accepted this).
 - **A newer pending run cancels an older pending one** in `pages-production` (already noted for O4).
+
+## Watchdog workflow (`watchdog.yml`), issue O3 🆕
+
+🆕 Step-0 contract for `.github/workflows/watchdog.yml` (TDD §6 workflow table, §11 "Run missing" and the blind spot, §14 schedule limits; decisions.md: run-missing check at 6:11 (8 Dec), the watchdog runs on GitHub-hosted runners (8 Dec), the watchdog's logic lives in `pipeline/watchdog.py` with `ops/watchdog.py` as its entry point (10 Dec), the live site `https://newspaper-6e7.pages.dev` (11 Dec), the `DAILY_LIVE` switch (11 Dec)). The workflow file is written in O3's step 3 and merges only under the owner's `approved-by-owner` label (`.github/` is protected, gates.md G4). No Python changes: the script is P9's `python -m ops.watchdog` ("Watchdog" above), and every decision about "missing" is made there. The workflow only gives it a clock, a `data` checkout and the site, and turns its exit code into the run's result, so a failure emails the owner (TDD §11; who receives it is fixed by his disable/re-enable at go-live, G10).
+
+### Triggers
+
+| Event | Value | Runs |
+| --- | --- | --- |
+| `schedule` | two entries, `cron: "11 6 * * *"` and `cron: "11 7 * * *"`, each with `timezone: Asia/Kolkata` | `watch`, 🆕 only when the repo variable `DAILY_LIVE` is `true` (below); otherwise every job is skipped and the run is green |
+| `workflow_dispatch` | 🆕 no inputs | `watch`, on `main` only, whatever `DAILY_LIVE` says (his click, G10: lets him see a real check, and a failure, on demand) |
+| `pull_request` | `branches: [main]`, `paths: [".github/workflows/watchdog.yml", "ops/watchdog.py", "pipeline/watchdog.py", "pipeline/fetch.py", "requirements-ci.txt"]` | `simulate` only |
+
+Never `push`, `workflow_run`, `workflow_call`, `repository_dispatch`, `pull_request_target`, issue or comment events (TDD §9). No `${{ }}` inside a `run:` script; values reach scripts through `env:`.
+
+🆕 **Reading: the watchdog follows `daily.yml`'s off switch.** A schedule is live as soon as the file reaches `main`, but until he sets `DAILY_LIVE` (after E4) there is no `data` branch and no edition, so an ungated watchdog would fail twice a day for weeks and teach the inbox to ignore it. So `watch` runs on a schedule only when `vars.DAILY_LIVE == 'true'`, the same variable (no new one). The cost: if he sets `DAILY_LIVE` and `daily.yml` still never runs, the watchdog catches it (it is gated on the same variable, not on `daily.yml` having run). Listed for his card in the PR; the alternative is no gate.
+
+### Jobs
+
+Top-level `permissions: contents: read`, and no job raises it. No `secrets.` anywhere in the file (not even `GITHUB_TOKEN`: checkout uses its default token, read-only), no `environment:`, no `concurrency:` block (the watchdog never joins `pages-production`, so it can never queue behind or cancel a publish). Actions pinned to the same commit SHAs as `daily.yml` (`checkout` v4.3.0 with `persist-credentials: false` on every checkout, `setup-python` v5.6.0 with 3.12). Both jobs `runs-on: ubuntu-latest`, literally, never `vars.NEWS_RUNNER`: 🆕 the watchdog must stay on hosted runners even if `NEWS_RUNNER` later moves the daily job to the Mac (Locked 8 Dec), so a dead Mac still sends an email.
+
+1. **`watch`** (`timeout-minutes: 5`; `if: github.ref == 'refs/heads/main' && ((github.event_name == 'schedule' && vars.DAILY_LIVE == 'true') || github.event_name == 'workflow_dispatch')`):
+   1. Check out `main` at the run's SHA.
+   2. **Probe the `data` branch** (`id: data`), as in `daily.yml` step 3: `git ls-remote --exit-code --heads origin data`; exit 0 → output `present=true`, exit 2 → `present=false`, any other exit fails the job (a failed probe is a failed run, which also emails).
+   3. Check out `data` at `./data/` (`ref: data`, `fetch-depth: 1`, `persist-credentials: false`) only `if: steps.data.outputs.present == 'true'`. Read only: no git identity, no push, no token in its config.
+   4. `setup-python` 3.12 with no `cache:` (a restored cache is state this job did not build; the job decides an alert), then `pip install --require-hashes -r requirements-ci.txt` (the script imports `pipeline.fetch`; docs/known-limits.md, P9 note).
+   5. **Check** (`id: check`), the only step that runs the script:
+
+          NOW=$(TZ=Asia/Kolkata date --iso-8601=seconds)
+          code=0
+          python -m ops.watchdog --now "$NOW" --data "$DATA" --site "$SITE" > "$RUNNER_TEMP/watchdog.out" || code=$?
+
+      with env `SITE: https://newspaper-6e7.pages.dev` (literal, Locked 11 Dec) and `DATA` = `data` when present is `true`, else 🆕 an empty folder `$RUNNER_TEMP/no-data` that the step creates (a missing `data` branch means no run started, so the script says `missing-run`; the workflow never decides that itself). `NOW` is the job's own start time, not the cron's nominal time, so a check that GitHub starts late judges the morning as it is when it actually runs (a 06:11 check started after 07:11 also checks the edition, as the script's rules say). The step writes the script's one line and its exit code to outputs `line` and `code` and exits 0.
+   6. **Summary** (`if: always()`): `watchdog: <line>` (or `watchdog: no result (the check did not run)`) to `$GITHUB_STEP_SUMMARY`, the page the failure email links to.
+   7. **Result** (`if: always()`): exits with the script's code (0 → green; 1 → red, `::error::<line>`, so GitHub emails); a missing code (the check step never ran) or any other code (2, usage error) fails too. No other logic: the workflow never reads `runs/`, never fetches the edition, never compares dates or times.
+
+2. **`simulate`** (the PR check; `if: github.event_name == 'pull_request'`; `timeout-minutes: 10`; PR code runs here, so: hosted runner, read-only token, no secret, no environment, no network beyond the package install). Runs the same script, through the same command line as `watch` step 5, against a simulated day on the fixed clock date `2026-12-11` with `file://` sites (CI has no network for the site; TDD §11 "the watchdog has its own test, a simulated missing run"):
+   1. Check out the PR head; `setup-python` 3.12 (`cache: pip` allowed here: no secrets); `pip install --require-hashes -r requirements-ci.txt`.
+   2. **Make the simulated day** (shell `mkdir` and one `printf` only, under `$RUNNER_TEMP/sim`): `empty/` (no `runs/`: the missing day), `started/runs/2026-12-11/v1/`, `no-site/` (no `editions/`), and `site/editions/2026-12-11.json` holding `{"edition_date": "2026-12-11"}`.
+   3. **Three cases**, each its own step that runs `python -m ops.watchdog --now "$NOW" --data "$DATA" --site "$SITE"`, records the exit code (never stops on it) and then compares both the code and the whole stdout to the expected values, failing the step with `::error::case <name>: expected <code> "<line>", got <code> "<line>"` on any difference:
+
+      | Case | `NOW` | `DATA` | `SITE` | Expected exit | Expected stdout (exactly, one line) |
+      | --- | --- | --- | --- | --- | --- |
+      | `missing-day` (the criterion) | `2026-12-11T06:11:00+05:30` | `sim/empty` | `file://<sim>/no-site/` | 1 | `missing-run 2026-12-11` |
+      | `missing-edition` | `2026-12-11T07:11:00+05:30` | `sim/started` | `file://<sim>/no-site/` | 1 | `missing-edition 2026-12-11` |
+      | `ok` | `2026-12-11T07:11:00+05:30` | `sim/started` | `file://<sim>/site/` | 0 | `ok 2026-12-11` |
+
+      🆕 Reading of "fails as expected": the script fails (exit 1 with the right line) and the `simulate` job passes because it did; the job goes red if the script passes, fails with another code, or prints anything else. The two extra cases are there so a script that always fails, or never reads the site, can't pass the check.
+   4. **Summary** (`if: always()`): one line per case, `<case>: <got code> <got line>`, to `$GITHUB_STEP_SUMMARY`.
+
+### Inputs and outputs
+
+- **Reads:** the repo at `main` (`watch`) or the PR head (`simulate`); the `data` branch, read only (`watch`); `https://newspaper-6e7.pages.dev/editions/<date>.json`, one GET from 07:11 and only once a run folder exists (the script's rule).
+- **Writes:** nothing outside the runner: no commit, no push, no artifact, no deploy, no comment, no status. Its only outputs are the run's result (which is the email) and the step summary.
+- **Secrets and hosts:** none new. No secret is named. Hosts are already approved (TDD §13): `github.com` (checkout and probe), package indexes, `newspaper-6e7.pages.dev`. Never calls a paid API.
+- **Minutes:** about 1 to 2 a run on a hosted runner, free in a public repo (TDD §15 estimated about 60 a month).
+
+### Where the checks live
+
+- `tests/workflows/test_watchdog.py` (new; reads the file as text with the same small indentation reader as `tests/workflows/test_daily.py`, and FAILS, never skips, with `watchdog.yml does not exist yet` until step 3):
+  - the criterion "check": exactly two `schedule` entries, `11 6 * * *` and `11 7 * * *`, each with `timezone: Asia/Kolkata`; triggers exactly `schedule`, `workflow_dispatch` (no inputs) and `pull_request` with the branches and paths above, none of the never-events;
+  - "no secrets": the text has no `secrets.` and no `environment:`, the guard's `LIVE_KEY` pattern (`ops.guard_cli`) doesn't match, top-level `permissions` is exactly `contents: read` and no job sets `permissions:`; every checkout has `persist-credentials: false`; every `uses:` is pinned to a 40-hex SHA; no `concurrency:`; both jobs `runs-on: ubuntu-latest`; no `${{ }}` inside any `run:`;
+  - "logic only in the script": the only Python the file runs is `pip install` and `python -m ops.watchdog`; no `python -c`, heredoc, `curl`, `wget`, `jq` or `date` comparison anywhere; the `watch` check step and every `simulate` case use the identical command line `python -m ops.watchdog --now "$NOW" --data "$DATA" --site "$SITE"`; `SITE` in `watch` is the literal `https://newspaper-6e7.pages.dev`; the result step exits with the script's code;
+  - `if:` conditions evaluated, not pattern-matched (the evaluator from `test_daily.py`, imported or copied): `watch` runs for schedule with `DAILY_LIVE` `true` on `main`, and for a dispatch on `main`; is skipped for a schedule with `DAILY_LIVE` unset or `false`, for a pull request, and off `main`; `simulate` runs only for a pull request; the `data` checkout only when the probe says `present=true`;
+  - the PR check, run locally: the `simulate` steps' `run:` scripts executed under bash in a temp folder with the real `ops.watchdog` (install step skipped, `$RUNNER_TEMP`, `$GITHUB_OUTPUT`, `$GITHUB_STEP_SUMMARY` set to temp files) pass, and the three expected tuples are the ones in the table; with `python` stubbed to print `ok 2026-12-11` and exit 0 (and, separately, to exit 1 with `missing-run 2026-12-11` for every case) the case steps fail; the `watch` probe, check and result steps run under bash with `git` stubbed (exit 0, exit 2, exit 128) and the real script give `missing-run` and exit 1 when the branch is missing.
+- `pipeline/tests/test_watchdog_unit.py` and the acceptance `tests/acceptance/pipeline/test_alerts.py` (P9) stay as they are; O3 changes no Python.
+- The criterion "CI (on the PR)" is the `simulate` job's own run on O3's PR (the file adds itself to its `paths`). It is not in `ops/expected-checks.txt` (protected, and a path-filtered workflow there would block every PR that doesn't touch those paths); `ci.yml` still runs the unit and acceptance tests on every PR.
+- Post-merge (his, G10, on the go-live checklist, L1): disable and re-enable `watchdog.yml` in the Actions tab so its emails reach him, as for `daily.yml`.
+
+### Limits (go to `docs/known-limits.md` in step 3)
+
+- **Missing-run false alarm while a run is still going** (P9 note, revisited here and kept): the run folder lands on `data` at the run's end, so a 5:07 run that GitHub starts late and is still working at 06:11 (or a 6:07 retry when the 5:07 never ran) raises `missing-run`. Closing it needs the Actions API (an in-progress `daily.yml` run), which means a token in the workflow and logic outside the script; not done, by the criterion "no secrets; logic only in the script".
+- **A late 06:11 start can merge the two checks.** If GitHub starts the 06:11 check after 07:11 it also checks the edition, and the 07:11 check may then send a second email for the same problem.
+- **The `timezone:` key** is as unproven here as in `daily.yml` (O2 note); if GitHub rejects it, the fallback is UTC crons `41 0 * * *` and `41 1 * * *` (06:11 and 07:11 IST).
+- **Gated on `DAILY_LIVE`** (reading above): while it is not `true`, no scheduled check runs, by design.
+- **Scheduler stall and the 60-day pause** stay as in the harness notes: the watchdog is a schedule too.
 
 ## Scoring eval (E1a) 🆕
 
