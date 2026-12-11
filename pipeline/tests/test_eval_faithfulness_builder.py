@@ -432,3 +432,54 @@ def test_check_resume_refuses_a_cost_line_that_is_not_json(tmp_path: Path):
     with pytest.raises(faithfulness.EvalError, match="line 1") as info:
         faithfulness.check_resume(config)
     assert MARK not in str(info.value)
+
+
+# --- paywall blurb fallback (Kirushanth's card, 11 Dec, "Yes, both fixes") -------------------------------
+
+
+def _paywalled(meta: str) -> str:
+    ld = '<script type="application/ld+json">{"@type": "NewsArticle", "isAccessibleForFree": false}</script>'
+    return f"<html><head>{ld}{meta}</head><body><p>{long_text('teaser')}</p></body></html>"
+
+
+def test_meta_description_is_whole_first_non_empty_and_never_the_page_text():
+    words = " ".join(["word"] * 80)
+    html = (f'<meta property="og:description" content="  ">'
+            f'<meta name="DESCRIPTION" content="{words} &amp; more">'
+            f'<meta name="twitter:description" content="other">')
+    assert pages_mod.meta_description(html) == f"{words} & more"
+    assert pages_mod.extract_blurb(html) == f"{words} & more"[:200]
+    assert pages_mod.meta_description("<html><body><p>only the body</p></body></html>") == ""
+
+
+def test_fetch_texts_caches_and_reuses_from_rss(tmp_path: Path):
+    row = syn.make_row("bblurb", "in")
+    blurb = " ".join(f"w{i}" for i in range(45))
+    html = _paywalled(f'<meta property="og:description" content="{blurb}">')
+    web = FakeWeb({row.url: PageResponse(200, row.url, html.encode())})
+    config = config_for(tmp_path, [row])
+    first = faithfulness.fetch_texts([row], config, get=web)
+    assert (first[row.id].text, first[row.id].from_rss) == (blurb, True)
+    second = faithfulness.fetch_texts([row], config, get=FakeWeb({}))
+    assert second == first
+
+
+def test_read_texts_accepts_a_line_written_before_from_rss(tmp_path: Path):
+    row = syn.make_row("bold", "in")
+    config = config_for(tmp_path, [row])
+    Path(config.artifacts_dir).mkdir(parents=True)
+    (Path(config.artifacts_dir) / faithfulness.TEXTS_FILE).write_text(
+        json.dumps({"id": row.id, "status": "ok", "reason": None, "text": "cached"}) + "\n", encoding="utf-8")
+    got = faithfulness.fetch_texts([row], config, get=FakeWeb({}))
+    assert (got[row.id].text, got[row.id].from_rss) == ("cached", False)
+
+
+def test_read_texts_refuses_a_non_bool_from_rss(tmp_path: Path):
+    row = syn.make_row("bbool", "in")
+    config = config_for(tmp_path, [row])
+    Path(config.artifacts_dir).mkdir(parents=True)
+    (Path(config.artifacts_dir) / faithfulness.TEXTS_FILE).write_text(
+        json.dumps({"id": row.id, "status": "ok", "reason": None, "text": "t", "from_rss": "yes"}) + "\n",
+        encoding="utf-8")
+    with pytest.raises(ValueError):
+        faithfulness.fetch_texts([row], config, get=FakeWeb({}))
