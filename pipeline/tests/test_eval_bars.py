@@ -66,7 +66,7 @@ def test_c3_parse_bars_reads_every_approved_bar():
     ("summaries", "unsupported_numbers_max", 0),
     ("summaries", "invented_facts_max", 0),
     ("summaries", "minor_issues_max", 3),
-    ("summaries", "judged_summaries", 60),
+    ("summaries", "judged_summaries", 36),
     ("judge", "agree_min", 18),
     ("judge", "calibration_grades", 20),
 ])

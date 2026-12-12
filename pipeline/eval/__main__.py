@@ -1,9 +1,9 @@
-"""`python -m pipeline.eval score|summaries|calibration-bundle|calibration-desk|calibration-import|calibrate ...`:
-the eval CLI (issues E1a, E1b and 🆕 E3; pipeline/README.md, "Scoring eval (E1a)", "Summary
-faithfulness eval (E1b)" and "Judge calibration (E3)").
+"""`python -m pipeline.eval score|summaries|calibration-bundle|calibration-desk|calibration-import|calibrate|
+pick|pick-import|cost-report ...`: the eval CLI (issues E1a, E1b, E3 and 🆕 E4; pipeline/README.md, "Scoring
+eval (E1a)", "Summary faithfulness eval (E1b)", "Judge calibration (E3)" and "Model pick (E4)").
 
-The runners are pipeline/eval/scoring.py, pipeline/eval/faithfulness.py and 🆕
-pipeline/eval/calibration.py; their docstrings have the exit codes and the result formats.
+The runners are pipeline/eval/scoring.py, pipeline/eval/faithfulness.py, pipeline/eval/calibration.py and 🆕
+pipeline/eval/pick.py; their docstrings have the exit codes and the result formats.
 """
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from pipeline.eval import calibration, faithfulness, scoring
+from pipeline.eval import calibration, faithfulness, pick, scoring
 
 
 def parser() -> argparse.ArgumentParser:
@@ -62,6 +62,7 @@ def parser() -> argparse.ArgumentParser:
                    help="more folders whose cost.jsonl count toward the month cap (repeatable; O5)")
     f.add_argument("--dump-requests", dest="dump_requests", help="tests: write each model request here")
     _calibration_parsers(sub)
+    _pick_parsers(sub)
     return p
 
 
@@ -113,6 +114,41 @@ def _calibration_parsers(sub: argparse._SubParsersAction[argparse.ArgumentParser
     c.add_argument("--results", default="eval/results", help="where the result file is written")
 
 
+def _pick_parsers(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    """🆕 E4's three subcommands (pipeline/README.md, "Model pick (E4)")."""
+    k = sub.add_parser("pick", help="dev-run only: score and summaries evals per model, cheapest passing model (E4)")
+    k.add_argument("--now", required=True, help="the run's clock, ISO time with offset; names every result file")
+    k.add_argument("--out", required=True, help="pick folder: one <step>-<model>/ sub-eval folder each")
+    k.add_argument("--steps", default=",".join(pick.STEPS), help="comma-separated steps; default score,summaries")
+    k.add_argument("--labels", default="config/testset/labels.jsonl", help="the owner's labels")
+    k.add_argument("--manifest", default="pipeline/eval/heldout/split.json", help="the frozen held-out ids")
+    k.add_argument("--bars", default="pipeline/eval/bars.yaml", help="the approved bars")
+    k.add_argument("--excluded-ids", dest="excluded_ids", default="config/testset/excluded_ids.json",
+                   help="labels about an excluded topic (required here)")
+    k.add_argument("--results", default="eval/results", help="where every result file is written")
+    k.add_argument("--artifacts", help="page caches; default artifacts/eval/<name of --out>/<step>/ (never committed)")
+    k.add_argument("--sources", default="config/sources.yaml", help="feed list (allowed article hosts)")
+    k.add_argument("--replies", help="offline: <replies>/<step>-<model>/ in each eval's own layout")
+    k.add_argument("--pages", help="offline pages, <label id>.html; no request is made")
+    k.add_argument("--month-costs", dest="month_costs", action="append", default=[],
+                   help="more folders whose cost.jsonl count toward the month cap (repeatable; O5)")
+    m = sub.add_parser("pick-import", help="check the unzipped dev-run-<n> artifact and copy its results (E4)")
+    m.add_argument("--artifact", required=True, help="the unzipped dev-run-<n> folder (outside the checkout)")
+    m.add_argument("--results", default="eval/results", help="where the result files are copied")
+    r = sub.add_parser("cost-report", help="write docs/cost.md from a pick file and the real recording (E4)")
+    r.add_argument("--pick", required=True, help="the committed pick-<ts>.json")
+    r.add_argument("--recording", default=str(pick.RECORDING), help="the committed real recording set")
+    r.add_argument("--results", default="eval/results", help="where the pick's sub-results live")
+    r.add_argument("--out", default="docs/cost.md", help="the report; never overwritten")
+
+
+PICK_COMMANDS = {
+    "pick": pick.run_pick,
+    "pick-import": pick.run_import,
+    "cost-report": pick.run_cost_report,
+}
+
+
 CALIBRATION_COMMANDS = {
     "calibration-bundle": calibration.run_bundle,
     "calibration-desk": calibration.run_desk,
@@ -150,6 +186,8 @@ def main(argv: list[str]) -> int:
         logging.basicConfig(level=logging.INFO, stream=sys.stderr, format="%(levelname)s %(name)s: %(message)s")
     if args.command in CALIBRATION_COMMANDS:
         return CALIBRATION_COMMANDS[args.command](args)
+    if args.command in PICK_COMMANDS:
+        return PICK_COMMANDS[args.command](args)
     if args.command == "summaries":
         try:
             summaries_config = faithfulness.config_from(args)

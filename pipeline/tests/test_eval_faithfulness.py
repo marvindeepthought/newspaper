@@ -19,7 +19,8 @@ Plus the contract: the CLI and its exit codes, cost metering under the run cap, 
 (ids, counts and hashes only), missing and unjudged stories, and the `summaries` bars.
 
 Owner readings still open (they may change, so each is isolated in a test named `test_reading_*`):
-  R1 `judged_summaries: 60` is read as "at least 60 judged".
+  R1 `judged_summaries` is read as "at least that many judged"; the bar is 36 (Kirushanth's card, 11 Dec,
+     "Match production, judge at least 36", superseding "at least 60 judged").
   R2 every `major` judge issue, under either item and of any kind, counts as an invented fact.
 """
 from __future__ import annotations
@@ -1159,18 +1160,29 @@ def test_cli_judge_request_never_names_the_summary_model_or_prompt(tmp_path: Pat
 
 # --- owner readings (open questions; each may change on its own) ----------------------------------
 #
-# R1: `judged_summaries: 60` read as "at least 60" (README "Result file and the summaries bars", 🆕).
+# R1: `judged_summaries` read as "at least" the bar, now 36 (README "Result file and the summaries bars", 🆕;
+#     Kirushanth's card, 11 Dec, "Match production, judge at least 36", superseding 60).
 # R2: every major judge issue counts as an invented fact (judge.py "Counting", 🆕 reading).
 
 
-def test_reading_judged_summaries_at_least_60_passes_at_61():
+def test_reading_judged_summaries_at_least_36_passes_at_61():
     j = _check(metrics(summarised=61, judged=61))["judged_summaries"]
     assert (j.value, j.status) == (61, "pass")
 
 
-def test_reading_judged_summaries_at_least_60_passes_at_exactly_60():
+def test_reading_judged_summaries_at_least_36_passes_at_60():
     j = _check(metrics(summarised=60, judged=60))["judged_summaries"]
     assert (j.value, j.status) == (60, "pass")
+
+
+def test_reading_judged_summaries_at_least_36_passes_at_exactly_36():
+    j = _check(metrics(summarised=36, judged=36))["judged_summaries"]
+    assert (j.bar, j.value, j.status) == (36, 36, "pass")
+
+
+def test_reading_judged_summaries_at_least_36_fails_at_35_with_a_note():
+    j = _check(metrics(summarised=35, judged=35))["judged_summaries"]
+    assert (j.bar, j.value, j.status) == (36, 35, "fail") and "only 35 judged" in j.note
 
 
 def test_reading_every_major_issue_counts_as_an_invented_fact_in_count():

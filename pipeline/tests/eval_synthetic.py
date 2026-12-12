@@ -44,7 +44,7 @@ APPROVED_BARS: dict[str, dict[str, int]] = {
     "scoring": {"agreement_min_pct": 85, "must_include_min_pct": 90, "excluded_leaks_max": 0,
                 "flips_max_pct": 5},
     "summaries": {"unsupported_numbers_max": 0, "invented_facts_max": 0, "minor_issues_max": 3,
-                  "judged_summaries": 60},
+                  "judged_summaries": 36},
     "judge": {"agree_min": 18, "calibration_grades": 20},
 }
 

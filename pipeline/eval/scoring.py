@@ -130,6 +130,7 @@ from pipeline.eval.pages import Blurb
 from pipeline.eval.split import LabelRow, SplitError
 from pipeline.ids import story_id
 from pipeline.meter import (
+    RUN_CAP_USD,
     AnthropicTransport,
     CostCapError,
     Meter,
@@ -185,6 +186,9 @@ class EvalConfig:
     pages_dir: Path | None = None
     dump_dir: Path | None = None
     month_cost_dirs: tuple[Path, ...] = ()
+    run_cap_usd: float = RUN_CAP_USD
+    """🆕 E4: the eval's run cap, passed to each rep's `Meter`; `pick` sets `pick.RUN_CAP_USD["score"]` ($1,
+    the meter's own), every other caller keeps the default."""
 
 
 @dataclass(frozen=True)
@@ -486,7 +490,8 @@ def _meters(config: EvalConfig) -> list[Meter]:
             live = live or AnthropicTransport()
             transport = live
         meters.append(Meter(out_dir=config.out_dir, prices=prices, transport=transport,
-                            clock=lambda: datetime.now(UTC), extra_cost_roots=config.month_cost_dirs))
+                            clock=lambda: datetime.now(UTC), run_cap=config.run_cap_usd,
+                            extra_cost_roots=config.month_cost_dirs))
     return meters
 
 

@@ -10,7 +10,7 @@ summaries:
   unsupported_numbers_max: 0   # code check: numbers in a summary not in its source
   invented_facts_max: 0        # judge: invented facts in the judged summaries
   minor_issues_max: 3          # judge: minor issues in the judged summaries
-  judged_summaries: 60         # how many summaries the two bars above are counted over
+  judged_summaries: 36         # how many summaries the two bars above are counted over
 judge:
   agree_min: 18                # judge trusted only if it agrees with his grades on at least 18
   calibration_grades: 20       # of 20 graded summaries
