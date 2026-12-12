@@ -4,8 +4,11 @@ The full contract (flow, bundle, desk, import, agreement rule, result file, exit
 dev-run.yml change, tests) is pipeline/README.md, "Judge calibration (E3)"; this docstring is its
 summary. His four decisions (card, 11 Dec, "Yes, all four"; docs/decisions.md): `RUN_CAP_USD` $1.50
 for `calibration-bundle` only; agreement = both grades equal (`agrees`); his grades at `GRADES_PATH`
-(protected); `HOSTS` The Hindu and Mint only, a hard limit read at call time (`--hosts` may only
-narrow it; `load_bundle` refuses any item or manifest host off it). Unit tests: pipeline/tests/test_eval_calibration.py
+(protected); `HOSTS` every dev-half article host (The Hindu, Mint, BBC, Ars; card 11 Dec, "Yes, both
+fixes", superseding Hindu and Mint only), a hard limit read at call time (`--hosts` may only
+narrow it; `load_bundle` refuses any item or manifest host off it). A paywalled page is summarised
+and judged from its blurb (`faithfulness.page_text`); the manifest lists those items in `from_blurb`.
+Unit tests: pipeline/tests/test_eval_calibration.py
 and test_eval_calibration_builder.py. Known gaps: docs/known-limits.md, "Judge calibration".
 
 Commands (pipeline/eval/__main__.py)
@@ -80,9 +83,10 @@ __all__ = [
     "run_calibrate", "run_desk", "run_import", "summary_sha256", "verdicts_path", "write_result",
 ]
 
-HOSTS: tuple[str, ...] = ("www.thehindu.com", "www.livemint.com")
-"""Article hosts the agent's session can fetch again for the desk (BBC and Ars pages it can't).
-`--hosts` overrides it (tests use synthetic `.test` hosts)."""
+HOSTS: tuple[str, ...] = ("www.thehindu.com", "www.livemint.com", "www.bbc.co.uk", "arstechnica.com")
+"""Every dev-half article host (Locked 11 Dec, "Yes, both fixes"): a hard limit read at call time.
+`--hosts` may only narrow it (tests patch it to synthetic `.test` hosts). A BBC or Ars page the
+desk can't fetch again is skipped there for a spare."""
 
 BUNDLE_COUNT = 22
 """[choice] The desk's 20 (`judge.calibration_grades` in bars.yaml) plus 2 spares."""
@@ -222,7 +226,7 @@ MANIFEST_KEYS: frozenset[str] = frozenset({
     "version", "kind", "complete", "now", "git_sha", "summary_model", "summary_prompt_version",
     "summary_prompt_sha256", "judge_model", "judge_prompt_version", "judge_prompt_sha256", "judge_effort",
     "judge_max_tokens", "labels_sha256", "manifest_sha256", "hosts", "count", "items", "missing", "unjudged",
-    "dropped_article_text", "verdicts_sha256", "cost"})
+    "dropped_article_text", "verdicts_sha256", "cost", "from_blurb"})
 REPO_ROOT = Path(__file__).resolve().parents[2]
 """The checkout this code runs from: the desk seed (article text) is never written inside it,
 except under its git-ignored `artifacts/`."""
@@ -517,6 +521,12 @@ def load_bundle(path: Path, *, need_verdicts: bool, labels_path: Path, manifest_
                 if getattr(v, key) != m[key]:
                     raise EvalError(f"{where}: {key} differs from the manifest's")
             verdicts[v.story_id] = v
+    from_blurb = m["from_blurb"]
+    item_ids = [it.story_id for it in items]
+    if not isinstance(from_blurb, list) or not all(isinstance(x, str) for x in from_blurb):
+        raise EvalError(f"{mpath}: from_blurb is not a list of story ids")
+    if from_blurb != [sid for sid in item_ids if sid in set(from_blurb)] or len(set(from_blurb)) != len(from_blurb):
+        raise EvalError(f"{mpath}: from_blurb is not a list of the bundle's item story ids, in item order")
     return Bundle(manifest=m, manifest_sha256=_sha_bytes(mbytes), items=tuple(items), summaries=summaries,
                   verdicts=verdicts)
 
@@ -792,6 +802,7 @@ def _collect(inputs: _BundleInputs) -> dict[str, object]:
     missing: list[dict[str, str]] = []
     unjudged: list[str] = []
     dropped: list[str] = []
+    from_blurb: list[str] = []
     for row in inputs.rows:
         if len(items) >= inputs.count:
             break
@@ -799,7 +810,7 @@ def _collect(inputs: _BundleInputs) -> dict[str, object]:
         if page.status != "ok" or page.text is None:
             missing.append({"id": row.id, "reason": str(page.reason)})
             continue
-        selected, body = faithfulness.story_for(row, page.text)
+        selected, body = faithfulness.story_for(row, page.text, from_rss=page.from_rss)
         sid = selected.story_id
         out = summarise.run(ctx, SelectOutput(stories=[selected]), FullTextOutput(bodies=[body]),
                             ThinOutput(kept=[sid], thin=[]), m, model=config.model,
@@ -828,8 +839,10 @@ def _collect(inputs: _BundleInputs) -> dict[str, object]:
         summaries.append({"story_id": sid, "headline": summary.headline, "summary": summary.summary,
                           "why": summary.why})
         verdicts.append(_strip(verdict, ssha, judge_sha))
+        if page.from_rss:
+            from_blurb.append(sid)
     return {"items": items, "summaries": summaries, "verdicts": verdicts, "missing": missing, "unjudged": unjudged,
-            "dropped": dropped, "judge_sha": judge_sha}
+            "dropped": dropped, "judge_sha": judge_sha, "from_blurb": from_blurb}
 
 
 def _write_bundle(inputs: _BundleInputs, got: Mapping[str, object]) -> int:
@@ -849,6 +862,7 @@ def _write_bundle(inputs: _BundleInputs, got: Mapping[str, object]) -> int:
         "hosts": list(inputs.hosts), "count": inputs.count, "items": [asdict(i) for i in items],
         "missing": got["missing"], "unjudged": got["unjudged"], "dropped_article_text": got["dropped"],
         "verdicts_sha256": _sha_bytes(verdict_bytes), "cost": faithfulness._cost(config.out_dir),
+        "from_blurb": got["from_blurb"],
     }
     inputs.bundle_dir.mkdir(parents=True, exist_ok=True)
     (inputs.bundle_dir / "verdicts.jsonl").write_bytes(verdict_bytes)

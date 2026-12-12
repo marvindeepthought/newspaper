@@ -143,14 +143,24 @@ class _Meta(HTMLParser):
         self.handle_starttag(tag, attrs)
 
 
-def extract_blurb(html: str) -> str:
-    """The blurb of one page, by "Blurb" in the module docstring; empty if none. Pure."""
+def meta_description(html: str) -> str:
+    """The first non-empty description meta content of one page, read as `extract_blurb` reads it,
+    but whole (no `DESCRIPTION_CHARS` cut) and with no fallback to the page text; empty if none.
+    E1b and E3 use it as a paywalled page's source (pipeline/README.md, E1b "Inputs"). Pure."""
     parser = _Meta()
     parser.feed(html)
     parser.close()
     for key in _META:
         if key in parser.found:
-            return parser.found[key][:DESCRIPTION_CHARS]
+            return parser.found[key]
+    return ""
+
+
+def extract_blurb(html: str) -> str:
+    """The blurb of one page, by "Blurb" in the module docstring; empty if none. Pure."""
+    meta = meta_description(html)
+    if meta:
+        return meta[:DESCRIPTION_CHARS]
     text = fulltext.extract_text(html)
     return text[:DESCRIPTION_CHARS] if text.strip() else ""
 

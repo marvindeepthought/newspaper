@@ -334,6 +334,12 @@ BAD: dict[str, tuple[bool, Callable[[Any], None]]] = {
         {"item": "groundedness", "kind": "invented_fact", "severity": "minor", "field": "summary",
          "claim": "x"}]))),
     "verdict_line_missing": (True, lambda sc: _rewrite_verdicts(sc, lambda lines: lines.__delitem__(-1))),
+    "from_blurb_not_a_list": (False, lambda sc: _rewrite_manifest(sc, _set(["from_blurb"], "x"))),
+    "from_blurb_not_an_item": (False, lambda sc: _rewrite_manifest(sc, _set(["from_blurb"], ["0" * 12]))),
+    "from_blurb_out_of_item_order": (False, lambda sc: _rewrite_manifest(sc, lambda m: m.update(
+        from_blurb=[m["items"][1]["story_id"], m["items"][0]["story_id"]]))),
+    "from_blurb_repeated": (False, lambda sc: _rewrite_manifest(sc, lambda m: m.update(
+        from_blurb=[m["items"][0]["story_id"]] * 2))),
 }
 
 
