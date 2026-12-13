@@ -83,9 +83,19 @@ def test_summary_sha256_tells_a_null_why_from_an_empty_one_and_is_key_order_free
     assert calibration.summary_sha256("h", "s", None) == sha(text.encode())
 
 
-def test_agrees_needs_both_items_equal():
+def test_agrees_is_fail_against_not_fail_on_both_items():
     assert calibration.agrees(og("minor", "minor"), sv("minor", "minor"))
+    assert calibration.agrees(og("pass", "minor"), sv("minor", "pass"))
+    assert calibration.agrees(og("fail", "fail"), sv("fail", "fail"))
     assert not calibration.agrees(og("minor", "pass"), sv("fail", "pass"))
+    assert not calibration.agrees(og("pass", "fail"), sv("pass", "minor"))
+    assert calibration.RULE == "major_issues_match"
+
+
+def test_agrees_exactly_needs_both_items_equal():
+    assert calibration.agrees_exactly(og("minor", "minor"), sv("minor", "minor"))
+    assert not calibration.agrees_exactly(og("pass", "minor"), sv("minor", "minor"))
+    assert not calibration.agrees_exactly(og("minor", "pass"), sv("fail", "pass"))
 
 
 def test_compute_metrics_tables_counts_lenient_and_disagreements_in_grade_order():
@@ -93,14 +103,14 @@ def test_compute_metrics_tables_counts_lenient_and_disagreements_in_grade_order(
     verdicts = {"a": sv("pass", "pass", "a"), "b": sv("fail", "pass", "b"), "c": sv("fail", "pass", "c"),
                 "d": sv("pass", "pass", "d"), "spare": sv("fail", "fail", "spare")}
     m = calibration.compute_metrics(grades, verdicts)
-    assert (m.graded, m.agreed, m.verdicts, m.lenient_agreed) == (4, 2, 5, 3)
-    assert m.per_item_agreed == {"groundedness": 3, "faithfulness": 3}
+    assert (m.graded, m.agreed, m.verdicts, m.lenient_agreed, m.exact_agreed) == (4, 3, 5, 3, 2)
+    assert m.per_item_agreed == {"groundedness": 3, "faithfulness": 4}
     assert m.tables["groundedness"]["minor"] == {"pass": 0, "minor": 0, "fail": 1}
     assert m.tables["faithfulness"]["minor"] == {"pass": 1, "minor": 0, "fail": 0}
     assert sum(sum(row.values()) for row in m.tables["groundedness"].values()) == 4
     assert m.owner_grades["groundedness"] == {"pass": 2, "minor": 1, "fail": 1}
     assert m.judge_grades["groundedness"] == {"pass": 2, "minor": 0, "fail": 2}
-    assert m.disagreements == (("b", ("groundedness",)), ("c", ("faithfulness",)))
+    assert m.disagreements == (("b", ("groundedness",)),)
 
 
 def test_compute_metrics_table_rows_sum_to_his_grade_counts(tmp_path: Path, capsys):
@@ -126,7 +136,8 @@ def _metrics(graded: int, agreed: int) -> calibration.CalibrationMetrics:
         graded=graded, agreed=agreed, verdicts=graded, per_item_agreed={"groundedness": agreed, "faithfulness": agreed},
         tables={item: {g: dict(zero) for g in judge.GRADES} for item in judge.ITEMS},
         owner_grades={"groundedness": dict(zero), "faithfulness": dict(zero)},
-        judge_grades={"groundedness": dict(zero), "faithfulness": dict(zero)}, lenient_agreed=agreed, disagreements=())
+        judge_grades={"groundedness": dict(zero), "faithfulness": dict(zero)}, lenient_agreed=agreed,
+        exact_agreed=agreed, disagreements=())
 
 
 def test_check_judge_notes_and_other_sections():
@@ -167,7 +178,7 @@ def committed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 def _passing(**over: object) -> dict[str, object]:
-    base: dict[str, object] = {"version": 1, "kind": "calibration", "pass": True, "rule": "both_items_equal",
+    base: dict[str, object] = {"version": 1, "kind": "calibration", "pass": True, "rule": "major_issues_match",
                                "judge_model": judge.MODEL, "judge_prompt_version": judge.PROMPT_VERSION,
                                "judge_prompt_sha256": sha(RUBRIC.read_bytes()), "judge_effort": judge.EFFORT,
                                "grades_sha256": sha(GRADES_BYTES), "verdicts_sha256": sha(VERDICTS_BYTES)}
@@ -176,7 +187,8 @@ def _passing(**over: object) -> dict[str, object]:
 
 
 @pytest.mark.parametrize("bad", [
-    {"pass": "true"}, {"pass": 1}, {"version": 2}, {"rule": "lenient"}, {"kind": "summaries"},
+    {"pass": "true"}, {"pass": 1}, {"version": 2}, {"rule": "lenient"}, {"rule": "both_items_equal"},
+    {"kind": "summaries"},
 ])
 def test_calibrated_ignores_results_that_are_not_exactly_a_passing_v1_calibration(tmp_path: Path, bad, committed: Path):
     (tmp_path / f"calibration-judge_v1-{syn.NOW_STAMP}.json").write_text(json.dumps(_passing(**bad)))

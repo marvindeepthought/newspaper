@@ -315,7 +315,7 @@ def test_check_summaries_summarised_but_none_judged():
     got = check(metrics(summarised=5, judged=0))
     assert got["unsupported_numbers_max"].status == "pass"
     assert got["invented_facts_max"].status == "not_measurable" and got["invented_facts_max"].note
-    assert got["minor_issues_max"].status == "not_measurable"
+    assert "minor_issues_max" not in got
     assert (got["judged_summaries"].value, got["judged_summaries"].note) == (0, "only 0 judged")
 
 

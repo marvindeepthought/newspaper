@@ -117,7 +117,7 @@ SECTIONS: Mapping[str, str] = {"score": "scoring", "summaries": "summaries"}
 
 QUALITY_BARS: Mapping[str, frozenset[str]] = {
     "score": frozenset({"agreement_min_pct", "must_include_min_pct", "excluded_leaks_max", "flips_max_pct"}),
-    "summaries": frozenset({"unsupported_numbers_max", "invented_facts_max", "minor_issues_max"}),
+    "summaries": frozenset({"unsupported_numbers_max", "invented_facts_max"}),
 }
 """The bars a stronger model could pass (`fallback_ok`). `judged_summaries` is not one: it fails only
 when pages are missing, which no model fixes."""

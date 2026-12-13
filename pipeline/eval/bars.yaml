@@ -8,9 +8,8 @@ scoring:
   flips_max_pct: 5             # in/out flips across 3 reps, at most 5% of stories
 summaries:
   unsupported_numbers_max: 0   # code check: numbers in a summary not in its source
-  invented_facts_max: 0        # judge: invented facts in the judged summaries
-  minor_issues_max: 3          # judge: minor issues in the judged summaries
-  judged_summaries: 36         # how many summaries the two bars above are counted over
+  invented_facts_max: 0        # judge: major issues; minor ones are reported, never a bar (his card, 13 Dec)
+  judged_summaries: 36         # how many summaries the judge bar above is counted over
 judge:
-  agree_min: 18                # judge trusted only if it agrees with his grades on at least 18
+  agree_min: 18                # judge trusted only if it agrees with him on major issues on at least 18
   calibration_grades: 20       # of 20 graded summaries

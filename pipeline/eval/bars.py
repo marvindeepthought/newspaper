@@ -58,7 +58,7 @@ SECTIONS: tuple[str, ...] = ("scoring", "summaries", "judge")
 
 KEYS: Mapping[str, tuple[str, ...]] = {
     "scoring": ("agreement_min_pct", "must_include_min_pct", "excluded_leaks_max", "flips_max_pct"),
-    "summaries": ("unsupported_numbers_max", "invented_facts_max", "minor_issues_max", "judged_summaries"),
+    "summaries": ("unsupported_numbers_max", "invented_facts_max", "judged_summaries"),
     "judge": ("agree_min", "calibration_grades"),
 }
 """Every key, per section, in file order. The values live only in bars.yaml."""
@@ -229,8 +229,9 @@ def check_summaries(bars: Bars, metrics: object) -> list[BarResult]:
 
     - `unsupported_numbers_max`: pass when `unsupported_numbers <= bar`; not measurable when no
       story was summarised.
-    - `invented_facts_max`, `minor_issues_max`: pass when the judge's total `<= bar`; not
-      measurable when none was judged.
+    - `invented_facts_max`: pass when the judge's total of major issues `<= bar`; not measurable
+      when none was judged. 🆕 Minor issues are reported in the result, never a bar (Kirushanth's
+      card, 13 Dec, "Judge gates major issues only").
     - `judged_summaries`: value = judged (a count); pass when `judged >= bar`, else `fail` with
       note `only <n> judged`.
 
@@ -250,8 +251,6 @@ def check_summaries(bars: Bars, metrics: object) -> list[BarResult]:
             results.append(at_most(key, m.unsupported_numbers, m.summarised, "no story was summarised"))
         elif key == "invented_facts_max":
             results.append(at_most(key, m.judge.invented_facts, judged, "no summary was judged"))
-        elif key == "minor_issues_max":
-            results.append(at_most(key, m.judge.minor_issues, judged, "no summary was judged"))
         elif key == "judged_summaries":
             ok = judged >= bar[key]
             results.append(BarResult("summaries", key, bar[key], judged, None, None, "pass" if ok else "fail",
