@@ -23,7 +23,8 @@ Criteria (issue E4):
   C22 Eval: the chosen scoring model meets every scoring bar on the held-out set. Tests `test_c22_*`.
   C23 Eval: the chosen summary model meets the faithfulness bars on at least 36 judged summaries
       (Kirushanth's card, 11 Dec, "Match production, judge at least 36"; it was 60), with the judge
-      calibrated. Tests `test_c23_*`.
+      calibrated. Tests `test_c23_*`. Since Kirushanth's card, 13 Dec, "Judge gates major issues only", those bars are
+      the major-issue ones only: minor issues are reported, never a bar, and never run Sonnet.
   CC  Check: a measured cost per run, under $1 with room, is written into docs/cost.md with a Locked
       line proposal. Tests `test_cost_*` (and `test_reading_room_*`).
 Plus the contract: pre-flight refusals (`test_preflight_*`), the stop rules (`test_stop_*`), the
@@ -146,6 +147,10 @@ CLEAN = (f"{SUMMARY_MARK} the quillmoor lantern council will light 42 lanterns a
          "turns. residents near the old mill asked for quieter evenings and the council agreed to review the "
          "hours, while traders welcomed the decision and neighbours worried about crowds in the narrow lanes.")
 NUMBER = CLEAN.replace("42 lanterns", "97 lanterns")  # 97 is in no source: an unsupported number
+# Judge claims quote the clean summary verbatim (the claim rule, E1b); the code check passes it.
+MINOR_CLAIM = "officials said the plan may still change if the weather turns."
+MAJOR_CLAIM = "did not approve a new tax for the fair."
+assert MINOR_CLAIM in CLEAN and MAJOR_CLAIM in CLEAN and MINOR_CLAIM in NUMBER
 
 
 def recorded(text: str, *, model: str, prompt: str, request_id: str, usage: Mapping[str, int]) -> dict[str, Any]:
@@ -235,16 +240,29 @@ class Scenario:
     # summaries replies: <replies>/summaries-<model>/summarise-<story id>.json and judge-<story id>.json
 
     def write_summaries(self, model: str, *, bad: Iterable[str] = (), usage: Mapping[str, int] = SMALL,
-                        judge_usage: Mapping[str, int] = SMALL) -> None:
+                        judge_usage: Mapping[str, int] = SMALL, minor: Iterable[str] = (),
+                        major: Iterable[str] = ()) -> None:
+        """`bad`: an unsupported number in the summary. `minor`/`major`: the judge marks one issue
+        of that severity on the story (a dropped caveat / a flipped negation, its claim verbatim)."""
         folder = self.replies / f"summaries-{model}"
         bad_ids = {self.row(n).id for n in bad}
+        minor_ids = {self.row(n).id for n in minor}
+        major_ids = {self.row(n).id for n in major}
         for row in self.sent():
             sid = story_id(row.url)
             text = NUMBER if row.id in bad_ids else CLEAN
             write_json(folder / f"summarise-{sid}.json",
                        recorded(json.dumps({"headline": HEADLINE, "summary": text, "why": WHY}), model=model,
                                 prompt=SUM_PROMPT, request_id=f"req_synthetic_sum_{model}_{sid}", usage=usage))
-            verdict = {"groundedness": "pass", "faithfulness": "pass", "issues": []}
+            verdict: dict[str, Any] = {"groundedness": "pass", "faithfulness": "pass", "issues": []}
+            if row.id in major_ids:
+                verdict = {"groundedness": "pass", "faithfulness": "fail",
+                           "issues": [{"item": "faithfulness", "kind": "flipped_negation", "severity": "major",
+                                       "field": "summary", "claim": MAJOR_CLAIM}]}
+            elif row.id in minor_ids:
+                verdict = {"groundedness": "pass", "faithfulness": "minor",
+                           "issues": [{"item": "faithfulness", "kind": "dropped_caveat", "severity": "minor",
+                                       "field": "summary", "claim": MINOR_CLAIM}]}
             write_json(folder / f"judge-{sid}.json",
                        recorded(json.dumps(verdict), model=JUDGE_MODEL, prompt=JUDGE_PROMPT,
                                 request_id=f"req_synthetic_judge_{model}_{sid}", usage=judge_usage))
@@ -442,8 +460,7 @@ def test_c23_haiku_passing_is_the_summaries_pick_on_at_least_36_judged(tmp_path:
     assert bar_of(result, "judged_summaries")["bar"] == 36
     assert result["counts"]["judged"] >= 36
     summaries = [b for b in result["bars"] if b["section"] == "summaries"]
-    assert {b["key"] for b in summaries} == {"unsupported_numbers_max", "invented_facts_max", "minor_issues_max",
-                                             "judged_summaries"}
+    assert {b["key"] for b in summaries} == {"unsupported_numbers_max", "invented_facts_max", "judged_summaries"}
     assert all(b["status"] == "pass" for b in summaries)
     assert ("summaries", SONNET) not in runs_of(data)
     assert not (sc.results / summaries_name(SONNET)).exists()
@@ -526,6 +543,47 @@ def test_c23_exactly_36_judged_with_25_pages_missing_is_the_summaries_pick(tmp_p
     assert stdout == f"pick {path} score={HAIKU} summaries={HAIKU}\n"
     assert data["chosen"] == {"score": HAIKU, "summaries": HAIKU}
     assert runs_of(data) == [("score", HAIKU), ("summaries", HAIKU)]
+
+
+def test_c23_minor_issues_only_are_the_haiku_pick_and_sonnet_never_runs(tmp_path: Path, capsys):
+    """Kirushanth's card, 13 Dec, "Judge gates major issues only": 5 minor judge issues (more than the old bar of 3) and
+    no major one. Haiku passes, its result reports the 5, and Sonnet never runs."""
+    sc = build(tmp_path)
+    sc.write_score(HAIKU)
+    sc.write_summaries(HAIKU, minor=["I3", "I4", "I5", "I6", "I7"])
+    sc.write_summaries(SONNET)  # present, so only a wrong bar could make Sonnet run
+    code, stdout = run_pick(sc, capsys)
+    path, data = pick_file(sc.results)
+    result = read(sc.results / summaries_name(HAIKU))
+    assert (code, result["pass"]) == (EXIT_PASS, True)
+    assert result["metrics"]["minor_issues"] == 5
+    assert result["metrics"]["invented_facts"] == 0
+    assert "minor_issues_max" not in {b["key"] for b in result["bars"]}
+    assert stdout == f"pick {path} score={HAIKU} summaries={HAIKU}\n"
+    assert data["chosen"] == {"score": HAIKU, "summaries": HAIKU}
+    assert runs_of(data) == [("score", HAIKU), ("summaries", HAIKU)]
+    assert data["runs"][1]["failing"] == []
+    assert not (sc.results / summaries_name(SONNET)).exists()
+    assert not any(r["model"] == SONNET for r in all_cost_rows(sc.root))
+
+
+def test_c23_one_major_judge_issue_fails_haiku_and_runs_sonnet(tmp_path: Path, capsys):
+    """The major line still gates: one flipped negation marked major fails `invented_facts_max`."""
+    sc = build(tmp_path)
+    sc.write_score(HAIKU)
+    sc.write_summaries(HAIKU, major=["I3"], minor=["I4"])
+    sc.write_summaries(SONNET, minor=["I4", "I5", "I6", "I7"])
+    code, stdout = run_pick(sc, capsys)
+    path, data = pick_file(sc.results)
+    assert code == EXIT_PASS
+    assert stdout == f"pick {path} score={HAIKU} summaries={SONNET}\n"
+    assert runs_of(data) == [("score", HAIKU), ("summaries", HAIKU), ("summaries", SONNET)]
+    assert data["runs"][1]["failing"] == ["invented_facts_max"]
+    haiku = read(sc.results / summaries_name(HAIKU))
+    assert (haiku["metrics"]["invented_facts"], haiku["metrics"]["minor_issues"]) == (1, 1)
+    sonnet = read(sc.results / summaries_name(SONNET))
+    assert (sonnet["pass"], sonnet["metrics"]["minor_issues"]) == (True, 4)
+    assert data["chosen"] == {"score": HAIKU, "summaries": SONNET}
 
 
 def test_c23_both_summary_models_failing_leaves_no_pick_with_exit_8(tmp_path: Path, capsys):
@@ -1391,10 +1449,11 @@ def test_cost_report_cli_recording_whose_usage_does_not_add_up_is_exit_3(tmp_pat
     ("score", [("must_include_min_pct", "not_measurable")], False),
     ("score", [("agreement_min_pct", "fail"), ("excluded_leaks_max", "not_measurable")], False),
     ("summaries", [("unsupported_numbers_max", "fail")], True),
-    ("summaries", [("invented_facts_max", "fail"), ("minor_issues_max", "fail")], True),
+    ("summaries", [("invented_facts_max", "fail")], True),
+    ("summaries", [("invented_facts_max", "fail"), ("unsupported_numbers_max", "fail")], True),
     ("summaries", [("judged_summaries", "fail")], False),
     ("summaries", [("unsupported_numbers_max", "fail"), ("judged_summaries", "fail")], False),
-    ("summaries", [("minor_issues_max", "not_measurable")], False),
+    ("summaries", [("invented_facts_max", "not_measurable")], False),
 ])
 def test_unit_fallback_ok(step: str, failing: list[tuple[str, str]], expected: bool):
     assert pick.fallback_ok(step, failing) is expected

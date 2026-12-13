@@ -43,8 +43,8 @@ USAGE = {"input_tokens": 1000, "output_tokens": 200, "cache_read_input_tokens": 
 APPROVED_BARS: dict[str, dict[str, int]] = {
     "scoring": {"agreement_min_pct": 85, "must_include_min_pct": 90, "excluded_leaks_max": 0,
                 "flips_max_pct": 5},
-    "summaries": {"unsupported_numbers_max": 0, "invented_facts_max": 0, "minor_issues_max": 3,
-                  "judged_summaries": 36},
+    # minor_issues_max is no longer a bar (Kirushanth's card, 13 Dec, "Judge gates major issues only")
+    "summaries": {"unsupported_numbers_max": 0, "invented_facts_max": 0, "judged_summaries": 36},
     "judge": {"agree_min": 18, "calibration_grades": 20},
 }
 

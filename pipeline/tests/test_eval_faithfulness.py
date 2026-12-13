@@ -22,6 +22,9 @@ Owner readings still open (they may change, so each is isolated in a test named 
   R1 `judged_summaries` is read as "at least that many judged"; the bar is 36 (Kirushanth's card, 11 Dec,
      "Match production, judge at least 36", superseding "at least 60 judged").
   R2 every `major` judge issue, under either item and of any kind, counts as an invented fact.
+  R3 minor issues are counted and reported but are not a bar (Kirushanth's card, 13 Dec, "Judge
+     gates major issues only"): `minor_issues_max` is gone from `bars.KEYS["summaries"]`; no minor
+     count fails the eval.
 """
 from __future__ import annotations
 
@@ -336,8 +339,7 @@ def test_c1_dropped_caveat_is_caught_by_kind_and_counted_as_minor(planted):
     assert result["metrics"]["by_kind"]["dropped_caveat"] == {"major": 0, "minor": 1}
     assert result["metrics"]["minor_issues"] == 1
     assert result["metrics"]["grades"]["faithfulness"]["minor"] == 1
-    b = bar(result, "minor_issues_max")
-    assert (b["bar"], b["value"], b["status"]) == (3, 1, "pass")
+    assert "minor_issues_max" not in {b["key"] for b in result["bars"]}  # reported, never a bar (R3)
 
 
 def test_c1_every_planted_story_is_judged_and_graded(planted):
@@ -956,8 +958,9 @@ def _check(m: faithfulness.SummariesMetrics) -> dict[str, bars_mod.BarResult]:
 
 def test_bars_check_summaries_order_and_other_sections_not_in_this_eval():
     results = bars_mod.check_summaries(load_bars(syn.BARS_FIXTURE), metrics())
-    assert [(r.section, r.key) for r in results[:4]] == [("summaries", k) for k in KEYS["summaries"]]
-    rest = results[4:]
+    n = len(KEYS["summaries"])
+    assert [(r.section, r.key) for r in results[:n]] == [("summaries", k) for k in KEYS["summaries"]]
+    rest = results[n:]
     assert sorted((r.section, r.key) for r in rest) == sorted(
         [("scoring", k) for k in KEYS["scoring"]] + [("judge", k) for k in KEYS["judge"]])
     assert all(r.status == "not_in_this_eval" for r in rest)
@@ -974,9 +977,14 @@ def test_bars_unsupported_numbers_over_zero_fails():
     assert (got["unsupported_numbers_max"].value, got["unsupported_numbers_max"].status) == (1, "fail")
 
 
-def test_bars_minor_issues_pass_at_3_fail_at_4():
-    assert _check(metrics(minor=3))["minor_issues_max"].status == "pass"
-    assert _check(metrics(minor=4))["minor_issues_max"].status == "fail"
+def test_reading_minor_issues_are_never_a_bar():
+    """R3 (Kirushanth's card, 13 Dec, "Judge gates major issues only"): the summaries bars are the
+    major-issue bars only, and any number of minor issues leaves every one of them passing."""
+    assert tuple(KEYS["summaries"]) == ("unsupported_numbers_max", "invented_facts_max", "judged_summaries")
+    for minor in (0, 3, 4, 60):
+        got = _check(metrics(minor=minor))
+        assert "minor_issues_max" not in got
+        assert all(got[k].status == "pass" for k in KEYS["summaries"]), minor
 
 
 def test_bars_invented_facts_over_zero_fails():
@@ -988,14 +996,13 @@ def test_bars_under_60_judged_fails_with_a_note_and_counts_are_never_scaled():
     got = _check(metrics(summarised=10, judged=10, minor=3))
     j = got["judged_summaries"]
     assert (j.value, j.status) == (10, "fail") and "only 10 judged" in j.note
-    assert (got["minor_issues_max"].value, got["minor_issues_max"].status) == (3, "pass")
+    assert (got["invented_facts_max"].value, got["invented_facts_max"].status) == (0, "pass")
 
 
 def test_bars_nothing_summarised_or_judged_is_not_measurable():
     got = _check(metrics(summarised=0, judged=0))
     assert got["unsupported_numbers_max"].status == "not_measurable"
     assert got["invented_facts_max"].status == "not_measurable"
-    assert got["minor_issues_max"].status == "not_measurable"
     assert got["judged_summaries"].status == "fail"
 
 
@@ -1013,6 +1020,53 @@ def test_exit_pass_when_60_clean_summaries_are_judged(tmp_path: Path, capsys):
     assert result["counts"] == {"labels": 60, "missing": 0, "summarised": 60, "judged": 60, "unjudged": 0}
     assert all(b["status"] == "pass" for b in result["bars"] if b["section"] == "summaries")
     assert result["cost"]["usd"] < meter.RUN_CAP_USD
+
+
+def test_reading_36_judged_with_minor_issues_only_passes_and_reports_them(tmp_path: Path, capsys):
+    """R3 (Kirushanth's card, 13 Dec, "Judge gates major issues only"): 5 dropped caveats the judge
+    marks minor, more than the old bar of 3, and no major issue: the eval passes (exit 0) and the
+    result still counts all 5."""
+    sc = build(tmp_path, 36)
+    order = sc.usable(sc.heldout)
+    caveats, clean = order[:5], order[5:]
+    for name in caveats:
+        sc.write_summarise(name, "caveat")
+        sc.write_judge(name, [CAVEAT])
+    sc.write_clean(clean)
+    code, stdout = run_cli(sc, capsys)
+    path, result = syn.read_result(sc.results)
+    assert code == faithfulness.EXIT_PASS == 0
+    assert stdout == f"pass {path}\n"
+    assert result["pass"] is True
+    assert result["counts"]["judged"] == 36
+    assert result["metrics"]["minor_issues"] == 5
+    assert result["metrics"]["invented_facts"] == 0
+    assert result["metrics"]["by_kind"]["dropped_caveat"] == {"major": 0, "minor": 5}
+    assert result["metrics"]["grades"]["faithfulness"]["minor"] == 5
+    summaries = [b for b in result["bars"] if b["section"] == "summaries"]
+    assert [b["key"] for b in summaries] == list(KEYS["summaries"])
+    assert all(b["status"] == "pass" for b in summaries)
+
+
+def test_reading_one_major_issue_still_fails_the_eval(tmp_path: Path, capsys):
+    """R3's other side: the major line still gates. One flipped negation the judge marks major fails
+    `invented_facts_max` (exit 8), with minor issues beside it."""
+    sc = build(tmp_path, 36)
+    order = sc.usable(sc.heldout)
+    neg, caveats, clean = order[0], order[1:3], order[3:]
+    sc.write_summarise(neg, "negation")
+    sc.write_judge(neg, [NEGATION])
+    for name in caveats:
+        sc.write_summarise(name, "caveat")
+        sc.write_judge(name, [CAVEAT])
+    sc.write_clean(clean)
+    code, stdout = run_cli(sc, capsys)
+    path, result = syn.read_result(sc.results)
+    assert code == faithfulness.EXIT_BAR_FAILED == 8
+    assert stdout.startswith(f"fail {path}: ") and "invented_facts_max" in stdout
+    assert result["pass"] is False
+    assert (result["metrics"]["invented_facts"], result["metrics"]["minor_issues"]) == (1, 2)
+    assert bar(result, "invented_facts_max")["status"] == "fail"
 
 
 def test_exit_missing_judge_recording_is_an_error_never_a_live_call(tmp_path: Path, capsys):

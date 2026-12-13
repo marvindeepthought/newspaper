@@ -22,13 +22,22 @@ Plus the contract: the bundle (`test_bundle_*`), the desk (`test_desk_*`), the i
 (`test_bars_*`) and `calibrated(...)` (`test_calibrated_*`).
 
 Owner readings still open (his card may change them, so each is isolated in `test_reading_*`):
-  R1 "agrees" = both grades equal, on the full pass/minor/fail scale (rule `both_items_equal`).
+  R1 "agrees" = ~~both grades equal, on the full pass/minor/fail scale (rule `both_items_equal`)~~;
+     since Kirushanth's card, 13 Dec, "Judge gates major issues only": for both items, judge `fail` if and
+     only if his `fail` (rule `major_issues_match`). Pass against minor is agreement. The exact count
+     is kept for information as `metrics.exact_agreed`, beside `lenient_agreed`.
   R2 the run cap for `calibration-bundle` only is $1.50 (the stub keeps `meter.RUN_CAP_USD`, $1).
   R3 his grades live at `config/testset/calibration_grades.jsonl` (protected, G4).
   R4 the calibrated hosts (`calibration.HOSTS`): every dev-half article host (was The Hindu and Mint
      only; changed with the paywall fallback, pending his card, 11 Dec).
 Tests outside `test_reading_*` avoid depending on R1 to R4: their disagreements differ on both
 items, pass against fail, and they pass `--hosts` and explicit paths.
+
+Real committed files (`test_c2_real_*`): `calibrate` on his committed grades
+(config/testset/calibration_grades.jsonl), the judge's committed verdicts
+(pipeline/eval/calibration/verdicts-judge_v1.jsonl) and the committed bars file passes with 19 of 20
+agreed under R1 and 14 of 20 exact. Pure: no network, no model call, no key. Expected values come
+from his card; the one disagreeing story is found from the files, never written here.
 
 Fix round 3 (reviewer at 4ff5d48; contract lines marked 🆕 in pipeline/README.md):
   H  `calibration.HOSTS` is a hard limit (Locked 11 Dec, Hindu and Mint only): `--hosts` outside it
@@ -784,6 +793,65 @@ def test_c2_end_to_end_fails_with_exit_8_when_he_disagrees_on_3(tmp_path: Path, 
     assert sorted(d["story_id"] for d in result["disagreements"]) == sorted(by_item[i] for i in ("c03", "c07", "c11"))
 
 
+# --- C2 on the real committed files (Kirushanth's card, 13 Dec, "Judge gates major issues only") ------------
+
+REAL_GRADES = REPO / "config" / "testset" / "calibration_grades.jsonl"
+REAL_VERDICTS = REPO / "pipeline" / "eval" / "calibration" / "verdicts-judge_v1.jsonl"
+REAL_BARS = REPO / "pipeline" / "eval" / "bars.yaml"
+
+
+def real_calibrate(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> tuple[int, str, CalFiles,
+                                                                                 dict[str, Any] | None]:
+    """`calibrate` on his committed grades, the judge's committed verdicts and the committed bars,
+    writing only into tmp. Pure: `_offline` refuses any transport or getter."""
+    files = CalFiles(grades=REAL_GRADES, verdicts=REAL_VERDICTS, bars=REAL_BARS, results=tmp_path / "results",
+                     sids=[])
+    code, out, result = calibrate(files, capsys)
+    return code, out, files, result
+
+
+def test_c2_real_committed_files_pass_with_19_of_20_agreed_and_14_exact(tmp_path: Path, capsys):
+    before = {p: p.read_bytes() for p in (REAL_GRADES, REAL_VERDICTS, REAL_BARS)}
+    code, out, files, result = real_calibrate(tmp_path, capsys)
+    assert code == EXIT_PASS, out
+    assert out == f"pass {files.result_path}\n"
+    assert result is not None and result["pass"] is True
+    assert result["rule"] == "major_issues_match"
+    assert result["counts"] == {"graded": 20, "agreed": 19, "disagreed": 1, "verdicts": 22}
+    assert result["metrics"]["exact_agreed"] == 14
+    b = bar(result, "agree_min")
+    assert (b["bar"], b["value"], b["numerator"], b["denominator"], b["status"]) == (18, 19, 19, 20, "pass")
+    assert bar(result, "calibration_grades")["status"] == "pass"
+    assert result["grades_sha256"] == sha_file(REAL_GRADES)
+    assert result["verdicts_sha256"] == sha_file(REAL_VERDICTS)
+    assert {p: p.read_bytes() for p in before} == before  # read only
+
+
+def test_c2_real_the_one_disagreement_is_the_one_summary_he_graded_fail(tmp_path: Path, capsys):
+    """His card: only one summary differs (his fail against the judge's not-fail). Found from the files."""
+    grades = read_jsonl(REAL_GRADES)
+    verdicts = {v["story_id"]: v for v in read_jsonl(REAL_VERDICTS)}
+    failed = [g for g in grades if "fail" in (g["groundedness"], g["faithfulness"])]
+    assert len(failed) == 1  # one summary in 20 graded fail: the limit the README records
+    g = failed[0]
+    v = verdicts[g["story_id"]]
+    items = [i for i in ("groundedness", "faithfulness") if (g[i] == "fail") != (v[i] == "fail")]
+    assert items
+    _code, _out, _files, result = real_calibrate(tmp_path, capsys)
+    assert result is not None
+    assert result["disagreements"] == [{"story_id": g["story_id"], "items": items}]
+
+
+def test_c2_real_files_make_no_model_call_or_network_use(tmp_path: Path, capsys, monkeypatch: pytest.MonkeyPatch):
+    def refuse(*_a: object, **_k: object) -> None:
+        raise AssertionError("calibrate on the committed files built a meter or made a model call")
+
+    monkeypatch.setattr(meter.Meter, "__init__", refuse)
+    monkeypatch.setattr(meter.RecordedTransport, "__init__", refuse)  # sockets are off for the session too
+    code, out, _files, _result = real_calibrate(tmp_path, capsys)
+    assert code == EXIT_PASS, out
+
+
 # --- calibrate: bars, result file, exit codes ------------------------------------------------------------
 
 
@@ -877,6 +945,7 @@ def test_calibrate_metrics_tables_grade_counts_and_lenient_count(tmp_path: Path,
                                  "faithfulness": {"pass": 18, "minor": 1, "fail": 1}}
     # pass versus not-pass on both items: the two pass/minor-only summaries agree, the last two don't
     assert m["lenient_agreed"] == 18
+    assert m["exact_agreed"] == 18
     assert result["counts"]["agreed"] == 18
 
 
@@ -1712,13 +1781,15 @@ def test_import_synthetic_bundle_is_refused_under_the_real_locked_hosts(tmp_path
 
 def metrics(graded: int = 20, agreed: int = 20, verdicts: int = 22) -> calibration.CalibrationMetrics:
     table: dict[Grade, dict[Grade, int]] = {"pass": gc(p=graded), "minor": gc(), "fail": gc()}
-    return calibration.CalibrationMetrics(
+    # typed loosely so the red tests type-check before `CalibrationMetrics` grows `exact_agreed` (13 Dec)
+    make = cast("Callable[..., calibration.CalibrationMetrics]", calibration.CalibrationMetrics)
+    return make(
         graded=graded, agreed=agreed, verdicts=verdicts,
         per_item_agreed={"groundedness": agreed, "faithfulness": agreed},
         tables={"groundedness": table, "faithfulness": table},
         owner_grades={"groundedness": gc(p=graded), "faithfulness": gc(p=graded)},
         judge_grades={"groundedness": gc(p=graded), "faithfulness": gc(p=graded)},
-        lenient_agreed=agreed, disagreements=())
+        exact_agreed=agreed, lenient_agreed=agreed, disagreements=())
 
 
 def check(m: calibration.CalibrationMetrics) -> dict[str, bars_mod.BarResult]:
@@ -1837,7 +1908,7 @@ def test_calibrated_false_for_a_hand_written_passing_result_matching_no_committe
     commit_at_default_paths(work, files)
     results = tmp_path / "results"
     results.mkdir()
-    forged = {"version": 1, "kind": "calibration", "pass": True, "rule": "both_items_equal",
+    forged = {"version": 1, "kind": "calibration", "pass": True, "rule": calibration.RULE,
               "judge_model": judge.MODEL, "judge_prompt_version": judge.PROMPT_VERSION,
               "judge_prompt_sha256": sha_file(RUBRIC), "judge_effort": judge.EFFORT,
               "now": "2026-12-11T01:30:00+00:00", "git_sha": GIT_SHA,
@@ -1973,13 +2044,62 @@ def _sv(g: str, f: str) -> calibration.StrippedVerdict:
                                        faithfulness=cast("Grade", f), issues=())
 
 
-def test_reading_agrees_is_both_grades_equal_on_the_full_scale():
+def test_reading_agrees_is_fail_versus_not_fail_on_both_items():
+    """Kirushanth's card, 13 Dec, "Judge gates major issues only": only the major line counts."""
     assert calibration.agrees(_og("pass", "pass"), _sv("pass", "pass")) is True
     assert calibration.agrees(_og("minor", "fail"), _sv("minor", "fail")) is True
+    assert calibration.agrees(_og("pass", "pass"), _sv("pass", "minor")) is True  # pass against minor
+    assert calibration.agrees(_og("minor", "pass"), _sv("pass", "pass")) is True
+    assert calibration.agrees(_og("minor", "minor"), _sv("pass", "pass")) is True
+    assert calibration.agrees(_og("fail", "minor"), _sv("fail", "pass")) is True
     assert calibration.agrees(_og("pass", "minor"), _sv("pass", "fail")) is False  # minor against fail
     assert calibration.agrees(_og("fail", "pass"), _sv("minor", "pass")) is False  # fail against minor
-    assert calibration.agrees(_og("pass", "pass"), _sv("pass", "minor")) is False  # one item differs
-    assert calibration.agrees(_og("minor", "pass"), _sv("pass", "pass")) is False
+    assert calibration.agrees(_og("fail", "fail"), _sv("pass", "minor")) is False
+    assert calibration.agrees(_og("pass", "pass"), _sv("fail", "pass")) is False  # one item differs
+
+
+def agrees_exactly(owner: calibration.OwnerGrade, verdict: calibration.StrippedVerdict) -> bool:
+    """`calibration.agrees_exactly` (README, 13 Dec); looked up loosely so the red tests type-check."""
+    fn = cast("Callable[..., bool]", getattr(calibration, "agrees_exactly"))  # noqa: B009
+    return fn(owner, verdict)
+
+
+def test_reading_agrees_exactly_is_the_superseded_full_scale_rule():
+    """The old rule, kept for the `exact_agreed` count: both items equal on pass/minor/fail."""
+    assert agrees_exactly(_og("pass", "pass"), _sv("pass", "pass")) is True
+    assert agrees_exactly(_og("minor", "fail"), _sv("minor", "fail")) is True
+    assert agrees_exactly(_og("pass", "pass"), _sv("pass", "minor")) is False
+    assert agrees_exactly(_og("minor", "pass"), _sv("pass", "pass")) is False
+    assert agrees_exactly(_og("fail", "pass"), _sv("minor", "pass")) is False
+
+
+def test_reading_pass_against_minor_is_agreement_in_calibrate(tmp_path: Path, capsys):
+    """Three summaries he passed that the judge marks minor on both items: all agree under R1, so
+    20 of 20; the exact and lenient counts see the 3 as misses."""
+    pairs = [(PP, PP)] * 17 + [(PP, ("minor", "minor"))] * 3
+    files = cal_files(tmp_path, pairs)
+    code, out, result = calibrate(files, capsys)
+    assert code == EXIT_PASS
+    assert out == f"pass {files.result_path}\n"
+    assert result is not None and result["pass"] is True
+    assert result["counts"] == {"graded": 20, "agreed": 20, "disagreed": 0, "verdicts": 22}
+    assert result["disagreements"] == []
+    assert result["metrics"]["exact_agreed"] == 17
+    assert result["metrics"]["lenient_agreed"] == 17
+    assert result["metrics"]["per_item"]["groundedness"]["agreed"] == 20
+    assert result["metrics"]["per_item"]["faithfulness"]["agreed"] == 20
+    assert bar(result, "agree_min")["value"] == 20
+
+
+def test_reading_exact_misses_alone_never_fail_the_calibration(tmp_path: Path, capsys):
+    """6 of 20 differ only on pass against minor (as many as on his real grades): exact 14, agreed 20."""
+    pairs = ([(PP, PP)] * 14 + [(("minor", "pass"), PP)] * 2 + [(PP, ("pass", "minor"))] * 3
+             + [(("minor", "minor"), ("minor", "pass"))])
+    files = cal_files(tmp_path, pairs)
+    code, _out, result = calibrate(files, capsys)
+    assert code == EXIT_PASS
+    assert result is not None
+    assert (result["counts"]["agreed"], result["metrics"]["exact_agreed"]) == (20, 14)
 
 
 def test_reading_minor_against_fail_is_a_disagreement_in_calibrate(tmp_path: Path, capsys):
@@ -2002,11 +2122,27 @@ def test_reading_one_item_differing_makes_the_summary_disagree(tmp_path: Path, c
     assert result["metrics"]["per_item"]["faithfulness"]["agreed"] == 20
 
 
-def test_reading_rule_is_named_both_items_equal_in_the_result(tmp_path: Path, capsys):
+def test_reading_rule_is_named_major_issues_match_in_the_result(tmp_path: Path, capsys):
     files = cal_files(tmp_path, agreeing(20))
     _code, _out, result = calibrate(files, capsys)
-    assert calibration.RULE == "both_items_equal"
-    assert result is not None and result["rule"] == "both_items_equal"
+    assert calibration.RULE == "major_issues_match"
+    assert result is not None and result["rule"] == "major_issues_match"
+
+
+def test_reading_a_result_under_the_old_rule_no_longer_calibrates_the_judge(tmp_path: Path, capsys,
+                                                                            monkeypatch: pytest.MonkeyPatch):
+    """A genuine passing result, its committed files matching, rewritten to the superseded rule name:
+    `calibrated(...)` ignores it (another `rule`), so a new calibration result is needed."""
+    files = cal_files(tmp_path / "cal", agreeing(20))
+    code, _out, result = calibrate(files, capsys)
+    assert code == EXIT_PASS and result is not None
+    work = tmp_path / "work"
+    commit_at_default_paths(work, files)
+    monkeypatch.chdir(work)
+    assert calibration.calibrated(files.results, **current_judge()) is True
+    result["rule"] = "both_items_equal"
+    files.result_path.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    assert calibration.calibrated(files.results, **current_judge()) is False
 
 
 def test_reading_run_cap_is_1_50_for_calibration_bundle_only():

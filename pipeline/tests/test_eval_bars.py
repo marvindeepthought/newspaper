@@ -3,7 +3,9 @@
 Criterion C3 (issue E1a): `pipeline/eval/bars.yaml` holds the approved bars: 85% agreement, 90%
 must-include, 0 excluded leaks, at most 5% flips, 0 unsupported numbers, 0 invented facts and at
 most 3 minor issues in 60 summaries, judge trusted at 18 of 20 or more (TDD section 12, approved
-7 Dec).
+7 Dec). Since then: 36 judged, not 60 (Kirushanth's card, 11 Dec, "Match production, judge at least
+36"), and `minor_issues_max` is no longer a bar (Kirushanth's card, 13 Dec, "Judge gates major issues
+only"): minor issues are reported in the summaries result, never barred.
 
 bars.yaml is protected (docs/gates.md G4) and written by the builder in step 3 under the owner's
 label, so the parser is tested against a fixture copy of the README draft
@@ -65,7 +67,6 @@ def test_c3_parse_bars_reads_every_approved_bar():
     ("scoring", "flips_max_pct", 5),
     ("summaries", "unsupported_numbers_max", 0),
     ("summaries", "invented_facts_max", 0),
-    ("summaries", "minor_issues_max", 3),
     ("summaries", "judged_summaries", 36),
     ("judge", "agree_min", 18),
     ("judge", "calibration_grades", 20),
@@ -86,6 +87,20 @@ def test_c3_repo_bars_file_is_exactly_the_readme_draft():
     path = REPO / BARS_PATH
     assert path.is_file(), f"{BARS_PATH} is not written yet (step 3, under approved-by-owner)"
     assert path.read_text(encoding="utf-8") == readme_draft()
+
+
+def test_c3_summaries_keys_are_the_major_issue_bars_only():
+    """Kirushanth's card, 13 Dec, "Judge gates major issues only": minor issues are not a bar."""
+    assert tuple(KEYS["summaries"]) == ("unsupported_numbers_max", "invented_facts_max", "judged_summaries")
+    assert "minor_issues_max" not in approved().values["summaries"]
+
+
+def test_c3_parse_bars_refuses_a_stale_minor_issues_bar():
+    """A bars file still holding the old minor bar is refused (unknown key), never silently ignored."""
+    text = FIXTURE_TEXT.replace("  judged_summaries: 36", "  minor_issues_max: 3\n  judged_summaries: 36", 1)
+    assert "minor_issues_max" in text
+    with pytest.raises(BarsError, match="minor_issues_max"):
+        parse_bars(text)
 
 
 def test_c3_load_bars_reads_a_file(tmp_path: Path):
