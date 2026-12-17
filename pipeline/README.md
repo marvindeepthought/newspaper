@@ -958,6 +958,7 @@ The same PR replaces TDD §7's token table with the measured one and a link to d
 - Job `timeout-minutes: ${{ inputs.target == 'e4' && 180 || 45 }}`.
 - The "Summary" step also appends `sha256sum eval/results/*.json` (when any exist) to the job summary: the anchor for `pick-import` and the reviewer.
 - No new secret, host, permission or input. He dispatches from this branch after labelling it.
+- 🆕 `target` gains a fifth option, `dev-score`, after `e4` (choices `[pipeline, eval, calibration, e4, dev-score]`), and the `case` gains `dev-score) python -m pipeline.eval score --split dev --now "$NOW" --out "$EVAL_OUT" "${roots[@]}" ;;`: the E1a scoring eval on the dev half, defaults otherwise (no model, prompt or offline flag; never `pick` or `summaries`). Its result (with `per_story`, allowed for the dev half; `gate: false`) lands in `eval/results/` and goes up in `dev-run-<n>`, its `cost.jsonl` in `dev-cost-<n>`, like the other targets; the timeout expression is unchanged, so it gets 45 minutes; no other change, and the held-out runs (`eval`, `e4`) are unchanged (Kirushanth's card, 17 Dec, "Tune on the dev half, then rerun"). Checks: `tests/workflows/test_dev_run_dev_score.py` (test author); the builder updates the option lists in `test_dev_run_calibration_builder.py` and `test_dev_run_e4_builder.py`.
 
 ### Where the tests live
 
