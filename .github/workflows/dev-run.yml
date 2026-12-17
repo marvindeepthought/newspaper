@@ -13,9 +13,9 @@ on:
   workflow_dispatch:
     inputs:
       target:
-        description: "pipeline (today's live feeds), eval (the scoring eval, E1a), calibration (the E3 judge calibration bundle) or e4 (the E4 model pick: score and summaries evals per model)"
+        description: "pipeline (today's live feeds), eval (the scoring eval, E1a), calibration (the E3 judge calibration bundle), e4 (the E4 model pick: score and summaries evals per model) or dev-score (the scoring eval on the dev half, for tuning)"
         type: choice
-        options: [pipeline, eval, calibration, e4]
+        options: [pipeline, eval, calibration, e4, dev-score]
         default: pipeline
       now:
         description: "--now, ISO time with offset; empty = the job's start time in IST"
@@ -123,6 +123,8 @@ jobs:
             # failure, the judge E3 calibrated. Results and the pick file to eval/results/ (in dev-run-<n>);
             # each sub-eval's cost.jsonl under dev/evals/ (in dev-cost-<n>); page caches to artifacts/.
             e4) python -m pipeline.eval pick --now "$NOW" --out "$EVAL_OUT" "${roots[@]}" ;;
+            # E4 tuning: the E1a scoring eval on the dev half (per_story allowed there), defaults otherwise.
+            dev-score) python -m pipeline.eval score --split dev --now "$NOW" --out "$EVAL_OUT" "${roots[@]}" ;;
             *)
               echo "error: unknown target $TARGET" >&2
               exit 1

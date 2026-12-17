@@ -43,7 +43,7 @@ def _timeout_for(target: str) -> int:
 def test_target_choice_offers_e4_after_the_others() -> None:
     [target] = blocks("target")
     children = target.children()
-    assert re.sub(r"\s", "", children["options"]) == "[pipeline,eval,calibration,e4]"
+    assert re.sub(r"\s", "", children["options"]) == "[pipeline,eval,calibration,e4,dev-score]"
     assert "e4 (the E4 model pick: score and summaries evals per model)" in children["description"]
     assert children["default"] == "pipeline"
 
@@ -56,7 +56,7 @@ def test_inputs_are_still_only_target_and_now() -> None:
 def test_job_timeout_is_180_minutes_for_e4_only() -> None:
     assert _job_timeout() == TIMEOUT
     assert _timeout_for("e4") == 180
-    for other in ("pipeline", "eval", "calibration"):
+    for other in ("pipeline", "eval", "calibration", "dev-score"):
         assert _timeout_for(other) == 45
 
 
