@@ -1,0 +1,20 @@
+{
+  "prompt_version": "summarise_v1",
+  "model": "claude-sonnet-5-5",
+  "response": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"headline\":\"Surge in global cyber-attacks linked to new AI hacking tool Artex\",\"summary\":\"Organisations worldwide, including the UK's Department for Work and Pensions, have been hit by a surge of cyber-attacks since early November. The BBC says the main reason appears to be Artex, an AI tool that lets low-skilled users run automated attacks. The UK's ICO received 3,270 incident reports in the months to September, 49 short of the 2023 full-year record.\",\"why\":\"Experts say stolen data is now flowing into criminal networks, raising the public's risk of scams and fraud. Advice is unchanged: keep systems patched, use multi-factor authentication, restrict access to sensitive systems and watch for suspicious activity.\"}"
+      }
+    ],
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 2310,
+      "output_tokens": 248,
+      "cache_read_input_tokens": 1224,
+      "cache_creation_input_tokens": 0
+    }
+  },
+  "request_id": "req_011Ci9hsygGGkxkPGkFpET43"
+}

@@ -1,0 +1,20 @@
+{
+  "prompt_version": "summarise_v1",
+  "model": "claude-sonnet-5-5",
+  "response": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"headline\":\"Ukraine drones hit Crimean Bridge; Russia says no critical damage\",\"summary\":\"Crimea's Russian-installed head Sergei Aksyonov said Ukraine struck the Crimean Bridge overnight, halting trains, which Russia's transport ministry said have resumed. Deputy PM Marat Khusnullin said no critical damage occurred and no injuries were reported. Ukraine has not commented. A month ago, Ukraine destroyed a road section and one of the bridge's two arches.\",\"why\":\"The bridge is a vital route for Russia to move troops, fuel and weapons between Crimea and southern Ukraine. Russia has increasingly used a land route through Donetsk and Zaporizhzhia since the earlier attacks, despite Ukrainian strikes on truck convoys.\"}"
+      }
+    ],
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1236,
+      "output_tokens": 275,
+      "cache_read_input_tokens": 1224,
+      "cache_creation_input_tokens": 0
+    }
+  },
+  "request_id": "req_011Ci9hrckQ7UFZoCCgnFQku"
+}

@@ -1,0 +1,20 @@
+{
+  "prompt_version": "summarise_v1",
+  "model": "claude-sonnet-5-5",
+  "response": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"headline\":\"US House overrides Trump veto of Epstein records bill, 415-5\",\"summary\":\"The Republican-controlled US House voted 415-5 on Thursday to override President Donald Trump's veto of a bill seeking release of more Epstein-related government records. The measure, which the Senate earlier passed unanimously, now returns to the Senate, where a two-thirds majority would make it law. Trump had called it unconstitutional and said it could expose victims and witnesses.\",\"why\":\"A successful Senate override would be a rare legislative setback for Trump from his own party's Congress. It would also let lawmakers, victims and state attorneys general challenge Justice Department decisions to withhold Epstein records.\"}"
+      }
+    ],
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 2202,
+      "output_tokens": 232,
+      "cache_read_input_tokens": 1224,
+      "cache_creation_input_tokens": 0
+    }
+  },
+  "request_id": "req_011Ci9hrGKab2WSYzqe6j62Y"
+}

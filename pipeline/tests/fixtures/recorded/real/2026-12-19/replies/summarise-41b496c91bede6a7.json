@@ -1,0 +1,20 @@
+{
+  "prompt_version": "summarise_v1",
+  "model": "claude-sonnet-5-5",
+  "response": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"headline\":\"Bank of Japan raises rates to 1.5%, highest since 1995\",\"summary\":\"The Bank of Japan raised its benchmark policy rate by 25 basis points to 1.5% on Friday, the highest since 1995 and its third hike in 2026. The board voted 7-2. Inflation reached 2.6% in November, and the yen has weakened beyond 160 per dollar. The BOJ kept its guidance to continue raising rates.\",\"why\":\"Japan's rate rise is aimed at a weak yen and rising import costs. The source says some BOJ officials see rates eventually reaching 2%, so further tightening is possible in the current cycle.\"}"
+      }
+    ],
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 2217,
+      "output_tokens": 221,
+      "cache_read_input_tokens": 1224,
+      "cache_creation_input_tokens": 0
+    }
+  },
+  "request_id": "req_011Ci9hqjvUZTWEmypcgBTwz"
+}

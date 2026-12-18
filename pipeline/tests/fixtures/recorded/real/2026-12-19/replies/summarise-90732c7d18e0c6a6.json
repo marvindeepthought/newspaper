@@ -1,0 +1,20 @@
+{
+  "prompt_version": "summarise_v1",
+  "model": "claude-sonnet-5-5",
+  "response": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"headline\":\"Anthropic releases catalog of Claude biology conjectures, offers up to $100 million for testing\",\"summary\":\"Anthropic released an open catalog of hundreds of Claude-generated biology conjectures, drawn from public genomics data and reviewed by its scientists. It is offering up to $100 million in grants for outside researchers to test them. Each accepted project gets $120,000 in cash plus $100,000 in Claude credits. Some scientists question letting AI labs set research priorities.\",\"why\":\"Biology ideas need real-world lab tests, so Anthropic is funding outside researchers at a time when, one scientist said, federal science funding has declined. Critics warn the approach may let AI labs steer research priorities.\"}"
+      }
+    ],
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 2292,
+      "output_tokens": 241,
+      "cache_read_input_tokens": 1224,
+      "cache_creation_input_tokens": 0
+    }
+  },
+  "request_id": "req_011Ci9hsJL9gGYAHSNmWWkk1"
+}

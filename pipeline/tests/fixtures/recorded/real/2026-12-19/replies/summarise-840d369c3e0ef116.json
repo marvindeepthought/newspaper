@@ -1,0 +1,20 @@
+{
+  "prompt_version": "summarise_v1",
+  "model": "claude-sonnet-5-5",
+  "response": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"headline\":\"India's net direct tax collections rise 12.16% to ₹19.07 trillion as of 17 December\",\"summary\":\"India's net direct tax revenue grew 12.16% year-on-year to ₹19.07 trillion as of 17 December in FY27, the Income Tax Department's provisional data showed. Net corporate tax rose 14.03% to ₹9.32 trillion. Gross collections rose 13.91% to ₹22.80 trillion, but refunds jumped 23.80% to ₹3.73 trillion, moderating net growth.\",\"why\":\"Gross collections of ₹22.80 trillion are about 84.5% of the FY27 budget target of ₹26.97 trillion. The government is watching receipts to meet revenue goals and keep fiscal consolidation on track.\"}"
+      }
+    ],
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1973,
+      "output_tokens": 266,
+      "cache_read_input_tokens": 1224,
+      "cache_creation_input_tokens": 0
+    }
+  },
+  "request_id": "req_011Ci9hu9MTxTRMdx3sWWPFf"
+}

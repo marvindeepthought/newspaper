@@ -1,0 +1,20 @@
+{
+  "prompt_version": "summarise_v1",
+  "model": "claude-sonnet-5-5",
+  "response": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"headline\":\"Fudan team develops edible battery noodle to power gut implants\",\"summary\":\"Researchers at Fudan University, led by Huisheng Peng and Xuemei Sun, built a swallowable zinc-and-gold battery strand that magnetically docks with a gut implant and powers it for about a day before dissolving. In rats, mice and pigs it ran devices treating acid reflux, slow stomach emptying, colitis and heart rhythm. Clinical use is not expected soon.\",\"why\":\"Implant batteries need surgical replacement. A daily edible battery could avoid some of those operations, but tests lasted only 30 days, and a daily noodle brings zinc intake close to the maximum considered safe.\"}"
+      }
+    ],
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 2507,
+      "output_tokens": 237,
+      "cache_read_input_tokens": 1224,
+      "cache_creation_input_tokens": 0
+    }
+  },
+  "request_id": "req_011Ci9hsguiGQ7bed85GM4gB"
+}

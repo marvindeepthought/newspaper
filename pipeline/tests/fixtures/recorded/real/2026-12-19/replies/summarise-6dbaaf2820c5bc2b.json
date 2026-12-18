@@ -1,0 +1,20 @@
+{
+  "prompt_version": "summarise_v1",
+  "model": "claude-sonnet-5-5",
+  "response": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"headline\":\"Google releases Gemini Helium, a lightweight model to replace Gemini 4 Hydrogen\",\"summary\":\"Google has launched Gemini Helium, a lightweight AI model that will eventually replace Gemini 4 Hydrogen, released a month ago. Google says it scores 55 on the Artificial Analysis Intelligence Index, five points higher, and finishes coding tasks up to twice as fast. API pricing stays at $1.50 per million input tokens and $7.50 per million output tokens.\",\"why\":\"Free Gemini app users will see most queries routed to Helium, and it becomes the default for AI Mode search. Google says it uses fewer tokens at the same price, which should cut usage quota or API spend for developers.\"}"
+      }
+    ],
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1089,
+      "output_tokens": 248,
+      "cache_read_input_tokens": 1224,
+      "cache_creation_input_tokens": 0
+    }
+  },
+  "request_id": "req_011Ci9hsqnFtBubV9SS6HYsS"
+}

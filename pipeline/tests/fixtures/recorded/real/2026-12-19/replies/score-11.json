@@ -1,0 +1,20 @@
+{
+  "prompt_version": "score_v2",
+  "model": "claude-haiku-5-5",
+  "response": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"scores\":[{\"cluster_id\":\"c9094b533276d88f\",\"topic\":\"World\",\"score\":6,\"excluded\":false,\"reason\":\"6: Solid news on Israel approving thousands of West Bank settler homes, a geopolitical development but single source.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"ca042702a4b25ec2\",\"topic\":\"India\",\"score\":4,\"excluded\":false,\"reason\":\"3 to 5: Opposition leader's political rhetoric at a conclave, a routine political statement with little new policy content.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"ca39a076d55c23c9\",\"topic\":\"Sports\",\"score\":1,\"excluded\":false,\"reason\":\"0 to 2: Football manager reassurance quote about his future, no new fact.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"ca42d0dc1795e4d9\",\"topic\":\"India\",\"score\":3,\"excluded\":false,\"reason\":\"3 to 5: Local administrative notice about new NDPS courts in Kerala becoming operational.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"ca5c30e8e42e6200\",\"topic\":\"World\",\"score\":7,\"excluded\":false,\"reason\":\"7 to 8: US Labor Department rule raising H-1B and PERM wage benchmarks by up to 30%, a policy move directly affecting Indian professionals.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"ca89936909e86ffa\",\"topic\":\"India\",\"score\":3,\"excluded\":false,\"reason\":\"3 to 5: State government funding announcement for youth and sports development, a routine statement.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"cb206f0a2a2125f5\",\"topic\":\"Tech\",\"score\":6,\"excluded\":false,\"reason\":\"6: Government target of 200 semiconductor design firms by 2032 with concrete funding figures, a sector trend with numbers.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"cccc8d866f6f7075\",\"topic\":\"India\",\"score\":1,\"excluded\":true,\"reason\":\"0 to 2: Crime story about a fatal stabbing, excluded.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"cdc24cc2463ecb63\",\"topic\":\"Business\",\"score\":6,\"excluded\":false,\"reason\":\"6: Shipping insurance premiums fell to a fifth of wartime peak as West Asia tensions ease, a sector trend with concrete numbers.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"ce659cdfd82d1b6c\",\"topic\":\"Business\",\"score\":5,\"excluded\":false,\"reason\":\"3 to 5: Mercedes-Benz price cut on imported cars following India-EU FTA, a company move of narrow interest.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"d263a814e2441da3\",\"topic\":\"Science\",\"score\":8,\"excluded\":false,\"reason\":\"7 to 8: New research on ocean glint as a method to detect habitable exoplanets, a science finding reporting something new.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"d502e057302c4f4e\",\"topic\":\"Sports\",\"score\":0,\"excluded\":false,\"reason\":\"0 to 2: Football transfer and coaching gossip, not news.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"d7a1c62965d4fd5d\",\"topic\":\"Business\",\"score\":4,\"excluded\":false,\"reason\":\"3 to 5: NITI Aayog proposal for infrastructure status for dredging, a policy pitch with little immediate impact.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"d7a9fa2c33f2e5a1\",\"topic\":\"Science\",\"score\":2,\"excluded\":false,\"reason\":\"0 to 2: Rocket Report newsletter roundup with commentary on reuse plans, no clear new fact.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"d85a02a06b7b12e5\",\"topic\":\"India\",\"score\":5,\"excluded\":false,\"reason\":\"3 to 5: Supreme Court Collegium recommendation of ASG K.M. Nataraj as judge, a judicial appointment still pending government clearance.\",\"continues\":null,\"new_fact\":null}]}"
+      }
+    ],
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 2045,
+      "output_tokens": 1444,
+      "cache_read_input_tokens": 2132,
+      "cache_creation_input_tokens": 0
+    }
+  },
+  "request_id": "req_011Ci9hokrEGiZ1eMHiz89pZ"
+}

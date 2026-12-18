@@ -1,0 +1,20 @@
+{
+  "prompt_version": "summarise_v1",
+  "model": "claude-sonnet-5-5",
+  "response": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"headline\":\"Anthropic publishes hundreds of Claude-generated biology ideas, offers up to $100m in grants\",\"summary\":\"Anthropic released an open catalogue called Claude Conjectures, listing hundreds of potential biological discoveries from Claude agents that analysed public genomic data for two months. The company admits some will prove false. Its own labs found preliminary support for four findings. Outside researchers can apply for $120,000 cash plus $100,000 in Claude credits per project.\",\"why\":null}"
+      }
+    ],
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 997,
+      "output_tokens": 168,
+      "cache_read_input_tokens": 1224,
+      "cache_creation_input_tokens": 0
+    }
+  },
+  "request_id": "req_011Ci9hqdU39RwyqkuoBuuCj"
+}
