@@ -1,4 +1,4 @@
-"""Shared plumbing for the model steps (cluster and score now; summarise later). TDD section 7.
+"""Shared plumbing for the model steps (cluster, score and summarise). TDD section 7.
 
 - `MODEL`: the model id for cluster and score (Claude Haiku 5.5). 🆕 E4: `SUMMARISE_MODEL` is
   summarise's model (Claude Sonnet 5.5; Locked 18 Dec, his card "Live: Haiku scores, Sonnet
