@@ -29,7 +29,8 @@ cache_write_1h = 1.00
 cache_read = 0.05
 
 # Sonnet 5.5 and Opus 5.5: full 1M context at standard prices (no long-context tier).
-# Listed only for the Haiku-vs-Sonnet eval comparison (TDD section 12); production is Haiku.
+# Sonnet prices the daily run's summarise step (Locked 18 Dec, E4) and the eval comparisons;
+# cluster and score are Haiku.
 [models.claude-sonnet-5-5.standard]
 input = 2.00
 output = 10.00

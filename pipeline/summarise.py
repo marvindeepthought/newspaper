@@ -11,7 +11,8 @@ How it works (this was the contract the tests were written from):
   to `llm.make_meter(ctx)`, made only when there is a call to send; tests pass their own.
 - **One call per story**, reply name `summarise-<story id>` (pipeline/README.md, "Recorded
   replies"). Sent one at a time (at most 1 in flight, within the TDD's 2).
-- **Request** (`build_request`). Model `llm.MODEL`, `max_tokens` `MAX_TOKENS`, effort `EFFORT`
+- **Request** (`build_request`). Model `llm.SUMMARISE_MODEL` (🆕 E4: Sonnet 5.5; cluster and score
+  keep `llm.MODEL`, Haiku), `max_tokens` `MAX_TOKENS`, effort `EFFORT`
   ("medium", TDD section 7), structured output against
   `pipeline/schemas/summarise_reply.schema.json`. The system prompt is
   `pipeline/prompts/summarise_v1.md` (`PROMPT_VERSION`), sent as one system text block marked
@@ -163,7 +164,7 @@ def story_line(story: Selected, body: Body) -> str:
 
 
 def build_request(story: Selected, body: Body, previous: Sequence[tuple[str, str]], prompt: llm.Prompt,
-                  schema: Mapping[str, object], *, model: str = llm.MODEL) -> dict[str, object]:
+                  schema: Mapping[str, object], *, model: str = llm.SUMMARISE_MODEL) -> dict[str, object]:
     """The request for one story (see the module docstring): `model`, `max_tokens`, `system` (the
     prompt, cached), `messages` (one user message), `output_config` (effort and JSON schema).
     `model` is for the summary eval (E1b); it defaults to the daily run's."""
@@ -488,7 +489,7 @@ def _read_done(ctx: RunContext, wanted: set[str]) -> dict[str, Summary]:
 
 def summarise_story(ctx: RunContext, meter: Meter, story: Selected, body: Body,
                     previous: Sequence[tuple[str, str]], prompt: llm.Prompt,
-                    schema: Mapping[str, object], *, model: str = llm.MODEL,
+                    schema: Mapping[str, object], *, model: str = llm.SUMMARISE_MODEL,
                     prompt_version: str = PROMPT_VERSION,
                     windows: Set[Window] | None = None) -> Summary | None:
     """One story: a call and at most one retry. Appends the Summary to summary.jsonl and logs the
@@ -542,7 +543,7 @@ def summarise_story(ctx: RunContext, meter: Meter, story: Selected, body: Body,
 
 
 def run(ctx: RunContext, selected: SelectOutput, bodies: FullTextOutput, thin: ThinOutput,
-        meter: Meter | None = None, *, model: str = llm.MODEL,
+        meter: Meter | None = None, *, model: str = llm.SUMMARISE_MODEL,
         prompt_version: str = PROMPT_VERSION, copy_check: bool = True) -> SummariseOutput:
     """Summarise every kept story (see the module docstring). `model` and `prompt_version` (the
     file `pipeline/prompts/<prompt_version>.md`) default to the daily run's; the summary eval (E1b)
