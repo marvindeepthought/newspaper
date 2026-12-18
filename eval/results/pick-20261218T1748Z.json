@@ -1,0 +1,127 @@
+{
+  "candidates": [
+    "claude-haiku-5-5",
+    "claude-sonnet-5-5"
+  ],
+  "chosen": {
+    "score": null,
+    "summaries": null
+  },
+  "cost_usd": 1.4848481,
+  "git_sha": "44f0743700dba2373d10836608761f4d4d47e4a3",
+  "judge": {
+    "effort": "medium",
+    "model": "claude-opus-5-5",
+    "prompt_sha256": "f178fb738e9b25f52c8f4f940c0d2dfeb1b71d48558515abe6a7a5099755be68",
+    "prompt_version": "judge_v1"
+  },
+  "judge_calibrated": true,
+  "kind": "pick",
+  "measured": [
+    {
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 31980,
+      "calls": 15,
+      "input_tokens": 24093,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 18572,
+      "stage": "score",
+      "usd": 0.012015099999999999
+    },
+    {
+      "cache_creation_input_tokens": 2132,
+      "cache_read_input_tokens": 29848,
+      "calls": 15,
+      "input_tokens": 24093,
+      "model": "claude-sonnet-5-5",
+      "output_tokens": 17703,
+      "stage": "score",
+      "usd": 0.2335308
+    },
+    {
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 67320,
+      "calls": 55,
+      "input_tokens": 87477,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 79445,
+      "stage": "summarise",
+      "usd": 0.0491434
+    },
+    {
+      "cache_creation_input_tokens": 1224,
+      "cache_read_input_tokens": 70992,
+      "calls": 59,
+      "input_tokens": 91704,
+      "model": "claude-sonnet-5-5",
+      "output_tokens": 13127,
+      "stage": "summarise",
+      "usd": 0.3248372
+    },
+    {
+      "cache_creation_input_tokens": 2296,
+      "cache_read_input_tokens": 156128,
+      "calls": 69,
+      "input_tokens": 122149,
+      "model": "claude-opus-5-5",
+      "output_tokens": 16701,
+      "stage": "judge",
+      "usd": 0.8653216
+    }
+  ],
+  "now": "2026-12-18T23:18:19+05:30",
+  "runs": [
+    {
+      "cost_usd": 0.0120151,
+      "exit": 8,
+      "failing": [
+        "agreement_min_pct",
+        "flips_max_pct"
+      ],
+      "model": "claude-haiku-5-5",
+      "pass": false,
+      "result": "score-heldout-claude-haiku-5-5-score_v2-20261218T1748Z.json",
+      "result_sha256": "b01e12b34060327c2b655ac47c2526fd4e463a5eeba72ad6d86d9e684320cf9c",
+      "step": "score"
+    },
+    {
+      "cost_usd": 0.2335308,
+      "exit": 8,
+      "failing": [
+        "agreement_min_pct"
+      ],
+      "model": "claude-sonnet-5-5",
+      "pass": false,
+      "result": "score-heldout-claude-sonnet-5-5-score_v2-20261218T1748Z.json",
+      "result_sha256": "d4a267015ee1a57bda38e2e344ab643a18b2d238e6e06b233494ebb54299f7e3",
+      "step": "score"
+    },
+    {
+      "cost_usd": 0.5233906,
+      "exit": 8,
+      "failing": [
+        "invented_facts_max"
+      ],
+      "model": "claude-haiku-5-5",
+      "pass": false,
+      "result": "summaries-heldout-claude-haiku-5-5-summarise_v1-20261218T1748Z.json",
+      "result_sha256": "7f4a3163271887c4cca949ff1998c7071b13b7c65f453b43dedda91481ff5c13",
+      "step": "summaries"
+    },
+    {
+      "cost_usd": 0.7159116,
+      "exit": 8,
+      "failing": [
+        "judged_summaries"
+      ],
+      "model": "claude-sonnet-5-5",
+      "pass": false,
+      "result": "summaries-heldout-claude-sonnet-5-5-summarise_v1-20261218T1748Z.json",
+      "result_sha256": "4fe7eb8e5b58559c0ae2466651bb4cc95875064f3b8e9f849d860c655244caca",
+      "step": "summaries"
+    }
+  ],
+  "split": "heldout",
+  "stopped": null,
+  "version": 1
+}
