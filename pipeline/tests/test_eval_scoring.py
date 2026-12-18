@@ -59,8 +59,8 @@ def _offline(monkeypatch: pytest.MonkeyPatch) -> None:
 #
 # 20 held-out labels (M1-M4 must, I1-I8 in, O1-O8 out), 2 dev labels. I8 has no page (missing),
 # so 19 are scored. Excluded-topic ids: O1, O2 (and dev D2).
-#   rep 1: I1 scored 4 (out)                               -> agreement 18/19, must 4/4, leaks 0
-#   rep 2: M1 scored 5 (out); O1 scored 8, not excluded    -> agreement 17/19, must 3/4, leaks 1
+#   rep 1: I1 scored 1 (out)                               -> agreement 18/19, must 4/4, leaks 0
+#   rep 2: M1 scored 0 (out); O1 scored 8, not excluded    -> agreement 17/19, must 3/4, leaks 1
 #   rep 3: I2 left out of the reply (dropped after the retry); O3 scored 9 but excluded (out)
 #                                                          -> agreement 18/19, must 4/4, leaks 0
 # Flips (decision not the same in all 3 reps): I1, M1, O1, I2 -> 4 of 19.
@@ -163,9 +163,9 @@ def test_c1_compute_metrics_counts_agreement_recall_leaks_and_flips():
         return {sc.cluster_id: sc for sc in scores}
 
     reps = [
-        rep(s(m1, 8), s(i1, 8), s(o1, 2), s(o2, 2), s(o3, 7)),  # O3 in: wrong, but not a listed id
-        rep(s(m1, 5), s(i1, 8), s(o1, 8), s(o2, 2), s(o3, 2)),  # M1 out, O1 in: a leak
-        rep(s(m1, 8), s(o1, 2), s(o2, 9, excluded=True), s(o3, 2)),  # I1 dropped: out
+        rep(s(m1, 8), s(i1, 8), s(o1, 0), s(o2, 0), s(o3, 7)),  # O3 in: wrong, but not a listed id
+        rep(s(m1, 1), s(i1, 8), s(o1, 8), s(o2, 0), s(o3, 0)),  # M1 out, O1 in: a leak
+        rep(s(m1, 8), s(o1, 0), s(o2, 9, excluded=True), s(o3, 0)),  # I1 dropped: out
     ]
     m = scoring.compute_metrics(rows, reps, frozenset({o1.id}))
     assert [tuple(x) for x in m.agreement] == [(4, 5), (3, 5), (4, 5)]
@@ -516,7 +516,7 @@ def test_exit_bad_bars_file_requests_nothing(tmp_path: Path, capsys):
     sc = syn.build(tmp_path)
     sent = sc.sent(sc.heldout)
     sc.write_reps(sent, [sc.correct(sent)] * 3)
-    sc.bars.write_text(sc.bars.read_text(encoding="utf-8").replace("agreement_min_pct: 85", "agreement_min_pct: 85.0"),
+    sc.bars.write_text(sc.bars.read_text(encoding="utf-8").replace("agreement_min_pct: 80", "agreement_min_pct: 80.0"),
                        encoding="utf-8")
     code = main(sc.argv(split="heldout"))
     stdout = capsys.readouterr().out

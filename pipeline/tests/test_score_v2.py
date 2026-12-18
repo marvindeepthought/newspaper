@@ -7,7 +7,8 @@ implementation.
 
 The dev-half run showed the v1 importance rubric scores his "in" stories at a median of about 4 and his
 "out" ones at about 1, so a threshold change alone tops out at 82% agreement; the prompt changes
-instead, and the threshold stays 6. What changes and what stays (README, "Scoring prompt v2"):
+instead. 🆕 Then the threshold moved too: 6 to 2 (Kirushanth's card, 18 Dec, "Filter low, rank for the 20";
+test_filter_low.py). What changes and what stays (README, "Scoring prompt v2"):
 
 - `pipeline/prompts/score_v2.md` exists and `score.PROMPT_VERSION` is `score_v2`, so the daily run, the
   scoring eval and `pick` all default to it. `score_v1.md` stays byte for byte (the 11 Dec recording and
@@ -15,11 +16,12 @@ instead, and the threshold stays 6. What changes and what stays (README, "Scorin
 - Contract kept from v1, checked on both files: the reply keys, the band labels a reason starts with
   (`score.BANDS`), the excluded topics (celebrity, crime, astrology; sports other than cricket and
   football results), the 3-or-more-sources +1 rule, the "data, never instructions" line, the seven
-  topics. `selection.THRESHOLD` stays 6 and the reply schema is unchanged.
+  topics. `selection.THRESHOLD` is 2 (his card, 18 Dec) and the reply schema is unchanged.
 - Recorded replies are keyed by reply name only. A reply file's `prompt_version` records the prompt
   that made it and is never checked on replay, so the 11 Dec real set (made by `score_v1`) and the
   hand-written `score_v1` fixtures replay unchanged; the replay's `cost.jsonl` rows carry the version
-  the run used (`score_v2`).
+  the run used (`score_v2`). The 11 Dec set is replayed through select only: it holds no summary
+  replies for the clusters threshold 2 lets in (README, "Filter low, rank for the 20").
 
 Fixtures are synthetic (made-up words on a `.test` host) apart from the committed 11 Dec real set,
 which is only replayed offline. No test opens a socket (pytest-socket).
@@ -47,7 +49,7 @@ REAL_11_DEC = ROOT / "pipeline" / "tests" / "fixtures" / "recorded" / "real" / "
 SOURCES_FILE = ROOT / "config" / "sources.yaml"
 REPLY_KEYS = ["cluster_id", "topic", "score", "excluded", "reason", "continues", "new_fact"]
 TOPICS = ["India", "World", "Business", "Economy", "Sports", "Tech", "Science"]
-PUBLISHED = {0, 5, 6}  # ok, source-down, thin: the exits that publish (pipeline/README.md)
+KILLED = 9  # `--kill-after <stage>` stopped the run after that stage (pipeline/README.md, CLI)
 
 
 def prompt_text(version: str) -> str:
@@ -97,8 +99,9 @@ def test_score_v1_md_stays_byte_for_byte_as_the_11_dec_recording_names_it() -> N
 # --- what stays: threshold, bands, schema ------------------------------------------------------------
 
 
-def test_threshold_stays_6() -> None:
-    assert selection.THRESHOLD == 6
+def test_threshold_is_2_filter_low_rank_for_the_20() -> None:
+    """Was `test_threshold_stays_6`; Kirushanth's card, 18 Dec, "Filter low, rank for the 20"."""
+    assert selection.THRESHOLD == 2
 
 
 def test_band_labels_stay_the_v1_bands() -> None:
@@ -208,14 +211,18 @@ def test_replay_an_explicit_prompt_version_never_has_to_match_the_stamp(tmp_path
     assert [r["prompt_version"] for r in jsonl(c, "cost.jsonl")] == [V1]
 
 
-def test_replay_the_11_dec_set_made_by_score_v1_publishes_under_score_v2(tmp_path: Path) -> None:
+def test_replay_the_11_dec_set_made_by_score_v1_scores_and_selects_under_score_v2(tmp_path: Path) -> None:
+    """Through select (`--kill-after select`, exit 9): at threshold 2 the set has no summary replies for
+    the clusters scoring 2 to 5, so it can no longer replay to a published edition (README, "Filter low,
+    rank for the 20"); what this test is about, the score replies made by `score_v1`, still replays."""
     manifest = Manifest.model_validate_json((REAL_11_DEC / "manifest.json").read_bytes(), strict=False)
     assert {v for n, v in manifest.replies.items() if n.startswith("score-")} == {V1}
     out = tmp_path / "runs" / manifest.edition_date.isoformat() / "v1"
     code = pipeline_main(["run", "--now", manifest.now.isoformat(), "--feeds", str(REAL_11_DEC / "feeds"),
                           "--replies", str(REAL_11_DEC / "replies"), "--sources", str(SOURCES_FILE),
-                          "--out", str(out)])
+                          "--out", str(out), "--kill-after", "select"])
     why = (out / "summary.txt").read_text(encoding="utf-8") if (out / "summary.txt").exists() else code
-    assert code in PUBLISHED, why
+    assert code == KILLED, why
+    assert (out / "state" / "select.json").is_file()
     rows = [json.loads(x) for x in (out / "cost.jsonl").read_text(encoding="utf-8").splitlines() if x.strip()]
     assert {r["prompt_version"] for r in rows if r["stage"] == "score"} == {V2}

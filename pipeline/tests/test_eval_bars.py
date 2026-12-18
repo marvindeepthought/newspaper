@@ -5,7 +5,9 @@ must-include, 0 excluded leaks, at most 5% flips, 0 unsupported numbers, 0 inven
 most 3 minor issues in 60 summaries, judge trusted at 18 of 20 or more (TDD section 12, approved
 7 Dec). Since then: 36 judged, not 60 (Kirushanth's card, 11 Dec, "Match production, judge at least
 36"), and `minor_issues_max` is no longer a bar (Kirushanth's card, 13 Dec, "Judge gates major issues
-only"): minor issues are reported in the summaries result, never barred.
+only"): minor issues are reported in the summaries result, never barred. And agreement is at least 80%,
+not 85%, plus a new scoring bar `baseline_margin_min_pct: 0` (Kirushanth's card, 18 Dec, "Filter low,
+rank for the 20"; its checks are in test_filter_low.py).
 
 bars.yaml is protected (docs/gates.md G4) and written by the builder in step 3 under the owner's
 label, so the parser is tested against a fixture copy of the README draft
@@ -61,10 +63,11 @@ def test_c3_parse_bars_reads_every_approved_bar():
 
 
 @pytest.mark.parametrize(("section", "key", "value"), [
-    ("scoring", "agreement_min_pct", 85),
+    ("scoring", "agreement_min_pct", 80),
     ("scoring", "must_include_min_pct", 90),
     ("scoring", "excluded_leaks_max", 0),
     ("scoring", "flips_max_pct", 5),
+    ("scoring", "baseline_margin_min_pct", 0),
     ("summaries", "unsupported_numbers_max", 0),
     ("summaries", "invented_facts_max", 0),
     ("summaries", "judged_summaries", 36),
@@ -224,14 +227,14 @@ def test_check_scoring_summary_and_judge_bars_are_not_in_this_eval():
 
 
 @pytest.mark.parametrize(("agreed", "n", "status"), [
-    (17, 20, "pass"),   # 85% exactly
-    (85, 100, "pass"),
-    (84, 100, "fail"),
-    (16, 19, "fail"),   # 84.2%
-    (52, 61, "pass"),   # 85.2%
-    (51, 61, "fail"),   # 83.6%
+    (16, 20, "pass"),   # 80% exactly
+    (80, 100, "pass"),
+    (79, 100, "fail"),
+    (15, 19, "fail"),   # 78.9%
+    (49, 61, "pass"),   # 80.3%
+    (48, 61, "fail"),   # 78.7%
 ])
-def test_check_scoring_agreement_at_least_85_pct(agreed: int, n: int, status: str):
+def test_check_scoring_agreement_at_least_80_pct(agreed: int, n: int, status: str):
     r = by_key(check_scoring(approved(), metrics(agreement=(agreed, n), flips=(0, n))))["agreement_min_pct"]
     assert r.status == status
     assert (r.numerator, r.denominator) == (agreed, n)
@@ -291,9 +294,9 @@ def test_check_scoring_every_scoring_bar_fails_when_every_label_is_missing():
 
 
 def test_check_scoring_uses_the_file_values_not_constants():
-    looser = parse_bars(FIXTURE_TEXT.replace("agreement_min_pct: 85", "agreement_min_pct: 80"))
-    r = by_key(check_scoring(looser, metrics(agreement=(16, 20), flips=(0, 20))))["agreement_min_pct"]
-    assert r.bar == 80
+    looser = parse_bars(FIXTURE_TEXT.replace("agreement_min_pct: 80", "agreement_min_pct: 75"))
+    r = by_key(check_scoring(looser, metrics(agreement=(15, 20), flips=(0, 20))))["agreement_min_pct"]
+    assert r.bar == 75
     assert r.status == "pass"
 
 

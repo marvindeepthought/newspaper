@@ -213,7 +213,7 @@ class Scenario:
     # score replies: <replies>/score-<model>/rep-<k>/score-<n>.json
 
     def correct(self) -> dict[str, Decision]:
-        return {r.id: ((8, False) if r.label in ("must", "in") else (2, False)) for r in self.sent()}
+        return {r.id: ((8, False) if r.label in ("must", "in") else (0, False)) for r in self.sent()}
 
     def leaky(self) -> dict[str, Decision]:
         """Correct but for O1 (excluded topic) let in on every rep: only `excluded_leaks_max` fails."""
@@ -387,7 +387,7 @@ def test_c22_chosen_score_result_is_heldout_gate_and_meets_every_scoring_bar(tmp
     assert (result["model"], result["prompt_version"]) == (HAIKU, SCORE_PROMPT)
     scoring = [b for b in result["bars"] if b["section"] == "scoring"]
     assert {b["key"] for b in scoring} == {"agreement_min_pct", "must_include_min_pct", "excluded_leaks_max",
-                                           "flips_max_pct"}
+                                           "flips_max_pct", "baseline_margin_min_pct"}
     assert all(b["status"] == "pass" for b in scoring)
 
 

@@ -136,11 +136,11 @@ class TestReadingEveryBarOnEveryRep:
         return parse_bars(syn.BARS_FIXTURE.read_text(encoding="utf-8"))
 
     def test_reading2_agreement_checked_on_the_lowest_rep(self):
-        m = ScoringMetrics(agreement=((20, 20), (20, 20), (16, 20)), must_include=((4, 4),) * 3,
+        m = ScoringMetrics(agreement=((20, 20), (20, 20), (15, 20)), must_include=((4, 4),) * 3,
                            excluded_leaks=(0, 0, 0), flips=(0, 20))
         r = bar(check_scoring(self.approved(), m), "agreement_min_pct")
         assert r.status == "fail"
-        assert (r.numerator, r.denominator, r.value) == (16, 20, 80.0)
+        assert (r.numerator, r.denominator, r.value) == (15, 20, 75.0)
 
     def test_reading2_must_include_checked_on_the_lowest_rep(self):
         m = ScoringMetrics(agreement=((20, 20),) * 3, must_include=((10, 10), (8, 10), (10, 10)),
@@ -156,8 +156,11 @@ class TestReadingEveryBarOnEveryRep:
         assert r.status == "fail" and r.value == 2
 
     def test_reading2_every_rep_passing_passes(self):
+        if "baseline_agreement" not in ScoringMetrics.__dataclass_fields__:
+            pytest.fail("contract: ScoringMetrics.baseline_agreement (README, Filter low, rank for the 20)")
         m = ScoringMetrics(agreement=((18, 20), (17, 20), (19, 20)), must_include=((9, 10), (10, 10), (9, 10)),
-                           excluded_leaks=(0, 0, 0), flips=(1, 20))
+                           excluded_leaks=(0, 0, 0), flips=(1, 20),
+                           baseline_agreement=((12, 20),) * 3)  # type: ignore[call-arg]
         results = check_scoring(self.approved(), m)
         assert all(r.status == "pass" for r in results if r.section == "scoring")
         assert bar(results, "agreement_min_pct").numerator == 17
