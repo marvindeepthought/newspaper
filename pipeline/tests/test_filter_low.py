@@ -76,7 +76,7 @@ def metrics(agreement, baseline, must=((4, 4),) * 3, leaks=(0, 0, 0), flips=None
         pytest.fail("contract: ScoringMetrics has a `baseline_agreement` field (README, Filter low, rank for the 20)")
     n = min(of for _hits, of in agreement)
     return ScoringMetrics(agreement=tuple(agreement), must_include=tuple(must), excluded_leaks=tuple(leaks),
-                          flips=flips or (0, n), baseline_agreement=tuple(baseline))  # type: ignore[call-arg]
+                          flips=flips or (0, n), baseline_agreement=tuple(baseline))
 
 
 def margin_of(results: list[BarResult]) -> BarResult:

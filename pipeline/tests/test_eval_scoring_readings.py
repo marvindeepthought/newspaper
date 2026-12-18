@@ -160,7 +160,7 @@ class TestReadingEveryBarOnEveryRep:
             pytest.fail("contract: ScoringMetrics.baseline_agreement (README, Filter low, rank for the 20)")
         m = ScoringMetrics(agreement=((18, 20), (17, 20), (19, 20)), must_include=((9, 10), (10, 10), (9, 10)),
                            excluded_leaks=(0, 0, 0), flips=(1, 20),
-                           baseline_agreement=((12, 20),) * 3)  # type: ignore[call-arg]
+                           baseline_agreement=((12, 20),) * 3)
         results = check_scoring(self.approved(), m)
         assert all(r.status == "pass" for r in results if r.section == "scoring")
         assert bar(results, "agreement_min_pct").numerator == 17
