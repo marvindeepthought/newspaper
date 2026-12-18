@@ -173,12 +173,26 @@ def test_criterion_1_real_set_cost_matches_its_usage_and_is_under_50_cents(real:
 
 
 @pytest.mark.parametrize("real", SET_PARAMS)
-def test_criterion_1_real_set_prompt_versions_are_the_stages_current_ones(real: Path | None) -> None:
+def test_criterion_1_real_set_prompt_versions_are_its_stages_unchanged_prompt_files(real: Path | None) -> None:
+    """A committed set may record an earlier version of a stage's prompt (the 11 Dec set is
+    `score_v1`; `score_v2` since Kirushanth's card, 17 Dec, "Tune on the dev half, then rerun"), as long
+    as that file is still in pipeline/prompts with the bytes the manifest names. Import rule 4 still
+    takes only the stages' current versions, and the next test needs a set for each current one."""
     real = need(real)
+    manifest = manifest_of(real)
     for name, rec in replies_of(real).items():
-        assert rec.prompt_version == STAGE_VERSION[stage_of(name)], name
-    for version, digest in manifest_of(real).prompts.items():
+        assert rec.prompt_version.startswith(f"{stage_of(name)}_v"), name
+        assert rec.prompt_version in manifest.prompts, name
+    for version, digest in manifest.prompts.items():
         assert digest == hashlib.sha256((PROMPTS / f"{version}.md").read_bytes()).hexdigest(), version
+
+
+def test_criterion_1_every_stages_current_prompt_version_has_a_real_set() -> None:
+    assert SETS, NO_SET
+    for stage, version in STAGE_VERSION.items():
+        made = [s.name for s in SETS for n, r in replies_of(s).items()
+                if stage_of(n) == stage and r.prompt_version == version]
+        assert made, f"no real set has a {stage} reply made by {version}"
 
 
 # =================================================================================================

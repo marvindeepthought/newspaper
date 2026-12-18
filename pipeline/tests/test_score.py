@@ -135,7 +135,9 @@ def test_criterion_30_clusters_make_2_calls_and_each_is_scored_once(tmp_path: Pa
     out = score.run(c, clusters)
 
     costs = jsonl(c, "cost.jsonl")
-    assert [(r["stage"], r["prompt_version"]) for r in costs] == [("score", "score_v1")] * 2
+    # The stage's current prompt version (score_v2 since Kirushanth's card, 17 Dec, "Tune on the dev half,
+    # then rerun"; pinned in test_score_v2.py).
+    assert [(r["stage"], r["prompt_version"]) for r in costs] == [("score", score.PROMPT_VERSION)] * 2
     assert [r["request_id"] for r in costs] == ["req_synthetic_score_0", "req_synthetic_score_1"]
     assert sorted(p.name for p in (tmp_path / "dump").iterdir()) == ["score-0.json", "score-1.json"]
 
@@ -429,7 +431,11 @@ def test_request_marks_the_rubric_for_caching_and_quotes_items_in_source_blocks(
     system = request["system"]
     assert isinstance(system, list)
     cached = [b for b in system if isinstance(b, dict) and b.get("cache_control") == {"type": "ephemeral"}]
-    assert cached and prd_rubric() in cached[0]["text"]
+    # The cached block is the current prompt file. score_v1 holds the PRD rubric verbatim
+    # (test_prompt_holds_the_prd_rubric_verbatim); score_v2 is tuned on the dev half (Kirushanth's card,
+    # 17 Dec, "Tune on the dev half, then rerun") and its contract is in test_score_v2.py.
+    current = (Path(score.__file__).parent / "prompts" / f"{score.PROMPT_VERSION}.md").read_text(encoding="utf-8")
+    assert cached and current.strip() in cached[0]["text"]
 
     messages = _flatten(request["messages"])
     blocks = SOURCE_BLOCK.findall(messages)

@@ -51,7 +51,7 @@ from typing import Any
 
 import pytest
 
-from pipeline import fetch, meter
+from pipeline import fetch, meter, score
 from pipeline.eval import calibration, pick
 from pipeline.eval import pages as pages_mod
 from pipeline.eval.__main__ import main
@@ -66,7 +66,9 @@ FAKE_SHA = "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c"  # not a commit of this re
 HAIKU = "claude-haiku-5-5"
 SONNET = "claude-sonnet-5-5"
 JUDGE_MODEL = "claude-opus-5-5"
-SCORE_PROMPT = "score_v1"
+# The production scoring prompt, which `pick` runs (score_v2 since Kirushanth's card, 17 Dec, "Tune on the dev
+# half, then rerun"; pinned in test_tune_pick_scores_with_score_v2 and test_score_v2.py).
+SCORE_PROMPT = score.PROMPT_VERSION
 SUM_PROMPT = "summarise_v1"
 JUDGE_PROMPT = "judge_v1"
 STAMP = syn.NOW_STAMP  # 20261211T0130Z
@@ -1554,3 +1556,183 @@ def test_reading_room_cost_md_states_the_35_cent_bar_and_the_20_story_projection
     assert "$0.35" in text
     assert "20" in text
     assert "$0.037" in text or "$0.0367" in text  # the Haiku worst-case day, from the recording
+
+
+# --- Kirushanth's card, 17 Dec, "Tune on the dev half, then rerun" ---------------------------------------------
+#
+# (1) `pick` and the scoring eval run the production prompt, now score_v2.
+# (2) A summaries result that misses `judged_summaries` because the model's own output failed
+#     (`missing[].reason == "summary_failed"`) is model-fixable: `pick.result_fallback_ok(step, result)` is true
+#     when every failing summaries bar is a quality `fail` (as today), or when `judged_summaries` fails and
+#     judged + summary_failed >= the bar (then any other failing summaries bar, `fail` or `not_measurable`, is
+#     the model's too). A shortfall from page reasons (thin_source, paywalled, fetch reasons) or from unjudged
+#     summaries (judge failures) is not, as today. `fallback_ok(step, failing)` stays the bar-only rule.
+
+SHORT = " ".join(CLEAN.split()[:30])  # 30 words: under SUMMARY_MIN_WORDS, so the summary fails twice offline
+assert len(SHORT.split()) == 30
+
+
+def fail_summaries(sc: Scenario, model: str, names: Iterable[str]) -> None:
+    """Overwrite these stories' summarise replies with a too-short summary: `summary_failed` after the retry."""
+    for name in names:
+        sid = story_id(sc.row(name).url)
+        write_json(sc.replies / f"summaries-{model}" / f"summarise-{sid}.json",
+                   recorded(json.dumps({"headline": HEADLINE, "summary": SHORT, "why": WHY}), model=model,
+                            prompt=SUM_PROMPT, request_id=f"req_synthetic_short_{model}_{sid}", usage=SMALL))
+
+
+def summary_failed_ids(result: Mapping[str, Any]) -> list[str]:
+    return [m["id"] for m in result["missing"] if m["reason"] == "summary_failed"]
+
+
+def test_tune_pick_scores_with_score_v2(tmp_path: Path, capsys):
+    sc = happy(tmp_path)
+    run_pick(sc, capsys)
+    _path, data = pick_file(sc.results)
+    assert data["runs"][0]["result"] == f"score-heldout-{HAIKU}-score_v2-{STAMP}.json"
+    result = read(sc.results / f"score-heldout-{HAIKU}-score_v2-{STAMP}.json")
+    assert result["prompt_version"] == "score_v2"
+    rows = all_cost_rows(sc.out / f"score-{HAIKU}")
+    assert rows and {r["prompt_version"] for r in rows} == {"score_v2"}
+
+
+def test_tune_plain_score_eval_defaults_to_score_v2(tmp_path: Path, capsys):
+    sc = happy(tmp_path)
+    out = tmp_path / "evals" / "2026-12-11" / "plain-score"
+    code = main(["score", "--now", syn.NOW_ARG, "--out", str(out), "--labels", str(sc.labels),
+                 "--manifest", str(sc.manifest), "--bars", str(sc.bars), "--excluded-ids", str(sc.excluded_ids),
+                 "--results", str(sc.results), "--artifacts", str(tmp_path / "cache" / "plain-score"),
+                 "--sources", str(sc.sources), "--replies", str(sc.replies / f"score-{HAIKU}"),
+                 "--pages", str(sc.pages)])
+    capsys.readouterr()
+    assert code == EXIT_PASS
+    assert [p.name for p in sorted(sc.results.glob("score-*.json"))] == [
+        f"score-heldout-{HAIKU}-score_v2-{STAMP}.json"]
+
+
+def test_tune_summary_failed_shortfall_runs_the_next_model_and_picks_it(tmp_path: Path, capsys):
+    """25 pages missing leaves 36 usable; one Haiku summary fails twice, so 35 judged + 1 summary_failed = 36:
+    the shortfall is the model's, so Sonnet runs, judges all 36 and is the pick."""
+    sc = build(tmp_path, missing=JUST_ENOUGH)
+    sc.write_score(HAIKU)
+    sc.write_summaries(HAIKU)
+    fail_summaries(sc, HAIKU, ["I3"])
+    sc.write_summaries(SONNET)
+    code, stdout = run_pick(sc, capsys)
+    path, data = pick_file(sc.results)
+    haiku = read(sc.results / summaries_name(HAIKU))
+    assert summary_failed_ids(haiku) == [sc.row("I3").id]
+    assert (haiku["counts"]["judged"], bar_of(haiku, "judged_summaries")["status"]) == (35, "fail")
+    assert runs_of(data) == [("score", HAIKU), ("summaries", HAIKU), ("summaries", SONNET)]
+    assert data["runs"][1]["failing"] == ["judged_summaries"]
+    sonnet = read(sc.results / summaries_name(SONNET))
+    assert (sonnet["pass"], sonnet["counts"]["judged"]) == (True, 36)
+    assert code == EXIT_PASS
+    assert stdout == f"pick {path} score={HAIKU} summaries={SONNET}\n"
+    assert data["chosen"] == {"score": HAIKU, "summaries": SONNET}
+
+
+def test_tune_summary_failed_shortfall_with_an_invented_fact_also_runs_the_next_model(tmp_path: Path, capsys):
+    sc = build(tmp_path, missing=JUST_ENOUGH)
+    sc.write_score(HAIKU)
+    sc.write_summaries(HAIKU, major=["I4"])
+    fail_summaries(sc, HAIKU, ["I3"])
+    sc.write_summaries(SONNET)
+    code, _stdout = run_pick(sc, capsys)
+    _path, data = pick_file(sc.results)
+    assert data["runs"][1]["failing"] == ["invented_facts_max", "judged_summaries"]
+    assert runs_of(data) == [("score", HAIKU), ("summaries", HAIKU), ("summaries", SONNET)]
+    assert (code, data["chosen"]["summaries"]) == (EXIT_PASS, SONNET)
+
+
+def test_tune_every_usable_summary_failing_runs_the_next_model(tmp_path: Path, capsys):
+    """No Haiku summary usable: 0 judged, the issue bars not_measurable, 61 summary_failed >= 36: the model's."""
+    sc = build(tmp_path)
+    sc.write_score(HAIKU)
+    sc.write_summaries(HAIKU)
+    fail_summaries(sc, HAIKU, [n for n in sc.by_name if not n.startswith("D")])
+    sc.write_summaries(SONNET)
+    code, _stdout = run_pick(sc, capsys)
+    _path, data = pick_file(sc.results)
+    haiku = read(sc.results / summaries_name(HAIKU))
+    assert (haiku["counts"]["judged"], len(summary_failed_ids(haiku))) == (0, 61)
+    assert runs_of(data) == [("score", HAIKU), ("summaries", HAIKU), ("summaries", SONNET)]
+    assert (code, data["chosen"]["summaries"]) == (EXIT_PASS, SONNET)
+
+
+def test_tune_shortfall_summary_failed_cannot_close_runs_no_next_model(tmp_path: Path, capsys):
+    """26 pages missing leaves 35 usable; one fails: 34 judged + 1 summary_failed = 35 < 36. The pages are short,
+    which no model fixes, so Sonnet never runs (as today)."""
+    sc = build(tmp_path, missing=SHORT_BY_ONE)
+    sc.write_score(HAIKU)
+    sc.write_summaries(HAIKU)
+    fail_summaries(sc, HAIKU, ["I3"])
+    sc.write_summaries(SONNET)  # present, so only the fallback rule can keep Sonnet from running
+    code, stdout = run_pick(sc, capsys)
+    path, data = pick_file(sc.results)
+    haiku = read(sc.results / summaries_name(HAIKU))
+    assert (haiku["counts"]["judged"], summary_failed_ids(haiku)) == (34, [sc.row("I3").id])
+    assert code == EXIT_NO_PICK
+    assert stdout == f"pick {path} score={HAIKU} summaries=none\n"
+    assert runs_of(data) == [("score", HAIKU), ("summaries", HAIKU)]
+    assert not any(r["model"] == SONNET for r in all_cost_rows(sc.root))
+
+
+def _bars(section: str, statuses: Mapping[str, str], judged: int = 0) -> list[dict[str, Any]]:
+    keys = {"scoring": ("agreement_min_pct", "must_include_min_pct", "excluded_leaks_max", "flips_max_pct"),
+            "summaries": ("unsupported_numbers_max", "invented_facts_max", "judged_summaries")}
+    out = []
+    for sec, names in keys.items():
+        for key in names:
+            status = statuses.get(key, "pass") if sec == section else "not_in_this_eval"
+            bar = {"section": sec, "key": key, "status": status, "bar": 0, "value": 0}
+            if key == "judged_summaries":
+                bar.update({"bar": 36, "value": judged})
+            out.append(bar)
+    return out
+
+
+def _summaries_result(judged: int, statuses: Mapping[str, str], reasons: Sequence[str] = (),
+                      unjudged: int = 0) -> dict[str, Any]:
+    missing = [{"id": f"label{i:07d}", "reason": r} for i, r in enumerate(reasons)]
+    return {"kind": "summaries", "split": "heldout", "pass": False, "bars": _bars("summaries", statuses, judged),
+            "counts": {"labels": 61, "missing": len(missing), "summarised": judged + unjudged, "judged": judged,
+                       "unjudged": unjudged},
+            "missing": missing, "unjudged": [f"story{i:011d}" for i in range(unjudged)]}
+
+
+JF = {"judged_summaries": "fail"}
+
+
+@pytest.mark.parametrize(("result", "expected"), [
+    (_summaries_result(35, JF, ["summary_failed"]), True),
+    (_summaries_result(35, JF | {"invented_facts_max": "fail"}, ["summary_failed"]), True),
+    (_summaries_result(30, JF, ["summary_failed"] * 6 + ["thin_source"] * 3), True),
+    (_summaries_result(0, JF | {"unsupported_numbers_max": "not_measurable", "invented_facts_max": "not_measurable"},
+                       ["summary_failed"] * 61), True),
+    (_summaries_result(40, {"invented_facts_max": "fail"}), True),
+    (_summaries_result(34, JF, ["summary_failed", "thin_source"]), False),
+    (_summaries_result(30, JF, ["thin_source"] * 3 + ["paywalled"] * 2 + ["no_page_file"]), False),
+    (_summaries_result(30, JF, ["summary_failed"] * 5 + ["paywalled"]), False),
+    (_summaries_result(30, JF | {"invented_facts_max": "fail"}, ["thin_source"] * 6), False),
+    (_summaries_result(20, JF, [], unjudged=16), False),
+    (_summaries_result(40, {"invented_facts_max": "not_measurable"}), False),
+], ids=["35+1-closes", "35+1-closes-with-invented-fact", "30+6-closes-with-thin-too", "all-failed",
+        "invented-fact-only", "34+1-short", "pages-only", "30+5-short", "pages-short-with-invented-fact",
+        "unjudged-not-the-model", "not-measurable"])
+def test_tune_unit_result_fallback_ok_summaries(result: dict[str, Any], expected: bool):
+    fn = getattr(pick, "result_fallback_ok", None)
+    assert fn is not None, "contract: pick.result_fallback_ok(step, result) -> bool"
+    assert fn("summaries", result) is expected
+
+
+@pytest.mark.parametrize(("statuses", "expected"), [
+    ({"excluded_leaks_max": "fail"}, True),
+    ({"agreement_min_pct": "fail", "flips_max_pct": "fail"}, True),
+    ({"must_include_min_pct": "not_measurable"}, False),
+])
+def test_tune_unit_result_fallback_ok_score_is_the_bar_rule(statuses: Mapping[str, str], expected: bool):
+    fn = getattr(pick, "result_fallback_ok", None)
+    assert fn is not None, "contract: pick.result_fallback_ok(step, result) -> bool"
+    result = {"kind": "score", "split": "heldout", "pass": False, "bars": _bars("scoring", statuses), "missing": []}
+    assert fn("score", result) is expected
