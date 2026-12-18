@@ -1045,6 +1045,15 @@ The same PR replaces TDD §7's token table with the measured one and a link to d
 7. **P2's "cluster quality checked in E4 on 3 real runs"**: not in E4's criteria. Recommended: check it on R1's 11 Dec recording plus L1's two live mornings (no extra dispatch), and record it in docs/known-limits.md.
 8. **PRD criterion 23's wording** still says "a spot-check of 20 real summaries, at most 2 minor issues"; the approved bars (7 Dec amendment, `bars.yaml`) are ~~60~~ 🆕 36 judged (Kirushanth's card, 11 Dec, "Match production, judge at least 36") and ~~at most 3 minor~~ 🆕 no major issue, minor issues reported only (Kirushanth's card, 13 Dec, "Judge gates major issues only"). Recommended: the PR updates the PRD line to match the bars (a spec edit).
 
+### 🆕 Models at launch (his card, 18 Dec)
+
+Kirushanth's card, 18 Dec 18:31Z, chose "Live: Haiku scores, Sonnet summarises": "Waive score 80% and judged-36 bars (Locked line). About $0.21 a day. Real editions are the check; review in 2 weeks." Held-out e4 run 50352617253: Sonnet summaries 32 judged, 0 major issues; Haiku summaries 3 major; scoring Haiku 73.8%, equal to the keep-all baseline.
+
+- **Per-step model constants in `pipeline/llm.py`.** `llm.MODEL = "claude-haiku-5-5"` is unchanged and stays the model for cluster and score (their `build_request`, `score_batch`, `run` defaults). New `llm.SUMMARISE_MODEL = "claude-sonnet-5-5"` is the summarise step's model: the default `model` of `summarise.build_request`, `summarise.summarise_story` and `summarise.run` is `llm.SUMMARISE_MODEL`, so the daily run (`python -m pipeline run`, and so `daily.yml`) sends every summarise request with `model: claude-sonnet-5-5` and its `cost.jsonl` summarise rows carry `claude-sonnet-5-5`, priced at Sonnet rates; cluster and score requests and rows carry `claude-haiku-5-5`.
+- **Price.** `config/prices.toml` keeps its `[models.claude-sonnet-5-5.standard]` entry (no long-context tier); the meter prices a Sonnet row from it. The comment saying Sonnet is listed only for the eval is out of date.
+- **Evals unchanged.** Every explicit `--model` / `model=` argument still wins. `pick` still tries `pick.CANDIDATES` (Haiku, then Sonnet) for each step; the judge stays `judge.MODEL`. The scoring eval's default model stays `llm.MODEL`.
+- **Tests.** `pipeline/tests/test_models_at_launch.py` (test author): the constants, the summarise/score defaults, an offline full run with `--dump-requests` (summarise requests and cost rows Sonnet at Sonnet's price, cluster and score Haiku), the Sonnet price entry, and `pick.CANDIDATES`. `test_summarise.py` and `test_eval_faithfulness_builder.py` now pin summarise's production default to `llm.SUMMARISE_MODEL`.
+
 ## Real recordings (issue R1) 🆕
 
 🆕 Contract for R1 (TDD §12 "Recorded replies"): real replies for cluster, score and summarise, made by one `dev-run.yml` run with the test key and committed with the prompt version that made them. Code: `pipeline/recordings.py`; the hooks are in `llm.make_meter` (the wrapper) and `run.main` (`finish`, after the run's last line is written). The recorded-reply file format above does not change.
