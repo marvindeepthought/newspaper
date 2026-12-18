@@ -17,9 +17,12 @@ pipeline/tests/test_eval_pick.py and test_eval_pick_builder.py. Known gaps: docs
    (`scoring.run` / `faithfulness.run`) into `<out>/<step>-<model>/`, with its own `cost.jsonl`
    and so its own run cap (`RUN_CAP_USD[step]`); results go to `--results`.
    - exit 0 (every bar passes): that model is the step's pick; the next model is not run.
-   - exit 8 with only `fallback_ok` failures (model-dependent quality bars that `fail`): run the
-     next model. With any other failing bar (`not_measurable`, or `judged_summaries` short
-     because pages are missing), or no next model: the step has no pick; go on to the next step.
+   - exit 8 and `result_fallback_ok(step, result)`: run the next model. That is `fallback_ok`
+     (only model-dependent quality bars that `fail`), or 🆕 a `judged_summaries` shortfall that
+     the model's own `summary_failed` stories would close (judged + summary_failed >= the bar;
+     Kirushanth's card, 17 Dec, "Tune on the dev half, then rerun"). With any other failing bar
+     (`not_measurable`, or `judged_summaries` short because pages are missing or summaries went
+     unjudged), or no next model: the step has no pick; go on to the next step.
    - exit 2, 3 or 1: stop the whole pick at once (no further request), write the pick file with
      what has run, return that exit code.
 3. Write `eval/results/pick-<YYYYMMDDTHHMMZ>.json` (`PickResult`): ids, counts, hashes and
@@ -78,6 +81,7 @@ EXIT_NO_PICK = EXIT_BAR_FAILED
 __all__ = [
     "CANDIDATES", "RECORDING", "ROOM_USD", "RUN_CAP_USD", "STEPS", "WORST_CASE_STORIES",
     "MeasuredStage", "PickResult", "StepRun", "cost_report", "fallback_ok", "measured", "pick_path",
+    "result_fallback_ok",
     "project_daily", "run_cost_report", "run_import", "run_pick",
 ]
 
@@ -119,8 +123,9 @@ QUALITY_BARS: Mapping[str, frozenset[str]] = {
     "score": frozenset({"agreement_min_pct", "must_include_min_pct", "excluded_leaks_max", "flips_max_pct"}),
     "summaries": frozenset({"unsupported_numbers_max", "invented_facts_max"}),
 }
-"""The bars a stronger model could pass (`fallback_ok`). `judged_summaries` is not one: it fails only
-when pages are missing, which no model fixes."""
+"""The bars a stronger model could pass (`fallback_ok`). `judged_summaries` is not one: when pages are
+missing, no model fixes it; 🆕 when the model's own `summary_failed` stories cause it, `result_fallback_ok`
+lets the next model run."""
 
 STAGE_ORDER: tuple[str, ...] = ("cluster", "score", "summarise", "judge")
 IN_FLIGHT = 2
@@ -211,6 +216,31 @@ def fallback_ok(step: str, failing: Sequence[tuple[str, str]]) -> bool:
     if quality is None or not failing:
         return False
     return all(status == "fail" and key in quality for key, status in failing)
+
+
+def _failing(step: str, result: Mapping[str, Any]) -> list[tuple[str, str]]:
+    """`(key, status)` of every bar of the step's own section that did not pass."""
+    return [(str(b["key"]), str(b["status"])) for b in result["bars"]
+            if b["section"] == SECTIONS[step] and b["status"] != "pass"]
+
+
+def result_fallback_ok(step: str, result: Mapping[str, Any]) -> bool:
+    """True when the next model should run after this failed result (what `run_pick` uses).
+
+    🆕 A summaries result whose `judged_summaries` bar fails is model-fixable when `counts.judged`
+    plus the `missing` entries with reason `summary_failed` reach that bar: the shortfall is the
+    model's own output, so every failing summaries bar (`fail` or `not_measurable`) is too
+    (Kirushanth's card, 17 Dec, "Tune on the dev half, then rerun"). A shortfall that needs pages
+    (thin_source, paywalled, fetch reasons) or unjudged summaries is not. Otherwise, and always
+    for `score`, it is `fallback_ok(step, failing)` on the step's section."""
+    failing = _failing(step, result)
+    judged_bar = [b for b in result["bars"] if b["section"] == SECTIONS[step]
+                  and b["key"] == "judged_summaries" and b["status"] == "fail"]
+    if step != "summaries" or not judged_bar:
+        return fallback_ok(step, failing)
+    judged = int(result["counts"]["judged"])
+    failed = sum(1 for m in result.get("missing", ()) if m.get("reason") == "summary_failed")
+    return judged + failed >= float(judged_bar[0]["bar"])
 
 
 def _when(now: object) -> datetime:
@@ -739,17 +769,17 @@ def run_pick(args: argparse.Namespace) -> int:
                     stopped = {"exit": code, "step": step, "model": model}
                     break
                 result = _read_result(result_file)
-                failing = [(str(b["key"]), str(b["status"])) for b in result["bars"]
-                           if b["section"] == SECTIONS[step] and b["status"] != "pass"]
+                failing = _failing(step, result)
                 passed = code == EXIT_PASS and result.get("pass") is True and not failing
                 runs.append(StepRun(step, model, code, result_file.name, _sha256(result_file), passed,
                                     tuple(k for k, _ in failing), cost))
                 if passed:
                     chosen[step] = model
                     break
-                if not fallback_ok(step, failing) or i == len(plan.candidates) - 1:
+                fixable = result_fallback_ok(step, result)
+                if not fixable or i == len(plan.candidates) - 1:
                     log.info("pick: %s has no pick (%s on %s: %s)", step, ", ".join(k for k, _ in failing), model,
-                             "no other model can fix this" if not fallback_ok(step, failing) else "last candidate")
+                             "no other model can fix this" if not fixable else "last candidate")
                     break
                 log.info("pick: %s fails %s on %s; trying the next model", step,
                          ", ".join(k for k, _ in failing), model)

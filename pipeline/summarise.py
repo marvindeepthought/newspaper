@@ -31,7 +31,7 @@ How it works (this was the contract the tests were written from):
   as in the edition schema. The reply is **usable** when the headline has 1 to
   `HEADLINE_MAX_WORDS` (12) words, the summary `SUMMARY_MIN_WORDS` to `SUMMARY_MAX_WORDS` (50 to
   70), and `why`, when the story is not thin and `why` is not null, at most `WHY_MAX_WORDS` (45).
-  Otherwise it raises `SummaryReplyError` (or `llm.ReplyError`).
+  Otherwise it raises `SummaryReplyError` (`SummaryLengthError` for a word limit) or `llm.ReplyError`.
 - **Thin stories: why is null.** A story is thin (`is_thin`) when its `Body.text` has fewer than
   `WHY_MIN_WORDS` (60) words: it passed the 40-word thin check, but too little source text is
   left to ground a why-it-matters line (PRD section 7, "Drop 'why it matters' for thin
@@ -47,7 +47,14 @@ How it works (this was the contract the tests were written from):
 - **Failures: retry once, then drop.** A call whose reply is refused (`stop_reason`
   `refusal`), cut off (`max_tokens`), has no text, is not JSON, doesn't match the schema, breaks
   a word limit, or that fails with an API error, is retried once under the same reply name
-  (offline, that replays the same recording, so a bad recording always ends in a drop). After a
+  (offline, that replays the same recording, so a bad recording always ends in a drop).
+  Every failure but a word limit retries with the original request, byte for byte. 🆕 A reply
+  that parses but breaks a word limit (`SummaryLengthError`, which names every failing field)
+  retries with the original request unchanged plus one more user message, a short note
+  (`length_note`, under 60 words) giving each failing field, its counted words (`words`) and the
+  allowed range; it holds field names, numbers and fixed words only, never reply or source text
+  (Kirushanth's card, 17 Dec, "Tune on the dev half, then rerun"; pipeline/README.md, "Summary
+  length retry note"). After a
   second failure the story is skipped: one `log.jsonl` line `{"stage": "summarise", "id": <story
   id>, "topic": <Selected.topic>, "score": <Selected.score>, "kept": false, "decision":
   "summary_failed", "reason": "summarise call summarise-<id> failed twice: <why>"}`, and no
@@ -161,6 +168,41 @@ class SummaryReplyError(Exception):
     """A summarise reply that can't be used: off the schema, or breaking a word limit."""
 
 
+@dataclass(frozen=True)
+class LengthProblem:
+    """One field that broke its word-count rule: its name, its counted words and the allowed range."""
+
+    field: str
+    counted: int
+    allowed: str  # "1 to 12", "50 to 70", "at most 45"
+
+    def describe(self) -> str:
+        return f"{self.field}: {self.counted} words, allowed {self.allowed} words"
+
+
+class SummaryLengthError(SummaryReplyError):
+    """A reply that parses and matches the schema but breaks one or more word-count rules. Carries
+    every failing field (`problems`), so the retry's note can name them all."""
+
+    def __init__(self, problems: Sequence[LengthProblem]) -> None:
+        self.problems = tuple(problems)
+        super().__init__("; ".join(p.describe() for p in self.problems))
+
+
+def length_note(problems: Sequence[LengthProblem]) -> str:
+    """The retry's short user note after a word-count failure: each failing field, its counted words
+    and the allowed range. Field names, numbers and fixed words only: never reply or source text."""
+    return ("Your reply broke a length rule. " + " ".join(p.describe() + "." for p in problems)
+            + " Reply again in the same JSON format with every field within its limit.")
+
+
+def with_note(request: Mapping[str, object], note: str) -> dict[str, object]:
+    """`request` unchanged, plus one more user message holding `note` after its original messages."""
+    messages = request["messages"]
+    assert isinstance(messages, list)
+    return {**request, "messages": [*messages, {"role": "user", "content": note}]}
+
+
 def parse_reply(reply: Mapping[str, object], story_id: str, thin: bool, schema: Mapping[str, object]) -> Summary:
     """The story's Summary from a reply. Blank `why` is null; on a thin story `why` is null.
     Raises `llm.ReplyError` (refusal, max_tokens, no text, not JSON) or `SummaryReplyError`
@@ -179,14 +221,17 @@ def parse_reply(reply: Mapping[str, object], story_id: str, thin: bool, schema: 
     had_why = why is not None
     if thin:
         why = None
+    problems: list[LengthProblem] = []
     n = words(headline)
     if not 1 <= n <= HEADLINE_MAX_WORDS:
-        raise SummaryReplyError(f"headline has {n} words, not 1 to {HEADLINE_MAX_WORDS}")
+        problems.append(LengthProblem("headline", n, f"1 to {HEADLINE_MAX_WORDS}"))
     n = words(summary)
     if not SUMMARY_MIN_WORDS <= n <= SUMMARY_MAX_WORDS:
-        raise SummaryReplyError(f"summary has {n} words, not {SUMMARY_MIN_WORDS} to {SUMMARY_MAX_WORDS}")
+        problems.append(LengthProblem("summary", n, f"{SUMMARY_MIN_WORDS} to {SUMMARY_MAX_WORDS}"))
     if why is not None and (n := words(str(why))) > WHY_MAX_WORDS:
-        raise SummaryReplyError(f"why has {n} words, over {WHY_MAX_WORDS}")
+        problems.append(LengthProblem("why", n, f"at most {WHY_MAX_WORDS}"))
+    if problems:
+        raise SummaryLengthError(problems)
     if thin and had_why:
         log.warning("summarise: %s is thin (under %d words of source text); its why is dropped",
                     story_id, WHY_MIN_WORDS)
@@ -369,14 +414,22 @@ def summarise_story(ctx: RunContext, meter: Meter, story: Selected, body: Body,
     name = reply_name(story.story_id)
     thin = is_thin(body)
     request = build_request(story, body, previous, prompt, schema, model=model)
+    send: Mapping[str, object] = request
     why = ""
     for attempt in (1, 2):
         try:
-            reply = meter.call(stage="summarise", prompt_version=prompt_version, reply_name=name, request=request)
+            reply = meter.call(stage="summarise", prompt_version=prompt_version, reply_name=name, request=send)
             got = parse_reply(reply, story.story_id, thin, schema)
         except (MeterError, FileNotFoundError):
             raise  # the cost cap, a refused request or a missing recording stops the run
+        except SummaryLengthError as e:
+            why = f"{type(e).__name__}: {e}"
+            log.warning("summarise: %s attempt %d failed (%s)%s", name, attempt, why,
+                        "; retrying once with a length note" if attempt == 1 else "; story dropped")
+            send = with_note(request, length_note(e.problems))
+            continue
         except Exception as e:
+            send = request
             why = f"{type(e).__name__}: {e}"
             log.warning("summarise: %s attempt %d failed (%s)%s", name, attempt, why,
                         "; retrying once" if attempt == 1 else "; story dropped")

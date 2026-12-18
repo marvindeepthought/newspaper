@@ -8,9 +8,13 @@ How it works (this was the contract the tests were written from):
   "Recorded replies"). 30 clusters are 2 calls.
 - **Request.** Model `llm.MODEL`, effort `EFFORT` ("low"), structured output against
   `pipeline/schemas/score_reply.schema.json`. The system prompt is
-  `pipeline/prompts/score_v1.md` (the PRD section 7 rubric, verbatim), sent as one system text
-  block marked for prompt caching (`cache_control` ephemeral), so the rubric is the cached
-  prefix. The user message holds yesterday's stories (id and headline, from `yesterday`) as
+  `pipeline/prompts/<PROMPT_VERSION>.md`, sent as one system text block marked for prompt
+  caching (`cache_control` ephemeral), so the rubric is the cached prefix. 🆕 `PROMPT_VERSION` is
+  `score_v2` (Kirushanth's card, 17 Dec, "Tune on the dev half, then rerun"): the same reply
+  contract, bands, exclusions and 3-or-more-sources rule as `score_v1` (the PRD section 7 rubric,
+  verbatim, kept unchanged for older recordings), with bands that rate how much this reader would
+  want the story in a short morning digest, written from the dev half of the labels only.
+  The user message holds yesterday's stories (id and headline, from `yesterday`) as
   hidden context, then each cluster with its id and source count and each of its items (source
   name, title, the first `DESCRIPTION_CHARS` characters of its description) inside its own
   `<source name="...">` block (`llm.source_block`).
@@ -50,7 +54,7 @@ from pipeline.models import Cluster, ClusterOutput, RunContext, Score, ScoreOutp
 
 log = logging.getLogger("pipeline.score")
 
-PROMPT_VERSION = "score_v1"
+PROMPT_VERSION = "score_v2"
 BATCH_SIZE = 15
 EFFORT = "low"
 MAX_TOKENS = 16_000  # output, thinking included; TDD section 7 guesses ~2K a call
