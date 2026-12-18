@@ -108,7 +108,7 @@ jobs:
                 "${roots[@]}"
               ;;
             eval)
-              # E1a: the scoring eval with its defaults (held-out half, llm.MODEL, score_v1); the result
+              # E1a: the scoring eval with its defaults (held-out half, llm.MODEL, score.PROMPT_VERSION); the result
               # goes to eval/results/, the blurb cache to artifacts/ (never uploaded).
               python -m pipeline.eval score --now "$NOW" --out "$EVAL_OUT" "${roots[@]}"
               ;;

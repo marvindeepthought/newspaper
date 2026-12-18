@@ -11,6 +11,8 @@ from __future__ import annotations
 import dataclasses
 import hashlib
 import json
+import re
+import subprocess
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, cast
@@ -489,25 +491,87 @@ def _committed_results() -> list[Path]:
     return sorted((REPO / "eval" / "results").glob("calibration-*.json"))
 
 
+def _historic_bars(want_sha: str) -> bytes | None:
+    """The bytes of an earlier committed bars.yaml whose SHA-256 is `want_sha`, from git history, or None
+    when git or the history is not available (CI's python job checks out one commit)."""
+    try:
+        log = subprocess.run(["git", "-C", str(REPO), "log", "--format=%H", "--", str(bars_mod.BARS_PATH)],
+                             capture_output=True, timeout=30, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    for commit in log.stdout.decode().split():
+        shown = subprocess.run(["git", "-C", str(REPO), "show", f"{commit}:{bars_mod.BARS_PATH}"],
+                               capture_output=True, timeout=30, check=False)
+        if shown.returncode == 0 and sha(shown.stdout) == want_sha:
+            return shown.stdout
+    return None
+
+
+def _bar_lines(text: str) -> dict[tuple[str, str], int]:
+    """`(section, key) -> value` of a bars file's lines, read without the current `KEYS` (so an older
+    file with other keys still reads)."""
+    found: dict[tuple[str, str], int] = {}
+    section = ""
+    for line in text.splitlines():
+        if m := re.fullmatch(r"([a-z_]+):(?:\s+#.*)?", line):
+            section = m.group(1)
+        elif m := re.fullmatch(r"  ([a-z_]+): ([0-9]+)(?:\s+#.*)?", line):
+            found[(section, m.group(1))] = int(m.group(2))
+    return found
+
+
 def test_every_committed_calibration_result_is_reproduced_by_calibrate(tmp_path: Path, capsys):
     """Matched by SHA-256: the grades file under config/testset/, the verdicts file under
-    pipeline/eval/calibration/ and bars.yaml. Passes trivially until the first result is committed."""
+    pipeline/eval/calibration/ and bars.yaml. Passes trivially until the first result is committed.
+
+    🆕 bars.yaml changes after a calibration result is committed (E4: agreement 80, the keep-all
+    margin bar; Kirushanth's card, 18 Dec). A result whose `bars_sha256` is the current file's is
+    compared whole, as before. A result made with an earlier bars.yaml is rerun with the current
+    file and must match whole except `bars_sha256` and the bars of the sections calibrate doesn't
+    check (`not_in_this_eval` on both sides): its `judge` bars (the only ones calibrate checks, so
+    `pass`), metrics, counts and every other field must be equal, and the current file must hold the
+    `judge` values the result recorded. When git history is available, the earlier file is found by
+    its SHA-256 and every bar the result recorded must be that file's value."""
     grade_files = {sha(p.read_bytes()): p for p in (REPO / "config" / "testset").glob("calibration_grades*.jsonl")}
     verdict_files = {sha(p.read_bytes()): p for p in (REPO / calibration.VERDICTS_DIR).glob("verdicts-*.jsonl")}
-    bars_files = {sha(p.read_bytes()): p for p in [REPO / bars_mod.BARS_PATH]}
+    current_bars = REPO / bars_mod.BARS_PATH
+    current_sha = sha(current_bars.read_bytes())
+    current_values = _bar_lines(current_bars.read_text(encoding="utf-8"))
     for n, committed in enumerate(_committed_results()):
         want = json.loads(committed.read_text(encoding="utf-8"))
         grades = grade_files.get(want["grades_sha256"])
         verdicts = verdict_files.get(want["verdicts_sha256"])
-        bars = bars_files.get(want["bars_sha256"])
-        assert grades and verdicts and bars, f"{committed.name}: its grades, verdicts or bars file is not committed"
+        assert grades and verdicts, f"{committed.name}: its grades or verdicts file is not committed"
         out = tmp_path / str(n)
         code = main(["calibrate", "--now", want["now"], "--grades", str(grades), "--verdicts", str(verdicts),
-                     "--bars", str(bars), "--results", str(out)])
+                     "--bars", str(current_bars), "--results", str(out)])
         capsys.readouterr()
         assert code in (0, 8)
         [got_path] = list(out.iterdir())
         assert got_path.name == committed.name
         got = json.loads(got_path.read_text(encoding="utf-8"))
         got["git_sha"] = want["git_sha"]
-        assert got == want, f"{committed.name} is not what calibrate makes from the committed files"
+        if want["bars_sha256"] == current_sha:
+            assert got == want, f"{committed.name} is not what calibrate makes from the committed files"
+            continue
+        # Made with an earlier bars.yaml.
+        def judge_bars(result: dict[str, Any]) -> list[dict[str, Any]]:
+            return [b for b in result["bars"] if b["section"] == "judge"]
+
+        def other_bars(result: dict[str, Any]) -> list[dict[str, Any]]:
+            return [b for b in result["bars"] if b["section"] != "judge"]
+
+        assert judge_bars(want), f"{committed.name}: records no judge bar"
+        assert judge_bars(got) == judge_bars(want), f"{committed.name}: the judge bars are not reproduced"
+        for b in judge_bars(want):
+            assert current_values[("judge", b["key"])] == b["bar"], f"{committed.name}: judge bar {b['key']} changed"
+        for b in other_bars(want) + other_bars(got):
+            assert b["status"] == "not_in_this_eval", f"{committed.name}: {b['key']} is checked by calibrate"
+        rest_got = {k: v for k, v in got.items() if k not in ("bars", "bars_sha256")}
+        rest_want = {k: v for k, v in want.items() if k not in ("bars", "bars_sha256")}
+        assert rest_got == rest_want, f"{committed.name} is not what calibrate makes from the committed files"
+        historic = _historic_bars(want["bars_sha256"])
+        if historic is not None:
+            recorded = {(b["section"], b["key"]): b["bar"] for b in want["bars"]}
+            assert recorded == _bar_lines(historic.decode("utf-8")), (
+                f"{committed.name}: its bars are not the committed bars.yaml it names")

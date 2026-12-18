@@ -45,7 +45,7 @@ def score(ctx: RunContext, clusters: ClusterOutput) -> ScoreOutput:
 
 
 def select(ctx: RunContext, clusters: ClusterOutput, scores: ScoreOutput) -> SelectOutput:
-    """In code, no model call: excluded and continuing stories with no new fact out, threshold 6,
+    """In code, no model call: excluded and continuing stories with no new fact out, threshold 2,
     sports cap 2, topic cap 6, cap 20, floor of 5, tie-break by source count then newest item (P4)."""
     return select_stage.run(ctx, clusters, scores)
 

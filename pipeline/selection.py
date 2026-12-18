@@ -11,13 +11,14 @@ How it works (this is the contract the tests are written from):
 - **Order.** Eligible clusters are ranked by score, highest first; then the number
   of distinct sources (item `source` names) in the cluster, most first; then the newest item's
   `published_at`, newest first; then cluster id, so the order is total and deterministic.
-- **Walk.** In that order, each eligible cluster scoring at or above `THRESHOLD` (6) is checked
+- **Walk.** In that order, each eligible cluster scoring at or above `THRESHOLD` (2) is checked
   against, in this order: `SPORTS_CAP` (2 Sports stories) → `sports_cap`; `TOPIC_CAP` (6 stories
   of its topic) → `topic_cap`; `MAX_STORIES` (20) → `cap`. Otherwise it is kept: decision
   `update` for a continuing story with a new fact, else `kept`. A slot a cap frees goes to the
   next cluster in order, whatever its topic.
 - **Floor.** If fewer than `FLOOR` (5) are kept after the walk, eligible clusters below the
   threshold are taken in the same order, under the same sports and topic caps, until 5 are kept.
+  At threshold 2 the floor only ever takes clusters scoring 0 or 1.
   Below-threshold clusters not taken → `threshold`.
 - **Output.** `SelectOutput`, stories in rank order (highest score first). Each `Selected` has
   `cluster_id` and `story_id` (`pipeline.ids.story_id` of the earliest item's URL; earliest by
@@ -54,7 +55,9 @@ from pipeline.models import (
 
 log = logging.getLogger("pipeline.select")
 
-THRESHOLD = 6
+THRESHOLD = 2
+"""🆕 2, was 6 (Kirushanth's card, 18 Dec, "Filter low, rank for the 20"): the score filters noise, and
+the rank and `MAX_STORIES` decide the edition."""
 SPORTS_CAP = 2
 TOPIC_CAP = 6
 MAX_STORIES = 20

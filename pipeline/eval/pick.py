@@ -120,10 +120,12 @@ SECTIONS: Mapping[str, str] = {"score": "scoring", "summaries": "summaries"}
 """Each step's section of bars.yaml: the bars its result passes or fails on."""
 
 QUALITY_BARS: Mapping[str, frozenset[str]] = {
-    "score": frozenset({"agreement_min_pct", "must_include_min_pct", "excluded_leaks_max", "flips_max_pct"}),
+    "score": frozenset({"agreement_min_pct", "must_include_min_pct", "excluded_leaks_max", "flips_max_pct",
+                        "baseline_margin_min_pct"}),
     "summaries": frozenset({"unsupported_numbers_max", "invented_facts_max"}),
 }
-"""The bars a stronger model could pass (`fallback_ok`). `judged_summaries` is not one: when pages are
+"""The bars a stronger model could pass (`fallback_ok`). 🆕 `baseline_margin_min_pct` is one (Kirushanth's
+card, 18 Dec, "Filter low, rank for the 20"). `judged_summaries` is not one: when pages are
 missing, no model fixes it; 🆕 when the model's own `summary_failed` stories cause it, `result_fallback_ok`
 lets the next model run."""
 

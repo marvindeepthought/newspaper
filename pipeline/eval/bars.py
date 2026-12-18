@@ -18,7 +18,7 @@ this shape and nothing else (a guess is never made):
 Every section and every key must appear exactly once. A missing, repeated or unknown section or
 key, a value that isn't a plain base-10 integer (no sign, no decimal point, no underscore), tabs,
 or any other line → `BarsError` naming the line number. Percentages are whole percents
-(`agreement_min_pct: 85`), so every comparison is exact integer arithmetic, never a float.
+(`agreement_min_pct: 80`), so every comparison is exact integer arithmetic, never a float.
 
 Comparisons (`check_scoring`)
 -----------------------------
@@ -30,6 +30,13 @@ With `n` the stories the metric is computed on:
 - `excluded_leaks_max`: pass when `leaks <= excluded_leaks_max`; not measurable (no excluded-ids
   file, see scoring.py) fails.
 - `flips_max_pct`: pass when `flipped * 100 <= flips_max_pct * n`.
+- 🆕 `baseline_margin_min_pct` (Kirushanth's card, 18 Dec, "Filter low, rank for the 20"): with
+  `a_k` the rep's agreement and `b_k` its keep-all baseline agreement (scoring.py, "Metrics") over
+  the same `n_k`, pass when every rep has `(a_k - b_k) * 100 >= baseline_margin_min_pct * n_k`.
+  The result is the worst rep's (lowest `(a_k - b_k) / n_k`, the first such): `value`
+  `round((a - b) * 100 / n, 1)` (negative when the cut does worse than keep-all), `numerator`
+  `a - b`, `denominator` `n`. Any rep with `n` = 0, or no baseline (`baseline_agreement` None),
+  is not measurable, which fails.
 
 With `n` = 0 (every label missing) every scoring bar fails. The `summaries` and `judge` sections
 are recorded in every result but checked by E1b and E3, not here (`BarResult.status`
@@ -57,7 +64,8 @@ BARS_VERSION = 1
 SECTIONS: tuple[str, ...] = ("scoring", "summaries", "judge")
 
 KEYS: Mapping[str, tuple[str, ...]] = {
-    "scoring": ("agreement_min_pct", "must_include_min_pct", "excluded_leaks_max", "flips_max_pct"),
+    "scoring": ("agreement_min_pct", "must_include_min_pct", "excluded_leaks_max", "flips_max_pct",
+                "baseline_margin_min_pct"),
     "summaries": ("unsupported_numbers_max", "invented_facts_max", "judged_summaries"),
     "judge": ("agree_min", "calibration_grades"),
 }
@@ -178,6 +186,20 @@ def _min_pct(section: str, key: str, bar: int, pairs: Sequence[tuple[int, int]],
     return BarResult(section, key, bar, _pct(hits, of), hits, of, "pass" if ok else "fail")
 
 
+def _margin(bar: int, m: ScoringMetrics) -> BarResult:
+    """The keep-all margin bar, by the module docstring."""
+    key = "baseline_margin_min_pct"
+    if m.baseline_agreement is None:
+        return BarResult("scoring", key, bar, None, None, None, "not_measurable",
+                         "no keep-all baseline in the metrics")
+    pairs = [(a - b, n) for (a, n), (b, _nb) in zip(m.agreement, m.baseline_agreement, strict=True)]
+    if not pairs or any(n == 0 for _d, n in pairs):
+        return BarResult("scoring", key, bar, None, None, None, "not_measurable", "every label is missing")
+    diff, n = min(pairs, key=lambda p: Fraction(p[0], p[1]))
+    ok = all(d * 100 >= bar * k for d, k in pairs)
+    return BarResult("scoring", key, bar, _pct(diff, n), diff, n, "pass" if ok else "fail")
+
+
 def check_scoring(bars: Bars, metrics: object) -> list[BarResult]:
     """One `BarResult` per key of `bars.values["scoring"]`, in `KEYS` order, from a
     `pipeline.eval.scoring.ScoringMetrics` (typed `object` here to avoid an import cycle), by the
@@ -205,6 +227,8 @@ def check_scoring(bars: Bars, metrics: object) -> list[BarResult]:
                 leaks = max(m.excluded_leaks)
                 results.append(BarResult("scoring", key, bar[key], leaks, None, None,
                                          "pass" if leaks <= bar[key] else "fail"))
+        elif key == "baseline_margin_min_pct":
+            results.append(_margin(bar[key], m))
         elif key == "flips_max_pct":
             flipped, of = m.flips
             if of == 0:
