@@ -5,7 +5,7 @@ Unit tests: pipeline/tests/test_meter_unit.py. Known gaps: docs/known-limits.md 
 How a pipeline stage makes a model call
 ---------------------------------------
     meter = Meter(out_dir=ctx.out_dir, prices=load_prices(), transport=..., clock=...)
-    reply = meter.call(stage="score", prompt_version="score_v1", reply_name="score-0", request={...})
+    reply = meter.call(stage="score", prompt_version="score_v2", reply_name="score-0", request={...})
 
 `Meter.call` does, in order:
 

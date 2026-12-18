@@ -256,7 +256,10 @@ def test_criterion_a_dev_run_concurrency_group_is_set_without_cancelling() -> No
 
 
 def test_criterion_a_job_timeout_is_45_minutes() -> None:
-    assert re.search(r"^\s*timeout-minutes:\s*45\s*$", code(), re.M)
+    # Every target keeps 45 minutes except E4's `e4`, which gets 180 (pipeline/README.md, "Model pick
+    # (E4)", "`dev-run.yml` change"): one job, one expression on the target.
+    found = re.findall(r"^\s*timeout-minutes:\s*(.+?)\s*$", code(), re.M)
+    assert found == ["${{ inputs.target == 'e4' && 180 || 45 }}"], found
 
 
 # ---------------------------------------------------------------- criterion (a): cost artifact and month cap

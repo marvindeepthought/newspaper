@@ -1,0 +1,20 @@
+{
+  "prompt_version": "summarise_v1",
+  "model": "claude-sonnet-5-5",
+  "response": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"headline\":\"Mudslide in Peru's Andes kills at least 21 people, several missing\",\"summary\":\"A mudslide hit houses in Ascensión district, Huancavelica region, on Wednesday night after heavy rain, killing at least 21 people, officials said. Several people are missing. Indeci said 23 homes were destroyed, 54 damaged and 68 people left homeless. Search and rescue continues, with more than 300 police deployed, President Keiko Fujimori said.\",\"why\":\"Peru is under a state of emergency over rain and flooding linked to this year's strongest-ever El Niño, which has caused severe rainfall across Latin America. The country has had more than 100 landslides this year.\"}"
+      }
+    ],
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 824,
+      "output_tokens": 232,
+      "cache_read_input_tokens": 1224,
+      "cache_creation_input_tokens": 0
+    }
+  },
+  "request_id": "req_011Ci9hrxUZEHNP3vdzDv1rA"
+}

@@ -1,0 +1,192 @@
+{
+  "bars": [
+    {
+      "bar": 18,
+      "denominator": 20,
+      "key": "agree_min",
+      "note": "",
+      "numerator": 19,
+      "section": "judge",
+      "status": "pass",
+      "value": 19
+    },
+    {
+      "bar": 20,
+      "denominator": null,
+      "key": "calibration_grades",
+      "note": "",
+      "numerator": null,
+      "section": "judge",
+      "status": "pass",
+      "value": 20
+    },
+    {
+      "bar": 85,
+      "denominator": null,
+      "key": "agreement_min_pct",
+      "note": "checked by E1a",
+      "numerator": null,
+      "section": "scoring",
+      "status": "not_in_this_eval",
+      "value": null
+    },
+    {
+      "bar": 90,
+      "denominator": null,
+      "key": "must_include_min_pct",
+      "note": "checked by E1a",
+      "numerator": null,
+      "section": "scoring",
+      "status": "not_in_this_eval",
+      "value": null
+    },
+    {
+      "bar": 0,
+      "denominator": null,
+      "key": "excluded_leaks_max",
+      "note": "checked by E1a",
+      "numerator": null,
+      "section": "scoring",
+      "status": "not_in_this_eval",
+      "value": null
+    },
+    {
+      "bar": 5,
+      "denominator": null,
+      "key": "flips_max_pct",
+      "note": "checked by E1a",
+      "numerator": null,
+      "section": "scoring",
+      "status": "not_in_this_eval",
+      "value": null
+    },
+    {
+      "bar": 0,
+      "denominator": null,
+      "key": "unsupported_numbers_max",
+      "note": "checked by E1b",
+      "numerator": null,
+      "section": "summaries",
+      "status": "not_in_this_eval",
+      "value": null
+    },
+    {
+      "bar": 0,
+      "denominator": null,
+      "key": "invented_facts_max",
+      "note": "checked by E1b",
+      "numerator": null,
+      "section": "summaries",
+      "status": "not_in_this_eval",
+      "value": null
+    },
+    {
+      "bar": 36,
+      "denominator": null,
+      "key": "judged_summaries",
+      "note": "checked by E1b",
+      "numerator": null,
+      "section": "summaries",
+      "status": "not_in_this_eval",
+      "value": null
+    }
+  ],
+  "bars_sha256": "48d1f8eb87e20f3fd92f6cc344f0f14b3d4b3f1f98432b197bf51e71db31e1b6",
+  "counts": {
+    "agreed": 19,
+    "disagreed": 1,
+    "graded": 20,
+    "verdicts": 22
+  },
+  "disagreements": [
+    {
+      "items": [
+        "groundedness",
+        "faithfulness"
+      ],
+      "story_id": "cbbb70c8d8fd25bb"
+    }
+  ],
+  "git_sha": "42737c5332ef5c91efcac0578c9764c9072db169",
+  "grades_sha256": "256e73d2e72d53d0e1a24765cb0937d369cfb2ca7520fdea72061954775582cf",
+  "judge_effort": "medium",
+  "judge_model": "claude-opus-5-5",
+  "judge_prompt_sha256": "f178fb738e9b25f52c8f4f940c0d2dfeb1b71d48558515abe6a7a5099755be68",
+  "judge_prompt_version": "judge_v1",
+  "kind": "calibration",
+  "metrics": {
+    "exact_agreed": 14,
+    "judge_grades": {
+      "faithfulness": {
+        "fail": 0,
+        "minor": 4,
+        "pass": 16
+      },
+      "groundedness": {
+        "fail": 0,
+        "minor": 2,
+        "pass": 18
+      }
+    },
+    "lenient_agreed": 14,
+    "owner_grades": {
+      "faithfulness": {
+        "fail": 1,
+        "minor": 0,
+        "pass": 19
+      },
+      "groundedness": {
+        "fail": 1,
+        "minor": 1,
+        "pass": 18
+      }
+    },
+    "per_item": {
+      "faithfulness": {
+        "agreed": 19,
+        "table": {
+          "fail": {
+            "fail": 0,
+            "minor": 1,
+            "pass": 0
+          },
+          "minor": {
+            "fail": 0,
+            "minor": 0,
+            "pass": 0
+          },
+          "pass": {
+            "fail": 0,
+            "minor": 3,
+            "pass": 16
+          }
+        }
+      },
+      "groundedness": {
+        "agreed": 19,
+        "table": {
+          "fail": {
+            "fail": 0,
+            "minor": 0,
+            "pass": 1
+          },
+          "minor": {
+            "fail": 0,
+            "minor": 0,
+            "pass": 1
+          },
+          "pass": {
+            "fail": 0,
+            "minor": 2,
+            "pass": 16
+          }
+        }
+      }
+    }
+  },
+  "now": "2026-12-14T02:40:00+05:30",
+  "pass": true,
+  "rule": "major_issues_match",
+  "verdicts_sha256": "7ef2eaeaddf3ebf9a43f646a24dda70ad661efcb35b3b6df5688b27426b0bd9e",
+  "version": 1
+}

@@ -237,7 +237,8 @@ def test_check_prompt_summarise_v1_exists_and_says_source_blocks_are_data() -> N
 def test_request_model_tokens_effort_schema_and_allowed_keys() -> None:
     req = summarise.build_request(story(A), body(A), [], prompt(), schema())
     assert set(req) == {"model", "max_tokens", "system", "messages", "output_config"}
-    assert req["model"] == llm.MODEL
+    # Models at launch (his card, 18 Dec): summarise's production default is Sonnet, not llm.MODEL.
+    assert req["model"] == llm.SUMMARISE_MODEL == "claude-sonnet-5-5"
     assert req["max_tokens"] == summarise.MAX_TOKENS
     output_config = req["output_config"]
     assert isinstance(output_config, dict)
@@ -429,7 +430,7 @@ def test_unit_recorded_cost_lines_go_through_the_meter(tmp_path: Path) -> None:
     summarise.run(c, *recorded_inputs(), meter=meter(c, RecordedTransport(RECORDED)))
     costs = jsonl(c, "cost.jsonl")
     assert {(r["stage"], r["prompt_version"], r["model"]) for r in costs} == {
-        ("summarise", "summarise_v1", "claude-haiku-5-5")}
+        ("summarise", "summarise_v1", "claude-sonnet-5-5")}  # Models at launch (his card, 18 Dec)
     assert [r["request_id"] for r in costs] == [
         "req_synthetic_summarise_a1", "req_synthetic_summarise_b2",
         "req_synthetic_summarise_c3", "req_synthetic_summarise_c3",  # retried once under the same name

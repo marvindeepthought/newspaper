@@ -6,7 +6,11 @@ written from issue R1's criteria, TDD section 12 "Recorded replies" and the cont
   and RSS snippets only; cost under $0.50.
 - Criterion 2 (CI): P2, P3 and P6 tests pass on the real recordings. Every test here runs over
   every set under real/ and FAILS when there is none: real sets come only from an owner-started
-  dev-run (G10), so these stay red until the first set is imported and committed.
+  dev-run (G10), so these stay red until the first set is imported and committed. Two of them
+  (`real_replay_publishes`, `p3_real_score_replay_gives_the_recorded_selection`) run only on the
+  newest set made by the current prompt versions, and FAIL when there is none (selection.THRESHOLD
+  2 since Kirushanth's card, 18 Dec: an older set lacks summarise replies for the stories it now
+  selects).
 - Criterion 3 (CI): the prompt-version check on the repo itself (`check_prompts()` is empty and
   `python -m pipeline.recordings check` exits 0).
 
@@ -54,6 +58,12 @@ def need(real: Path | None) -> Path:
     return real
 
 
+def need_current(real: Path | None) -> Path:
+    if real is None:
+        pytest.fail(NO_CURRENT)
+    return real
+
+
 def manifest_of(real: Path) -> Manifest:
     return Manifest.model_validate_json((real / "manifest.json").read_bytes(), strict=False)
 
@@ -77,6 +87,39 @@ def usable(rec: RecordingFile) -> bool:
 
 def schema(stage: str) -> Any:
     return json.loads((SCHEMAS / f"{stage}_reply.schema.json").read_text(encoding="utf-8"))
+
+
+def made_by_current_prompts(real: Path) -> bool:
+    """Every reply in the set was made by its stage's current prompt version, and the manifest
+    names each of those versions with the prompt file's current bytes (so a set made before an
+    in-place edit, such as score_v2.md's on 18 Dec, does not count)."""
+    manifest = manifest_of(real)
+    for name, rec in replies_of(real).items():
+        if rec.prompt_version != STAGE_VERSION.get(stage_of(name)):
+            return False
+    for version in STAGE_VERSION.values():
+        digest = manifest.prompts.get(version)
+        if digest != hashlib.sha256((PROMPTS / f"{version}.md").read_bytes()).hexdigest():
+            return False
+    return True
+
+
+# Replaying to a published edition, and to the recorded selection, needs a set made by the
+# current prompts under the current select rules: the 11 Dec set (score_v1, recorded when
+# selection.THRESHOLD was 6) has no summarise replies for clusters scoring 2 to 5, so at threshold
+# 2 (Kirushanth's card, 18 Dec, "Filter low, rank for the 20") it cannot publish. These tests use
+# the newest set made by the current prompt versions; until one is imported they fail with NO_CURRENT.
+CURRENT_SETS = [s for s in SETS if made_by_current_prompts(s)]
+NO_CURRENT = (
+    "no real recording set made by the current prompt versions ("
+    + ", ".join(STAGE_VERSION.values())
+    + ", with their current bytes) under pipeline/tests/fixtures/recorded/real/: record one with the owner's"
+    " dev-run (target pipeline) from this branch and import it with `python -m pipeline.recordings import`"
+    " (pipeline/README.md, Real recordings)"
+)
+CURRENT_PARAMS = [pytest.param(CURRENT_SETS[-1], id=CURRENT_SETS[-1].name)] if CURRENT_SETS else [
+    pytest.param(None, id="no-current-real-set")
+]
 
 
 def replay(real: Path, tmp_path: Path) -> tuple[int, Path]:
@@ -173,12 +216,26 @@ def test_criterion_1_real_set_cost_matches_its_usage_and_is_under_50_cents(real:
 
 
 @pytest.mark.parametrize("real", SET_PARAMS)
-def test_criterion_1_real_set_prompt_versions_are_the_stages_current_ones(real: Path | None) -> None:
+def test_criterion_1_real_set_prompt_versions_are_its_stages_unchanged_prompt_files(real: Path | None) -> None:
+    """A committed set may record an earlier version of a stage's prompt (the 11 Dec set is
+    `score_v1`; `score_v2` since Kirushanth's card, 17 Dec, "Tune on the dev half, then rerun"), as long
+    as that file is still in pipeline/prompts with the bytes the manifest names. Import rule 4 still
+    takes only the stages' current versions, and the next test needs a set for each current one."""
     real = need(real)
+    manifest = manifest_of(real)
     for name, rec in replies_of(real).items():
-        assert rec.prompt_version == STAGE_VERSION[stage_of(name)], name
-    for version, digest in manifest_of(real).prompts.items():
+        assert rec.prompt_version.startswith(f"{stage_of(name)}_v"), name
+        assert rec.prompt_version in manifest.prompts, name
+    for version, digest in manifest.prompts.items():
         assert digest == hashlib.sha256((PROMPTS / f"{version}.md").read_bytes()).hexdigest(), version
+
+
+def test_criterion_1_every_stages_current_prompt_version_has_a_real_set() -> None:
+    assert SETS, NO_SET
+    for stage, version in STAGE_VERSION.items():
+        made = [s.name for s in SETS for n, r in replies_of(s).items()
+                if stage_of(n) == stage and r.prompt_version == version]
+        assert made, f"no real set has a {stage} reply made by {version}"
 
 
 # =================================================================================================
@@ -194,9 +251,10 @@ def test_criterion_2_real_replies_parse_against_their_stage_reply_schema(real: P
             jsonschema.validate(reply_data(rec), schema(stage_of(name)))
 
 
-@pytest.mark.parametrize("real", SET_PARAMS)
+@pytest.mark.parametrize("real", CURRENT_PARAMS)
 def test_criterion_2_real_replay_publishes(real: Path | None, tmp_path: Path) -> None:
-    code, out = replay(need(real), tmp_path)
+    """On the newest set made by the current prompt versions (CURRENT_SETS, above)."""
+    code, out = replay(need_current(real), tmp_path)
     why = (out / "summary.txt").read_text(encoding="utf-8") if (out / "summary.txt").exists() else code
     assert code in PUBLISHED, why
     assert (out / "edition.json").is_file()
@@ -244,11 +302,13 @@ def test_criterion_2_p3_real_score_replies_score_every_recorded_cluster(real: Pa
     assert calls >= math.ceil(len(ids) / score.BATCH_SIZE)
 
 
-@pytest.mark.parametrize("real", SET_PARAMS)
+@pytest.mark.parametrize("real", CURRENT_PARAMS)
 def test_criterion_2_p3_real_score_replay_gives_the_recorded_selection(real: Path | None, tmp_path: Path) -> None:
-    """Exact when no recorded score continues a story: the replay has no `--editions`, so a
-    `continues` would be cleared and the selection may differ (README: exact for cluster and score)."""
-    real = need(real)
+    """On the newest set made by the current prompt versions (CURRENT_SETS, above), whose recorded
+    selection was made under the current select rules. Exact when no recorded score continues a
+    story: the replay has no `--editions`, so a `continues` would be cleared and the selection may
+    differ (README: exact for cluster and score)."""
+    real = need_current(real)
     _, out = replay(real, tmp_path)
     got = SelectOutput.model_validate_json((out / "state" / "select.json").read_bytes())
     want = SelectOutput.model_validate_json((real / "state" / "select.json").read_bytes())

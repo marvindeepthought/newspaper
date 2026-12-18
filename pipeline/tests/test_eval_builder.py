@@ -51,7 +51,7 @@ def test_score_run_defaults_are_todays_model_and_prompt():
     for fn in (score.run, score.score_batch):
         params = inspect.signature(fn).parameters
         assert params["model"].default == llm.MODEL
-        assert params["prompt_version"].default == score.PROMPT_VERSION == "score_v1"
+        assert params["prompt_version"].default == score.PROMPT_VERSION == "score_v2"
 
 
 # --- the final-URL getter ------------------------------------------------------------------------------

@@ -1,0 +1,20 @@
+{
+  "prompt_version": "summarise_v1",
+  "model": "claude-sonnet-5-5",
+  "response": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"headline\":\"RBI panel minutes show broad support for tightening, differing views on size of rate hike\",\"summary\":\"Minutes of the RBI's December Monetary Policy Committee meeting, released Friday, showed members agreed on decisive action as inflation broadened. Governor Sanjay Malhotra argued for a forceful response. The MPC raised the repo rate by 50 basis points to 6% on 4 December; five of six members backed the size, while Nagesh Kumar preferred 25 bps.\",\"why\":\"Retail inflation rose to 6.09% in October, above the RBI's 6% upper tolerance limit. Higher repo rates can raise borrowing costs. SBI Research does not expect further rate action before the Union budget for FY28.\"}"
+      }
+    ],
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 2567,
+      "output_tokens": 248,
+      "cache_read_input_tokens": 1224,
+      "cache_creation_input_tokens": 0
+    }
+  },
+  "request_id": "req_011Ci9htQCu4FrEXm3cpKZX1"
+}

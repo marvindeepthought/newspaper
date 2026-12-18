@@ -401,7 +401,7 @@ Criterion 35's run-missing part is built in P9 as a script; O3 only wires it to 
 **Goal:** run Haiku 5.5 and Sonnet 5.5 per step on the held-out set; pick the cheapest that meets every bar; replace TDD §7's token guesses with measured cost. (PRD criteria 22, 23; TDD §12; playbook stage 5)
 **Acceptance criteria:**
 - Eval (criterion 22): the chosen scoring model meets every scoring bar on the held-out set.
-- Eval (criterion 23): the chosen summary model meets the faithfulness bars on 60 judged summaries.
+- Eval (criterion 23): the chosen summary model meets the faithfulness bars on 🆕 at least 36 judged summaries (Kirushanth's card, 11 Dec, "Match production, judge at least 36"; was 60).
 - Check: a measured cost per run, under $1 with room, is written into `docs/cost.md` with a Locked line proposal for the owner.
 **Depends on:** E2, E3. **Eval type:** code + model test set. **Needs you:** dispatches, and the model choice is a card (G6).
 

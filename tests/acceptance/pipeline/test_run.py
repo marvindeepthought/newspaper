@@ -11,15 +11,19 @@ from pathlib import Path
 import pytest
 
 from pipeline.edition import validate_edition
+from pipeline.selection import THRESHOLD
 from tests.acceptance.pipeline.scenario import DATE, Scenario, Story, words
 
 NON_SPORTS = ["India", "World", "Business", "Economy", "Tech", "Science"]
 
 
 def test_criterion_7_dry_run_writes_a_schema_valid_edition_and_a_full_run_log(tmp_path: Path) -> None:
+    assert 1 <= THRESHOLD <= 7, f"fixture needs a score below the threshold and kept stories at 7 to 9, not {THRESHOLD}"
     kept = [Story(f"kept{i}", topic=NON_SPORTS[i], score=9 - i % 3) for i in range(6)]
     dropped = [
-        Story("low", topic="World", score=3),
+        # Below the threshold (2 since his card, 18 Dec, "Filter low, rank for the 20"); six others
+        # pass it, so the floor of 5 never takes it.
+        Story("low", topic="World", score=THRESHOLD - 1),
         Story("excluded", topic="India", score=9, excluded=True),
     ]
     stories = kept + dropped

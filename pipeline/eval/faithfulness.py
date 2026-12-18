@@ -23,7 +23,9 @@ Flow (`run`)
 3. Summaries: `story_for(row, text, from_rss=...)` gives the `Selected` and `Body`; production
    `summarise.summarise_story` with `ctx.out_dir` = `<out>` and the model and prompt under test
    (new keyword arguments, defaults unchanged). A summary that fails twice is missing,
-   `summary_failed`.
+   `summary_failed`. 🆕 It passes `copy_check=False` (E4): summarise's verbatim-copy retry is off
+   here, so the eval scores the model's first usable reply as before (its fixtures and recorded
+   sets predate the check). A reply production would retry as a copy is judged as it is.
 4. `code_check` on every summary (one `checks.jsonl` line each, recomputed on restart).
 5. `judge.judge_summary` on every summary (one `judge.jsonl` line each, reused on restart).
 
@@ -33,7 +35,8 @@ bad input (exit 3), with nothing under `--out` touched and nothing requested.
 6. `bars.check_summaries`, `build_result`, `write_result`; the exit code.
 
 One `Meter` (`out_dir` = `<out>`): stage `summarise` for summaries, stage `judge` for the judge;
-the $1 run cap covers the whole eval, the month cap is `<out>/../../` plus `--month-costs`.
+the $1 run cap (🆕 `SummariesConfig.run_cap_usd`, set only by E4's `pick`) covers the whole eval,
+the month cap is `<out>/../../` plus `--month-costs`.
 
 Code check (`code_check`, pure)
 -------------------------------
@@ -88,6 +91,7 @@ from pipeline.eval.scoring import (
 from pipeline.eval.split import LabelRow, SplitError
 from pipeline.ids import story_id
 from pipeline.meter import (
+    RUN_CAP_USD,
     AnthropicTransport,
     CostCapError,
     Meter,
@@ -149,6 +153,9 @@ class SummariesConfig:
     pages_dir: Path | None = None
     dump_dir: Path | None = None
     month_cost_dirs: tuple[Path, ...] = ()
+    run_cap_usd: float = RUN_CAP_USD
+    """🆕 E4: the eval's run cap, passed to its `Meter`. Only `pick` sets it (`pick.RUN_CAP_USD["summaries"]`);
+    plain `summaries` keeps the meter's $1."""
 
 
 @dataclass(frozen=True)
@@ -575,7 +582,8 @@ def _meter(config: SummariesConfig) -> Meter:
     else:
         transport = AnthropicTransport()
     return Meter(out_dir=config.out_dir, prices=load_prices(llm.PRICES_FILE), transport=transport,
-                 clock=lambda: datetime.now(UTC), extra_cost_roots=config.month_cost_dirs)
+                 clock=lambda: datetime.now(UTC), run_cap=config.run_cap_usd,
+                 extra_cost_roots=config.month_cost_dirs)
 
 
 def _context(config: SummariesConfig) -> RunContext:
@@ -658,7 +666,7 @@ def run(config: SummariesConfig) -> int:
             sid = selected.story_id
             out = summarise.run(ctx, SelectOutput(stories=[selected]), FullTextOutput(bodies=[body]),
                                 ThinOutput(kept=[sid], thin=[]), meter, model=config.model,
-                                prompt_version=config.prompt_version)
+                                prompt_version=config.prompt_version, copy_check=False)
             if not out.summaries:
                 missing[row.id] = "summary_failed"
                 continue

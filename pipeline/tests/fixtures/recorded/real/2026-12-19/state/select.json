@@ -1,0 +1,284 @@
+{
+  "stories": [
+    {
+      "cluster_id": "aa6cdfdcae523e16",
+      "story_id": "aa6cdfdcae523e16",
+      "topic": "Tech",
+      "score": 8,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC Technology",
+          "url": "https://www.bbc.co.uk/news/articles/cq8e00j065nro?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "bd21c70ac6fd6766",
+      "story_id": "bd21c70ac6fd6766",
+      "topic": "World",
+      "score": 8,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/epstein-records-bill-becomes-law-as-united-us-congress-swiftly-overrides-trumps-veto/article71828616.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "41b496c91bede6a7",
+      "story_id": "41b496c91bede6a7",
+      "topic": "Economy",
+      "score": 8,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (economy)",
+          "url": "https://www.livemint.com/economy/boj-raises-rates-to-30-year-high-third-hike-this-year-why-japan-is-struggling-to-control-inflation-11797565505221.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "d263a814e2441da3",
+      "story_id": "d263a814e2441da3",
+      "topic": "Science",
+      "score": 8,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (sci-tech)",
+          "url": "https://www.thehindu.com/sci-tech/science/earth-ocean-glint-osiris-apex-habitable-exoplanets/article71829668.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "985b36880af45768",
+      "story_id": "985b36880af45768",
+      "topic": "World",
+      "score": 8,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/us-news/trump-faces-major-rebuff-as-congress-overrides-veto-on-epstein-transparency-act-ii-what-happens-next-explained-11797556644473.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "075efed5f6d9a150",
+      "story_id": "075efed5f6d9a150",
+      "topic": "World",
+      "score": 8,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/world/us-house-defies-trump-with-415-5-vote-to-override-his-epstein-files-bill-veto-what-happens-next-11797531873650.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "2d26f8b16d3f13f3",
+      "story_id": "2d26f8b16d3f13f3",
+      "topic": "World",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/cvglrr7804rro?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "e5289e3843955dea",
+      "story_id": "e5289e3843955dea",
+      "topic": "Tech",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Ars Technica",
+          "url": "https://arstechnica.com/ai/2026/12/drone-swarm-talks-like-dolphins-to-hide-military-comms-while-hunting-subs/"
+        }
+      ]
+    },
+    {
+      "cluster_id": "342d89ba69cbd87b",
+      "story_id": "342d89ba69cbd87b",
+      "topic": "Business",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (business)",
+          "url": "https://www.thehindu.com/business/Economy/india-to-allow-15-eu-bank-branches-over-four-years-under-fta/article71832614.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "4d34cb14c96a034e",
+      "story_id": "4d34cb14c96a034e",
+      "topic": "World",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (national)",
+          "url": "https://www.thehindu.com/news/national/singapore-flagged-oil-tanker-targeted-in-strait-of-hormuz-all-15-indian-seafarers-safe/article71830483.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "6737172e455aae38",
+      "story_id": "6737172e455aae38",
+      "topic": "World",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC Science",
+          "url": "https://www.bbc.co.uk/news/articles/cmz6qq8qlj59o?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "90732c7d18e0c6a6",
+      "story_id": "90732c7d18e0c6a6",
+      "topic": "Science",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Ars Technica",
+          "url": "https://arstechnica.com/science/2026/12/anthropic-wants-to-solve-biology-it-needs-scientists-help/"
+        }
+      ]
+    },
+    {
+      "cluster_id": "08017e187d19092e",
+      "story_id": "08017e187d19092e",
+      "topic": "Science",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Ars Technica",
+          "url": "https://arstechnica.com/science/2026/12/edible-battery-noodles-used-to-power-implants/"
+        }
+      ]
+    },
+    {
+      "cluster_id": "64c6789a8636c27d",
+      "story_id": "64c6789a8636c27d",
+      "topic": "India",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (national)",
+          "url": "https://www.thehindu.com/news/national/bengal-coal-mine-explosion-pm-modi-review-meeting-asansol-on-december-18-2026/article71829706.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "1371b69cf557a963",
+      "story_id": "1371b69cf557a963",
+      "topic": "Economy",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (national)",
+          "url": "https://www.thehindu.com/business/Economy/govt-to-bring-bill-to-raise-fdi-limit-in-public-sector-banks/article71831540.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "6dbaaf2820c5bc2b",
+      "story_id": "6dbaaf2820c5bc2b",
+      "topic": "Tech",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Ars Technica",
+          "url": "https://arstechnica.com/ai/2026/12/google-drops-ai-version-numbers-announces-gemini-helium-as-new-lightweight-option/"
+        }
+      ]
+    },
+    {
+      "cluster_id": "df932a11ab4479c4",
+      "story_id": "df932a11ab4479c4",
+      "topic": "Tech",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/cm879zv1v791o?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "1a4fe607e9f6d1cf",
+      "story_id": "1a4fe607e9f6d1cf",
+      "topic": "Economy",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (economy)",
+          "url": "https://www.livemint.com/economy/rbi-minutes-show-governor-malhotra-made-strongest-case-for-sharper-rate-hike-monetary-policy-committee-mpc-11797598155451.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "5a6eae8cd2d85606",
+      "story_id": "5a6eae8cd2d85606",
+      "topic": "India",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/india-children-social-media-use-consultation-ncpcr-11797598743568.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "840d369c3e0ef116",
+      "story_id": "840d369c3e0ef116",
+      "topic": "Economy",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/corporate-tax-growth-pushes-net-direct-tax-collections-up-12-2-to-rs-19-07-trillion-11797588494493.html"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "prompt_version": "summarise_v1",
+  "model": "claude-sonnet-5-5",
+  "response": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"headline\":\"US Congress overrides Trump veto of Epstein records bill\",\"summary\":\"Congress overrode President Donald Trump's veto of the Epstein Transparency Act II, with the House voting 415-5 and the Senate 98-1. The law lets lawmakers, Epstein victims and state attorneys general sue to challenge withheld Justice Department records. Trump called it unconstitutional. Attorney General Todd Blanche said the department may seek a court ruling.\",\"why\":\"The law lets victims and officials challenge withheld Epstein files in court. A lawsuit was filed within minutes of it taking effect, though a law professor said Justice Department litigation could delay disclosure.\"}"
+      }
+    ],
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 3579,
+      "output_tokens": 228,
+      "cache_read_input_tokens": 1224,
+      "cache_creation_input_tokens": 0
+    }
+  },
+  "request_id": "req_011Ci9hr5v1DpPvVjBQ1xsnB"
+}

@@ -19,6 +19,8 @@ from pipeline.models import Cluster, ClusterOutput, FeedItem, RunContext, Score,
 HOST = "https://news.example.test/story/"
 BASE = datetime(2026, 12, 10, 12, 0, tzinfo=UTC)
 NON_SPORTS = ["India", "World", "Business", "Economy", "Tech", "Science"]
+T = selection.THRESHOLD  # 6 until E4's card of 18 Dec ("Filter low, rank for the 20"), then 2
+BELOW, FURTHER_BELOW = T - 1, max(T - 2, 0)  # scores under the threshold, whatever it is
 
 
 # --- fixtures -------------------------------------------------------------------------------------
@@ -78,9 +80,9 @@ def test_criterion_1_thirty_clusters_threshold_cap_20_two_sports_no_excluded_hig
     fx = Fx()
     sports = [fx.add(f"sport{i}", topic="Sports", score=s) for i, s in enumerate([10, 9, 8, 7])]
     excluded = [fx.add(f"excluded{i}", topic="India", score=s, excluded=True) for i, s in enumerate([10, 9, 8])]
-    below = [fx.add(f"below{i}", topic="World", score=s) for i, s in enumerate([5, 4])]
+    below = [fx.add(f"below{i}", topic="World", score=s) for i, s in enumerate([BELOW, FURTHER_BELOW])]
     strong = [fx.add(f"strong{i}", topic=NON_SPORTS[i % 6], score=10 - (i // 6)) for i in range(18)]
-    edge = [fx.add(f"edge{i}", topic=NON_SPORTS[i], score=6) for i in range(3)]
+    edge = [fx.add(f"edge{i}", topic=NON_SPORTS[i], score=T) for i in range(3)]
     assert len(fx.clusters) == 30
     c = ctx(tmp_path)
 
@@ -90,7 +92,7 @@ def test_criterion_1_thirty_clusters_threshold_cap_20_two_sports_no_excluded_hig
     assert len(out.stories) == 20
     scores = [s.score for s in out.stories]
     assert scores == sorted(scores, reverse=True)
-    assert min(scores) >= selection.THRESHOLD == 6
+    assert min(scores) >= selection.THRESHOLD
     assert sum(1 for s in out.stories if s.topic == "Sports") == 2
     assert not set(ids(out)) & set(excluded)
     d = decisions(c)
@@ -117,9 +119,11 @@ def test_criterion_1_excluded_never_goes_in_whatever_its_score(tmp_path: Path) -
 def test_criterion_2_three_above_threshold_fills_to_5_with_next_highest_eligible(tmp_path: Path) -> None:
     fx = Fx()
     above = [fx.add(f"above{i}", topic=NON_SPORTS[i], score=s) for i, s in enumerate([9, 8, 7])]
-    excluded = fx.add("excluded", topic="India", score=5, excluded=True)
-    fill = [fx.add(f"fill{i}", topic=NON_SPORTS[3 + i], score=s) for i, s in enumerate([5, 4])]
-    rest = [fx.add(f"rest{i}", topic="World", score=s) for i, s in enumerate([3, 2])]
+    excluded = fx.add("excluded", topic="India", score=BELOW, excluded=True)
+    # Below the threshold: the fill ranks above the rest on score where the threshold leaves room
+    # (6: 5 over 4), else on source count (2: 1 over 0 has no room for a lower rest).
+    fill = [fx.add(f"fill{i}", topic=NON_SPORTS[3 + i], score=BELOW, sources=3 - i) for i in range(2)]
+    rest = [fx.add(f"rest{i}", topic="World", score=FURTHER_BELOW) for i in range(2)]
     c = ctx(tmp_path)
 
     out = fx.run(c)
@@ -156,8 +160,8 @@ def test_criterion_2_floor_still_honours_the_sports_cap(tmp_path: Path) -> None:
 
 def test_criterion_2_no_floor_when_5_pass_the_threshold(tmp_path: Path) -> None:
     fx = Fx()
-    above = [fx.add(f"above{i}", topic=NON_SPORTS[i], score=6) for i in range(5)]
-    below = fx.add("below", topic="Science", score=5)
+    above = [fx.add(f"above{i}", topic=NON_SPORTS[i], score=T) for i in range(5)]
+    below = fx.add("below", topic="Science", score=BELOW)
     c = ctx(tmp_path)
     out = fx.run(c)
     assert set(ids(out)) == set(above)
@@ -264,7 +268,7 @@ def test_every_drop_has_a_reason_in_the_log(tmp_path: Path) -> None:
         "excluded": fx.add("excluded", score=9, excluded=True, reason="excluded: synthetic crime story"),
         "no_new_fact": fx.add("none", score=9, continues="aaaaaaaaaaaaaaaa"),
         "update": fx.add("update", topic="World", score=9, continues="bbbbbbbbbbbbbbbb", new_fact="a new fact"),
-        "threshold": fx.add("low", topic="World", score=3),
+        "threshold": fx.add("low", topic="World", score=BELOW),
     }
     sports = [fx.add(f"sport{i}", topic="Sports", score=9) for i in range(3)]
     tech = [fx.add(f"tech{i}", topic="Tech", score=10) for i in range(7)]

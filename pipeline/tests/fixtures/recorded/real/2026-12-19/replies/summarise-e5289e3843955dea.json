@@ -1,0 +1,20 @@
+{
+  "prompt_version": "summarise_v1",
+  "model": "claude-sonnet-5-5",
+  "response": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"headline\":\"German firm's Greyshark underwater drones to patrol European subsea cables from 2027\",\"summary\":\"Euroatlas, a Bremen-based firm, and Berlin-based EvoLogics developed Greyshark, an autonomous underwater drone that uses dolphin-inspired acoustic signals to talk within swarms without revealing position. Two unnamed European governments expect first deliveries before the end of 2026. Up to 6.5 metres long, it carries sensors but no weapons and can detect mines and submarines.\",\"why\":\"European governments see sabotage as a growing threat to subsea cables, the Internet's underwater backbone. Sources say cables and pipelines have been damaged in suspicious incidents, so autonomous patrols aim to protect this infrastructure.\"}"
+      }
+    ],
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1838,
+      "output_tokens": 260,
+      "cache_read_input_tokens": 1224,
+      "cache_creation_input_tokens": 0
+    }
+  },
+  "request_id": "req_011Ci9hrnFQLDA1RJ5Ujo2hp"
+}

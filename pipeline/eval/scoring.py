@@ -44,10 +44,11 @@ or `AnthropicTransport()` live. The meter's caps are never raised here.
 
 Decisions
 ---------
-A story is **in** for a rep when its score is at least `pipeline.selection.THRESHOLD` (6) and
-`excluded` is false; **out** otherwise, including a story the rep dropped (`refused`, so in
-production it would not be kept). Labels `must` and `in` mean in; `out` means out. Selection's caps
-and floor are not applied: the eval judges each story, not an edition.
+A story is **in** for a rep when its score is at least `pipeline.selection.THRESHOLD` (2;
+Kirushanth's card, 18 Dec, "Filter low, rank for the 20") and `excluded` is false; **out**
+otherwise, including a story the rep dropped (`refused`, so in production it would not be kept).
+Labels `must` and `in` mean in; `out` means out. Selection's caps and floor are not applied: the
+eval judges each story, not an edition.
 
 Metrics (per rep k, over the n labels not missing)
 --------------------------------------------------
@@ -56,6 +57,10 @@ Metrics (per rep k, over the n labels not missing)
 - excluded leaks: stories whose id is in the excluded-ids file (`--excluded-ids`, below) decided
   in. Not measurable without that file.
 - flip rate (across reps, not per rep): stories whose decision is not the same in all 3 reps, of n.
+- keep-all baseline (`baseline_agreement`; Kirushanth's card, 18 Dec): per rep, over the same n,
+  stories whose keep-all decision matches the label's in/out, where keep-all is in when the rep
+  scored the story and `excluded` is false (threshold 0), out otherwise (a dropped story is out).
+  The `baseline_margin_min_pct` bar (bars.py) compares agreement with it, rep by rep.
 
 Reps: a bar must hold on **every** rep, so a result reports each rep's value and the bar is
 checked on the worst (lowest agreement and recall, most leaks) (Kirushanth's card, 11 Dec;
@@ -77,7 +82,7 @@ Result file
 
     {
       "version": 1, "kind": "score", "split": "heldout", "gate": true, "pass": false,
-      "model": "claude-haiku-5-5", "prompt_version": "score_v1", "reps": 3,
+      "model": "claude-haiku-5-5", "prompt_version": "score_v2", "reps": 3,
       "now": "<ISO>", "git_sha": "<GITHUB_SHA or git rev-parse HEAD, else ''>",
       "labels_sha256": "...", "manifest_sha256": "...", "bars_sha256": "...",
       "excluded_ids_sha256": "<hex, or null without the file>",
@@ -86,7 +91,8 @@ Result file
       "missing": [{"id": "<label id>", "reason": "gone"}, ...],
       "dropped": [{"rep": 2, "id": "<label id>"}, ...],
       "metrics": {"agreement": {"per_rep": [[52, 59], ...]}, "must_include": {"per_rep": [[4, 4], ...]},
-                  "excluded_leaks": {"per_rep": [0, 0, 0], "measured": true}, "flips": [2, 59]},
+                  "excluded_leaks": {"per_rep": [0, 0, 0], "measured": true}, "flips": [2, 59],
+                  "baseline_agreement": {"per_rep": [[47, 59], ...]}},
       "bars": [<one BarResult as a dict per bar in bars.yaml, every section>],
       "cost": {"usd": 0.0123, "calls": 15, "estimated_calls": 0, "input_tokens": 0,
                "output_tokens": 0, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0},
@@ -130,6 +136,7 @@ from pipeline.eval.pages import Blurb
 from pipeline.eval.split import LabelRow, SplitError
 from pipeline.ids import story_id
 from pipeline.meter import (
+    RUN_CAP_USD,
     AnthropicTransport,
     CostCapError,
     Meter,
@@ -185,6 +192,9 @@ class EvalConfig:
     pages_dir: Path | None = None
     dump_dir: Path | None = None
     month_cost_dirs: tuple[Path, ...] = ()
+    run_cap_usd: float = RUN_CAP_USD
+    """🆕 E4: the eval's run cap, passed to each rep's `Meter`; `pick` sets `pick.RUN_CAP_USD["score"]` ($1,
+    the meter's own), every other caller keeps the default."""
 
 
 @dataclass(frozen=True)
@@ -192,13 +202,16 @@ class ScoringMetrics:
     """Exact counts behind every scoring metric. Per-rep tuples have `REPS` entries.
 
     `agreement` and `must_include` are `(hits, of)` per rep; `excluded_leaks` is a count per rep,
-    or None when not measurable; `flips` is `(flipped, of)` across reps.
+    or None when not measurable; `flips` is `(flipped, of)` across reps. `baseline_agreement` is
+    the keep-all baseline's `(hits, of)` per rep ("Metrics"); `compute_metrics` always fills it, and
+    None (the default, for older constructions) makes the margin bar not measurable.
     """
 
     agreement: tuple[tuple[int, int], ...]
     must_include: tuple[tuple[int, int], ...]
     excluded_leaks: tuple[int, ...] | None
     flips: tuple[int, int]
+    baseline_agreement: tuple[tuple[int, int], ...] | None = None
 
 
 def _all_rows(config: EvalConfig) -> tuple[list[LabelRow], list[LabelRow]]:
@@ -278,6 +291,11 @@ def decide(score: Score | None) -> bool:
     return score is not None and score.score >= THRESHOLD and not score.excluded
 
 
+def _keep_all(score: Score | None) -> bool:
+    """The keep-all baseline's decision: in when scored and not excluded (threshold 0)."""
+    return score is not None and not score.excluded
+
+
 def _decisions(rows: Sequence[LabelRow], rep: Mapping[str, Score]) -> list[bool]:
     return [decide(rep.get(story_id(r.url))) for r in rows]
 
@@ -296,8 +314,10 @@ def compute_metrics(
         listed = [i for i, r in enumerate(rows) if r.id in excluded_ids]
         leaks = tuple(sum(ds[i] for i in listed) for ds in per_rep)
     flipped = sum(1 for i in range(len(rows)) if len({ds[i] for ds in per_rep}) > 1)
+    baseline = tuple((sum(_keep_all(rep.get(story_id(r.url))) == w for r, w in zip(rows, wanted, strict=True)),
+                      len(rows)) for rep in reps)
     return ScoringMetrics(agreement=agreement, must_include=must_include, excluded_leaks=leaks,
-                          flips=(flipped, len(rows)))
+                          flips=(flipped, len(rows)), baseline_agreement=baseline)
 
 
 def _sha256(path: Path) -> str:
@@ -385,6 +405,8 @@ def build_result(
             "must_include": {"per_rep": [list(p) for p in metrics.must_include]},
             "excluded_leaks": {"per_rep": None if leaks is None else list(leaks), "measured": leaks is not None},
             "flips": list(metrics.flips),
+            "baseline_agreement": {"per_rep": None if metrics.baseline_agreement is None
+                                   else [list(p) for p in metrics.baseline_agreement]},
         },
         "bars": [asdict(b) for b in bar_results],
         "cost": _cost(config.out_dir),
@@ -486,7 +508,8 @@ def _meters(config: EvalConfig) -> list[Meter]:
             live = live or AnthropicTransport()
             transport = live
         meters.append(Meter(out_dir=config.out_dir, prices=prices, transport=transport,
-                            clock=lambda: datetime.now(UTC), extra_cost_roots=config.month_cost_dirs))
+                            clock=lambda: datetime.now(UTC), run_cap=config.run_cap_usd,
+                            extra_cost_roots=config.month_cost_dirs))
     return meters
 
 

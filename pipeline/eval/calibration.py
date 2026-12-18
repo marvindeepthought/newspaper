@@ -3,7 +3,9 @@
 The full contract (flow, bundle, desk, import, agreement rule, result file, exit codes, cost, the
 dev-run.yml change, tests) is pipeline/README.md, "Judge calibration (E3)"; this docstring is its
 summary. His four decisions (card, 11 Dec, "Yes, all four"; docs/decisions.md): `RUN_CAP_USD` $1.50
-for `calibration-bundle` only; agreement = both grades equal (`agrees`); his grades at `GRADES_PATH`
+for `calibration-bundle` only; agreement = major issues only (`agrees`, rule `major_issues_match`: for
+both items, judge `fail` iff his `fail`; his card, 13 Dec, "Judge gates major issues only", superseding
+both grades equal, still counted as `exact_agreed` by `agrees_exactly`); his grades at `GRADES_PATH`
 (protected); `HOSTS` every dev-half article host (The Hindu, Mint, BBC, Ars; card 11 Dec, "Yes, both
 fixes", superseding Hindu and Mint only), a hard limit read at call time (`--hosts` may only
 narrow it; `load_bundle` refuses any item or manifest host off it). A paywalled page is summarised
@@ -15,8 +17,9 @@ Commands (pipeline/eval/__main__.py)
 ------------------------------------
 - `calibration-bundle` (`run_bundle`; dev-run only, target `calibration`): the dev half's rows on
   `HOSTS`, in label-id order; for each usable one, production `summarise.run` (`llm.MODEL`,
-  `summarise.PROMPT_VERSION`), the article-text guard (any `datawriter.WINDOW_WORDS`-word window of
-  the source in the summary drops the item, before the judge call), then `judge.judge_summary`;
+  `summarise.PROMPT_VERSION`; 🆕 `copy_check=False`, E4, so a copy reaches this guard as before),
+  the article-text guard (any `datawriter.WINDOW_WORDS`-word window of the source in the summary
+  drops the item, before the judge call), then `judge.judge_summary`;
   stops at `BUNDLE_COUNT` judged items. Writes `manifest.json`, `summaries.jsonl` and the stripped
   `verdicts.jsonl` (no `claim`) to `--bundle`; never source text. Meter run cap `RUN_CAP_USD`.
 - `calibration-desk` (`run_desk`; agent's session): `load_bundle(..., need_verdicts=False)` (never
@@ -27,8 +30,8 @@ Commands (pipeline/eval/__main__.py)
 - `calibration-import` (`run_import`): `load_bundle(..., need_verdicts=True)`, the seed and his
   answers checked; writes `GRADES_PATH` (his grades: ids, hash, two grades) and copies
   `verdicts.jsonl` byte for byte to `verdicts_path(...)`. Both new-only.
-- `calibrate` (`run_calibrate`; pure): `agrees` per graded summary (both grades equal, on the full
-  pass/minor/fail scale), `compute_metrics`, `bars.check_judge`, the result file
+- `calibrate` (`run_calibrate`; pure): `agrees` per graded summary (for both items, judge `fail`
+  iff his `fail`), `compute_metrics`, `bars.check_judge`, the result file
   `eval/results/calibration-<judge prompt>-<YYYYMMDDTHHMMZ>.json`.
 
 Exit codes
@@ -78,7 +81,7 @@ log = logging.getLogger("pipeline.eval.calibration")
 
 __all__ = [
     "BUNDLE_COUNT", "GRADES_PATH", "HOSTS", "RUN_CAP_USD", "VERDICTS_DIR", "Bundle", "BundleItem",
-    "CalibrationMetrics", "DeskItem", "OwnerGrade", "StrippedVerdict", "agrees", "build_result",
+    "CalibrationMetrics", "DeskItem", "OwnerGrade", "StrippedVerdict", "agrees", "agrees_exactly", "build_result",
     "calibrated", "compute_metrics", "load_bundle", "pick_rows", "result_path", "run_bundle",
     "run_calibrate", "run_desk", "run_import", "summary_sha256", "verdicts_path", "write_result",
 ]
@@ -107,7 +110,9 @@ BUNDLE_FILES: tuple[str, ...] = ("manifest.json", "summaries.jsonl", "verdicts.j
 RESULT_VERSION = 1
 BUNDLE_VERSION = 1
 SEED_VERSION = 1
-RULE = "both_items_equal"
+RULE = "major_issues_match"
+"""🆕 The agreement rule (Kirushanth's card, 13 Dec, "Judge gates major issues only"); a result
+written under any other rule (the old `both_items_equal`) never calibrates the judge."""
 
 ResultKind = Literal["calibration"]
 
@@ -202,12 +207,13 @@ class CalibrationMetrics:
     graded: int
     agreed: int
     verdicts: int
-    per_item_agreed: Mapping[Item, int]
+    per_item_agreed: Mapping[Item, int]  # that item's fail against not-fail, as `agrees`
     tables: Mapping[Item, Mapping[Grade, Mapping[Grade, int]]]  # his grade -> judge's grade -> n
     owner_grades: Mapping[Item, Mapping[Grade, int]]
     judge_grades: Mapping[Item, Mapping[Grade, int]]
     lenient_agreed: int
-    disagreements: tuple[tuple[str, tuple[Item, ...]], ...]  # (story id, items that differ)
+    exact_agreed: int  # both items equal on the full scale (`agrees_exactly`, the superseded rule)
+    disagreements: tuple[tuple[str, tuple[Item, ...]], ...]  # (story id, items whose fail differs)
 
 
 FIELDS: tuple[Field, ...] = ("headline", "summary", "why")
@@ -534,9 +540,20 @@ def load_bundle(path: Path, *, need_verdicts: bool, labels_path: Path, manifest_
 # --- agreement ------------------------------------------------------------------------------------------
 
 
+def _major_match(his: Grade, its: Grade) -> bool:
+    return (his == "fail") == (its == "fail")
+
+
 def agrees(owner: OwnerGrade, verdict: StrippedVerdict) -> bool:
-    """True when both grades are equal: groundedness == groundedness and faithfulness ==
-    faithfulness, on the full pass/minor/fail scale."""
+    """🆕 Rule `major_issues_match` (Kirushanth's card, 13 Dec, "Judge gates major issues only"):
+    true when, for both items, the judge grades `fail` if and only if he does. `pass` against
+    `minor` is agreement; `fail` against `pass` or `minor` is not."""
+    return all(_major_match(_grade_of(owner, item), _grade_of(verdict, item)) for item in ITEMS)
+
+
+def agrees_exactly(owner: OwnerGrade, verdict: StrippedVerdict) -> bool:
+    """The superseded rule (`both_items_equal`, his card, 11 Dec), kept for information as
+    `exact_agreed`: both grades equal on the full pass/minor/fail scale."""
     return owner.groundedness == verdict.groundedness and owner.faithfulness == verdict.faithfulness
 
 
@@ -551,7 +568,7 @@ def compute_metrics(grades: Sequence[OwnerGrade], verdicts: Mapping[str, Strippe
     owner: dict[Item, dict[Grade, int]] = {item: {g: 0 for g in GRADES} for item in ITEMS}
     judged: dict[Item, dict[Grade, int]] = {item: {g: 0 for g in GRADES} for item in ITEMS}
     per_item: dict[Item, int] = {item: 0 for item in ITEMS}
-    agreed = lenient = 0
+    agreed = lenient = exact = 0
     disagreements: list[tuple[str, tuple[Item, ...]]] = []
     for g in grades:
         v = verdicts[g.story_id]
@@ -562,7 +579,7 @@ def compute_metrics(grades: Sequence[OwnerGrade], verdicts: Mapping[str, Strippe
             tables[item][his][its] += 1
             owner[item][his] += 1
             judged[item][its] += 1
-            if his == its:
+            if _major_match(his, its):
                 per_item[item] += 1
             else:
                 differ.append(item)
@@ -572,8 +589,10 @@ def compute_metrics(grades: Sequence[OwnerGrade], verdicts: Mapping[str, Strippe
         else:
             disagreements.append((g.story_id, tuple(differ)))
         lenient += 1 if loose else 0
+        exact += 1 if agrees_exactly(g, v) else 0
     return CalibrationMetrics(graded=len(grades), agreed=agreed, verdicts=len(verdicts), per_item_agreed=per_item,
                               tables=tables, owner_grades=owner, judge_grades=judged, lenient_agreed=lenient,
+                              exact_agreed=exact,
                               disagreements=tuple(disagreements))
 
 
@@ -600,7 +619,7 @@ def calibrated(results_dir: Path, *, model: str, prompt_version: str, prompt_sha
     type-checks beside them.)
 
     Only `calibration-*.json` files are read; one that doesn't parse, or isn't a version-1
-    `both_items_equal` calibration result, is ignored (it never makes the judge calibrated)."""
+    `RULE` (`major_issues_match`) calibration result, is ignored (it never makes the judge calibrated)."""
     folder = Path(results_dir)
     if not folder.is_dir():
         return False
@@ -650,6 +669,7 @@ def _metrics_dict(m: CalibrationMetrics) -> dict[str, object]:
         "owner_grades": {item: dict(m.owner_grades[item]) for item in ITEMS},
         "judge_grades": {item: dict(m.judge_grades[item]) for item in ITEMS},
         "lenient_agreed": m.lenient_agreed,
+        "exact_agreed": m.exact_agreed,
     }
 
 
@@ -814,7 +834,7 @@ def _collect(inputs: _BundleInputs) -> dict[str, object]:
         sid = selected.story_id
         out = summarise.run(ctx, SelectOutput(stories=[selected]), FullTextOutput(bodies=[body]),
                             ThinOutput(kept=[sid], thin=[]), m, model=config.model,
-                            prompt_version=config.prompt_version)
+                            prompt_version=config.prompt_version, copy_check=False)
         if not out.summaries:
             missing.append({"id": row.id, "reason": "summary_failed"})
             continue

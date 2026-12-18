@@ -251,7 +251,7 @@ def write_fixtures(out: Path) -> None:
             }
             for i in by_id[n : n + 15]
         ]
-        reply(f"score-{n // 15}.json", reply_file("score_v1", {"scores": scores}, f"req_dry_score_{n // 15}"))
+        reply(f"score-{n // 15}.json", reply_file("score_v2", {"scores": scores}, f"req_dry_score_{n // 15}"))
     for i, url in enumerate(urls):
         summary = {"headline": words(6, i), "summary": words(60, i + 3), "why": words(20, i + 7)}
         reply(f"summarise-{story_id(url)}.json", reply_file("summarise_v1", summary, f"req_dry_summarise_{keys[i]}"))

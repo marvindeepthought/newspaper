@@ -1,0 +1,20 @@
+{
+  "prompt_version": "score_v2",
+  "model": "claude-haiku-5-5",
+  "response": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"scores\":[{\"cluster_id\":\"62592cb08435812e\",\"topic\":\"Science\",\"score\":3,\"excluded\":false,\"reason\":\"3 to 5: soft nature feature on a meteor shower viewing guide, single source, no news.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"636e97a3bc168e2d\",\"topic\":\"India\",\"score\":4,\"excluded\":false,\"reason\":\"3 to 5: regional political demand and a distancing statement from an Adivasi outfit, single source, of limited use to the reader.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"647d98b5bb25423c\",\"topic\":\"World\",\"score\":5,\"excluded\":false,\"reason\":\"3 to 5: routine statement by a former army chief on Gaza, single source, little new policy.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"64c6789a8636c27d\",\"topic\":\"India\",\"score\":7,\"excluded\":false,\"reason\":\"7 to 8: major mine accident with a rising death toll, a PM-level meeting and a possible CBI probe, substantive new developments; an accident, not a crime story.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"64d7ea93bde6c3e5\",\"topic\":\"India\",\"score\":6,\"excluded\":false,\"reason\":\"6: Supreme Court order for a probe into animal care at a large private facility, solid but narrower national news.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"6737172e455aae38\",\"topic\":\"World\",\"score\":7,\"excluded\":false,\"reason\":\"7 to 8: deadly mudslide in Peru with at least 21 killed, a substantive disaster report with a climate link.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"6b90c68922596564\",\"topic\":\"Business\",\"score\":3,\"excluded\":false,\"reason\":\"3 to 5: routine daily market close with index moves of under 0.5%, little use to the reader.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"6d0ab7ba09a59c5a\",\"topic\":\"World\",\"score\":6,\"excluded\":false,\"reason\":\"6: Nepal's foreign minister travelling to Syria and Israel after peacekeepers were killed, a solid geopolitical item.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"6d39d01bf670da50\",\"topic\":\"Sports\",\"score\":1,\"excluded\":true,\"reason\":\"0 to 2: football preview of what to look out for in the EFL, excluded as a preview.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"6dbaaf2820c5bc2b\",\"topic\":\"Tech\",\"score\":7,\"excluded\":false,\"reason\":\"7 to 8: new AI model release replacing the previous version, reporting a concrete new capability with fewer tokens.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"6e2525d8333af7d9\",\"topic\":\"Tech\",\"score\":6,\"excluded\":false,\"reason\":\"6: proposed child-safety guidelines for social media from a national commission, a concrete policy move with narrower reach.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"6f0e0b79ca9d2dcd\",\"topic\":\"India\",\"score\":3,\"excluded\":false,\"reason\":\"3 to 5: a chief minister's official district visit with welfare distribution, a routine official event.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"71d387a61dc4de00\",\"topic\":\"India\",\"score\":3,\"excluded\":false,\"reason\":\"3 to 5: local administrative notice asking fishermen to protect a water quality buoy, with no description.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"724ec82eb2d8509e\",\"topic\":\"Economy\",\"score\":1,\"excluded\":false,\"reason\":\"0 to 2: weekly roundup compilation of news in numbers, not a new story.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"733392e07a9d5209\",\"topic\":\"World\",\"score\":4,\"excluded\":false,\"reason\":\"3 to 5: routine China-Pakistan maritime dialogue outcome, a diplomatic statement with little new substance.\",\"continues\":null,\"new_fact\":null}]}"
+      }
+    ],
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 2051,
+      "output_tokens": 2345,
+      "cache_read_input_tokens": 2132,
+      "cache_creation_input_tokens": 0
+    }
+  },
+  "request_id": "req_011Ci9hktTnywZKeezWGtipZ"
+}

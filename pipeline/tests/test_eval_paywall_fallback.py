@@ -234,7 +234,7 @@ def test_b_summaries_paywalled_page_with_a_blurb_is_summarised_and_judged(tmp_pa
     judged = {json.loads(x)["story_id"] for x in (sc.out / "judge.jsonl").read_text(encoding="utf-8").splitlines()
               if x.strip()}
     assert sc.sid("haa") in judged
-    assert code == faithfulness.EXIT_BAR_FAILED, out  # 3 judged, under 60
+    assert code == faithfulness.EXIT_BAR_FAILED, out  # 3 judged, under 36
 
 
 def test_b_summaries_requests_carry_the_blurb_as_the_source(tmp_path: Path, capsys):
@@ -291,7 +291,8 @@ def test_b_summaries_paywalled_without_a_blurb_stays_missing_and_is_never_reques
     assert f"summarise-{sc.sid('haa')}" in names
 
 
-def test_reading_60_judged_counts_blurb_stories_and_passes(tmp_path: Path, capsys):
+def test_reading_36_judged_counts_blurb_stories_and_passes(tmp_path: Path, capsys):
+    # the bar is at least 36 judged (Kirushanth's card, 11 Dec, "Match production, judge at least 36"; was 60)
     # 61 held out, 21 of them Hindu-like (paywalled, with a blurb): all 61 judged
     sc = summaries_scenario(tmp_path, 61, blurb=fa.names("h", 61)[::3])
     code, out = fa.run_cli(sc, capsys)
@@ -299,21 +300,35 @@ def test_reading_60_judged_counts_blurb_stories_and_passes(tmp_path: Path, capsy
     assert result["counts"] == {"labels": 61, "missing": 0, "summarised": 61, "judged": 61, "unjudged": 0}
     assert cast("dict[str, Any]", result.get("from_blurb") or {}).get("judged") == 21
     b = fa.bar(result, "judged_summaries")
-    assert (b["bar"], b["value"], b["status"]) == (60, 61, "pass")
+    assert (b["bar"], b["value"], b["status"]) == (36, 61, "pass")
     assert code == faithfulness.EXIT_PASS, out
     assert out == f"pass {path}\n"
 
 
-def test_b_60_judged_fails_when_paywalled_pages_have_no_blurb(tmp_path: Path, capsys):
+def test_b_36_judged_fails_when_paywalled_pages_have_no_blurb(tmp_path: Path, capsys):
+    # 26 of 61 paywalled with no blurb: 35 judged, one under the bar of 36 (his card, 11 Dec)
     every = fa.names("h", 61)
-    sc = summaries_scenario(tmp_path, 61, blurb=every[2:21], no_blurb=every[:2])
+    sc = summaries_scenario(tmp_path, 61, blurb=every[26:45], no_blurb=every[:26])
     code, out = fa.run_cli(sc, capsys)
     _path, result = syn.read_result(sc.results)
-    assert result["counts"]["judged"] == 59
+    assert result["counts"]["judged"] == 35
     assert cast("dict[str, Any]", result.get("from_blurb") or {}).get("judged") == 19
     b = fa.bar(result, "judged_summaries")
-    assert (b["value"], b["status"]) == (59, "fail")
+    assert (b["bar"], b["value"], b["status"]) == (36, 35, "fail")
     assert code == faithfulness.EXIT_BAR_FAILED, out
+
+
+def test_b_36_judged_passes_with_25_paywalled_pages_without_a_blurb(tmp_path: Path, capsys):
+    # 25 of 61 missing (as the Hindu's thin pages are in production): 36 judged, exactly the bar
+    every = fa.names("h", 61)
+    sc = summaries_scenario(tmp_path, 61, blurb=every[25:44], no_blurb=every[:25])
+    code, out = fa.run_cli(sc, capsys)
+    path, result = syn.read_result(sc.results)
+    assert result["counts"]["judged"] == 36
+    b = fa.bar(result, "judged_summaries")
+    assert (b["bar"], b["value"], b["status"]) == (36, 36, "pass")
+    assert code == faithfulness.EXIT_PASS, out
+    assert out == f"pass {path}\n"
 
 
 def test_b_summaries_blurb_never_reaches_out_results_stdout_or_logs(tmp_path: Path, capsys, caplog):

@@ -1,0 +1,20 @@
+{
+  "prompt_version": "score_v2",
+  "model": "claude-haiku-5-5",
+  "response": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"scores\":[{\"cluster_id\":\"a7b26496009e6b48\",\"topic\":\"Sports\",\"score\":0,\"excluded\":false,\"reason\":\"0 to 2: podcast-style football roundup of managerial gossip and title talk, no concrete new event.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"a8f10c10c3130c2e\",\"topic\":\"India\",\"score\":4,\"excluded\":false,\"reason\":\"3 to 5: party candidate lists for U.P. election, routine political item of limited use.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"aa33617a2785e7bb\",\"topic\":\"World\",\"score\":5,\"excluded\":false,\"reason\":\"3 to 5: Iran energy shortages and online classes, real but a domestic administrative measure with little wider significance.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"aa6cdfdcae523e16\",\"topic\":\"Tech\",\"score\":8,\"excluded\":false,\"reason\":\"7 to 8: Anthropic reports hundreds of potential biological AI discoveries and offers up to $100m in grants, a notable AI-science development.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"ab1d036b9e7d3e82\",\"topic\":\"India\",\"score\":2,\"excluded\":false,\"reason\":\"0 to 2: political quote about settling scores, opinion with no concrete event.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"abb5fa9bd93f199b\",\"topic\":\"World\",\"score\":7,\"excluded\":false,\"reason\":\"7 to 8: WHO chief in Congo pushing for truce amid the fastest-growing Ebola outbreak on record, a substantive new development.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"abd5bd53c40f9386\",\"topic\":\"World\",\"score\":7,\"excluded\":false,\"reason\":\"7 to 8: Saudi-linked oil tanker on fire off Djibouti with Indian nationals feared missing and Indian Navy searching, substantive geopolitical and maritime news.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"ac9774ad64fe19ce\",\"topic\":\"Business\",\"score\":5,\"excluded\":false,\"reason\":\"3 to 5: venture fund closing of Rs 2,400 crore, a company-level financial item of modest interest.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"ad728cb60b8d1d56\",\"topic\":\"Sports\",\"score\":1,\"excluded\":false,\"reason\":\"0 to 2: feature on Scottish Premiership entertainment value, analysis rather than news.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"b04f6f5ae891dd3e\",\"topic\":\"India\",\"score\":6,\"excluded\":false,\"reason\":\"6: Supreme Court Collegium recommends a judge for elevation, a concrete institutional development of moderate scope.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"b0a07cc1091f9cbc\",\"topic\":\"Sports\",\"score\":1,\"excluded\":false,\"reason\":\"0 to 2: Derby County manager comments on takeover, a quote with no new fact.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"b0d8772635c48305\",\"topic\":\"Business\",\"score\":4,\"excluded\":false,\"reason\":\"3 to 5: company perspective on India as a robotics market, a soft feature built on sector statistics.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"b118dd010b40af9b\",\"topic\":\"World\",\"score\":4,\"excluded\":false,\"reason\":\"3 to 5: Israel pledges to protect media after attacks at protests, a routine statement.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"b2001b68243973a7\",\"topic\":\"Sports\",\"score\":2,\"excluded\":false,\"reason\":\"2: Man Utd manager says a good talk with Rashford, a quote with minimal news.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"b2653caaa519640f\",\"topic\":\"Sports\",\"score\":0,\"excluded\":true,\"reason\":\"0 to 2: cricket podcast reaction piece on a bowler's spell, excluded as a reaction and podcast.\",\"continues\":null,\"new_fact\":null}]}"
+      }
+    ],
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1786,
+      "output_tokens": 1429,
+      "cache_read_input_tokens": 2132,
+      "cache_creation_input_tokens": 0
+    }
+  },
+  "request_id": "req_011Ci9hnui1RVfdH92fC6jxB"
+}

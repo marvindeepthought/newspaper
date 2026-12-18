@@ -1,6 +1,6 @@
 {
   "prompt_version": "summarise_v1",
-  "model": "claude-haiku-5-5",
+  "model": "claude-sonnet-5-5",
   "request_id": "req_synthetic_summarise_b2",
   "response": {
     "content": [

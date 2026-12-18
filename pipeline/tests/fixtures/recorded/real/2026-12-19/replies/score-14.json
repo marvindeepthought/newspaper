@@ -1,0 +1,20 @@
+{
+  "prompt_version": "score_v2",
+  "model": "claude-haiku-5-5",
+  "response": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"scores\":[{\"cluster_id\":\"fc7066d2c6f6a66c\",\"topic\":\"World\",\"score\":5,\"excluded\":false,\"reason\":\"3 to 5: a diplomatic courtesy call and leader-level pleasantries with a new Israeli PM, no concrete policy or deal reported; single source, no adjustment.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"fd6a129ff4993a73\",\"topic\":\"India\",\"score\":3,\"excluded\":false,\"reason\":\"3 to 5: a routine speech by the RSS chief and a Home Minister's remarks on internal security and Hindu identity, mostly rhetoric with no new policy; single source, no adjustment.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"fe5d4b3d90b6fa70\",\"topic\":\"World\",\"score\":5,\"excluded\":true,\"reason\":\"3 to 5: official inquiry into the Bondi mass shooting submitting its report is real news but the main subject is a mass killing, so it is excluded as crime; single source, no adjustment.\",\"continues\":null,\"new_fact\":null}]}"
+      }
+    ],
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 460,
+      "output_tokens": 369,
+      "cache_read_input_tokens": 2132,
+      "cache_creation_input_tokens": 0
+    }
+  },
+  "request_id": "req_011Ci9hq3kkcXBCYMwdMXwUg"
+}

@@ -315,7 +315,7 @@ def test_check_summaries_summarised_but_none_judged():
     got = check(metrics(summarised=5, judged=0))
     assert got["unsupported_numbers_max"].status == "pass"
     assert got["invented_facts_max"].status == "not_measurable" and got["invented_facts_max"].note
-    assert got["minor_issues_max"].status == "not_measurable"
+    assert "minor_issues_max" not in got
     assert (got["judged_summaries"].value, got["judged_summaries"].note) == (0, "only 0 judged")
 
 
@@ -388,7 +388,8 @@ def test_summarise_build_request_model_defaults_to_the_daily_run():
     story, b = selected_and_body()
     prompt = llm.load_prompt(summarise.PROMPT_VERSION)
     schema = llm.load_schema(summarise.REPLY_SCHEMA)
-    assert summarise.build_request(story, b, [], prompt, schema)["model"] == llm.MODEL
+    # Models at launch (his card, 18 Dec): the daily run summarises with llm.SUMMARISE_MODEL.
+    assert summarise.build_request(story, b, [], prompt, schema)["model"] == llm.SUMMARISE_MODEL
     assert summarise.build_request(story, b, [], prompt, schema, model="claude-sonnet-5-5")["model"] == \
         "claude-sonnet-5-5"
 

@@ -41,10 +41,11 @@ USAGE = {"input_tokens": 1000, "output_tokens": 200, "cache_read_input_tokens": 
          "cache_creation_input_tokens": 0}
 
 APPROVED_BARS: dict[str, dict[str, int]] = {
-    "scoring": {"agreement_min_pct": 85, "must_include_min_pct": 90, "excluded_leaks_max": 0,
-                "flips_max_pct": 5},
-    "summaries": {"unsupported_numbers_max": 0, "invented_facts_max": 0, "minor_issues_max": 3,
-                  "judged_summaries": 60},
+    # agreement 80 and the keep-all margin (Kirushanth's card, 18 Dec, "Filter low, rank for the 20")
+    "scoring": {"agreement_min_pct": 80, "must_include_min_pct": 90, "excluded_leaks_max": 0,
+                "flips_max_pct": 5, "baseline_margin_min_pct": 0},
+    # minor_issues_max is no longer a bar (Kirushanth's card, 13 Dec, "Judge gates major issues only")
+    "summaries": {"unsupported_numbers_max": 0, "invented_facts_max": 0, "judged_summaries": 36},
     "judge": {"agree_min": 18, "calibration_grades": 20},
 }
 
@@ -212,8 +213,8 @@ class Scenario:
             write_rep_replies(self.replies / f"rep-{k}", rows, decisions, usage)
 
     def correct(self, rows: Sequence[LabelRow]) -> dict[str, tuple[int, bool] | None]:
-        """Every row decided as its label says: must/in 8, out 2."""
-        return {r.id: ((8, False) if r.label in ("must", "in") else (2, False)) for r in rows}
+        """Every row decided as its label says: must/in 8, out 0."""
+        return {r.id: ((8, False) if r.label in ("must", "in") else (0, False)) for r in rows}
 
     def sent(self, rows: Sequence[LabelRow]) -> list[LabelRow]:
         missing_ids = {self.by_name[n].id for n in self.missing}
@@ -259,8 +260,8 @@ def recorded_reps(sc: Scenario) -> list[dict[str, tuple[int, bool] | None]]:
     """The recorded scenario's three reps (test_eval_scoring.py explains the numbers); I8 missing."""
     sent = sc.sent(sc.heldout)
     rep1, rep2, rep3 = sc.correct(sent), sc.correct(sent), sc.correct(sent)
-    rep1[sc.row("I1").id] = (4, False)
-    rep2[sc.row("M1").id] = (5, False)
+    rep1[sc.row("I1").id] = (1, False)
+    rep2[sc.row("M1").id] = (0, False)
     rep2[sc.row("O1").id] = (8, False)
     rep3[sc.row("I2").id] = None
     rep3[sc.row("O3").id] = (9, True)

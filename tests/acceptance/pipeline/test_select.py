@@ -5,22 +5,27 @@ state/select.json and log.jsonl (pipeline/README.md, "Run folder"). Synthetic fi
 """
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from pathlib import Path
 
+from pipeline.selection import THRESHOLD
 from tests.acceptance.pipeline.scenario import Scenario, Story, edition_story, words
 
 NON_SPORTS = ["India", "World", "Business", "Economy", "Tech", "Science"]
 
 
 def test_criterion_1_select_keeps_threshold_cap_20_two_sports_no_excluded_highest_first(tmp_path: Path) -> None:
-    # 30 scored clusters (threshold 6, cap 20, sports cap 2, topic cap 6):
+    # 30 scored clusters (threshold selection.THRESHOLD, cap 20, sports cap 2, topic cap 6). The
+    # scores are relative to the threshold (2 since his card, 18 Dec, "Filter low, rank for the
+    # 20"), so the fixture holds for any threshold from 2 to 6.
+    assert 2 <= THRESHOLD <= 6, f"fixture needs two scores below the threshold and edge below 7, not {THRESHOLD}"
     sports = [Story(f"sport{i}", topic="Sports", score=s) for i, s in enumerate([10, 9, 8, 7])]
     excluded = [Story(f"excluded{i}", topic="India", score=s, excluded=True) for i, s in enumerate([10, 9, 8])]
-    below = [Story(f"below{i}", topic="World", score=s) for i, s in enumerate([5, 4])]
+    below = [Story(f"below{i}", topic="World", score=s) for i, s in enumerate([THRESHOLD - 1, THRESHOLD - 2])]
     # 18 eligible non-sports at 8 to 10, three per topic, so the topic cap never binds.
     strong = [Story(f"strong{i}", topic=NON_SPORTS[i % 6], score=10 - (i // 6) % 4) for i in range(18)]
     # 3 eligible at exactly the threshold: below every kept score, so the cap of 20 drops them.
-    edge = [Story(f"edge{i}", topic=NON_SPORTS[i], score=6) for i in range(3)]
+    edge = [Story(f"edge{i}", topic=NON_SPORTS[i], score=THRESHOLD) for i in range(3)]
     stories = sports + excluded + below + strong + edge
     assert len(stories) == 30
     sc = Scenario(tmp_path, stories).write()
@@ -34,7 +39,7 @@ def test_criterion_1_select_keeps_threshold_cap_20_two_sports_no_excluded_highes
     assert len(selected) == 20
     scores = [s["score"] for s in selected]
     assert scores == sorted(scores, reverse=True), "highest score first"
-    assert min(scores) >= 6
+    assert min(scores) >= THRESHOLD
     assert sum(1 for s in selected if s["topic"] == "Sports") == 2
 
     rows = {row["id"]: row for row in sc.log("select")}
@@ -53,10 +58,17 @@ def test_criterion_1_select_keeps_threshold_cap_20_two_sports_no_excluded_highes
 
 
 def test_criterion_2_select_fills_to_floor_of_5_with_next_highest_eligible(tmp_path: Path) -> None:
+    # Scores relative to selection.THRESHOLD (2 since his card, 18 Dec), so this holds for any
+    # threshold from 2 to 7: three at or above it, the rest below it.
+    assert 2 <= THRESHOLD <= 7, f"fixture needs two score levels below the threshold, not {THRESHOLD}"
     above = [Story(f"above{i}", topic=NON_SPORTS[i], score=s) for i, s in enumerate([9, 8, 7])]
-    excluded = Story("excluded", topic="India", score=5, excluded=True)  # high enough, but never eligible
-    fill = [Story(f"fill{i}", topic=NON_SPORTS[3 + i], score=s) for i, s in enumerate([5, 4])]
-    rest = [Story(f"rest{i}", topic="World", score=s) for i, s in enumerate([3, 2])]
+    # Scores above every fill story: high enough, but never eligible.
+    excluded = Story("excluded", topic="India", score=9, excluded=True)
+    # Both fill stories score one below the threshold; the tie goes to the newer item (README
+    # rank order), so fill0 is given the newer time and ranks first.
+    times = [datetime(2026, 12, 10, 13, m, tzinfo=UTC) for m in (50, 40)]
+    fill = [Story(f"fill{i}", topic=NON_SPORTS[3 + i], score=THRESHOLD - 1, published=t) for i, t in enumerate(times)]
+    rest = [Story(f"rest{i}", topic="World", score=THRESHOLD - 2) for i in range(2)]
     stories = above + [excluded] + fill + rest
     sc = Scenario(tmp_path, stories).write()
 
@@ -73,6 +85,8 @@ def test_criterion_2_select_fills_to_floor_of_5_with_next_highest_eligible(tmp_p
     for s in [excluded, *rest]:
         assert rows[s.id]["kept"] is False, rows[s.id]
     assert rows[excluded.id]["decision"] == "excluded"
+    for s in rest:
+        assert rows[s.id]["decision"] == "threshold", rows[s.id]
 
 
 def test_criterion_4_continuing_story_needs_a_new_fact_and_is_flagged_update(tmp_path: Path) -> None:

@@ -1,0 +1,20 @@
+{
+  "prompt_version": "score_v2",
+  "model": "claude-haiku-5-5",
+  "response": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"scores\":[{\"cluster_id\":\"d910560d72c1cfb9\",\"topic\":\"World\",\"score\":1,\"excluded\":true,\"reason\":\"0 to 2: crime case reporting on Thompson murder, widow's account; excluded as crime and no new policy-level fact\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"db550b633bfc581c\",\"topic\":\"World\",\"score\":5,\"excluded\":false,\"reason\":\"3 to 5: Holmes seeking to overturn fraud conviction on claim of suppressed evidence; a legal filing, single source, narrow interest\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"dd4b95090c592fc3\",\"topic\":\"India\",\"score\":2,\"excluded\":false,\"reason\":\"0 to 2: human-interest feature about a Kolkata street snack seller\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"dd722b5736e3a277\",\"topic\":\"Economy\",\"score\":4,\"excluded\":false,\"reason\":\"3 to 5: routine daily rupee move of 8 paise; little new beyond market noise\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"dda044affabdad41\",\"topic\":\"Sports\",\"score\":2,\"excluded\":false,\"reason\":\"0 to 2: feature on Rotherham's decline, soft analysis of a club slide rather than a result\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"df932a11ab4479c4\",\"topic\":\"Tech\",\"score\":7,\"excluded\":false,\"reason\":\"7 to 8: explainer on a sharp rise in cyber-attacks with reasons, informs the reader on a tech trend\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"e5137cd5558daecc\",\"topic\":\"World\",\"score\":6,\"excluded\":false,\"reason\":\"6: new US Senate bill and DHS OPT fee proposal affecting Indian students; concrete but narrower than policy-wide change\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"e5289e3843955dea\",\"topic\":\"Tech\",\"score\":7,\"excluded\":false,\"reason\":\"7 to 8: new military drone swarm communication and Europe buying drones to guard subsea cables, a notable defence tech development\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"e5e44e12bfd4247e\",\"topic\":\"India\",\"score\":3,\"excluded\":false,\"reason\":\"3 to 5: local state rural employment works item in Karnataka, administrative detail\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"e99a81fc4cc59504\",\"topic\":\"World\",\"score\":5,\"excluded\":false,\"reason\":\"3 to 5: China guarded on India's trade pacts; observers' speculation with no concrete China action\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"ebbed4c58d7b3989\",\"topic\":\"Sports\",\"score\":2,\"excluded\":false,\"reason\":\"0 to 2: tribute-focused match report on a Spanish lower-league shootout win, minor and not cricket or football major news\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"ebc347178d602a36\",\"topic\":\"Sports\",\"score\":2,\"excluded\":false,\"reason\":\"0 to 2: player interview and profile on Araujo's past, no new signing or result\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"ebc5102e8d71dee4\",\"topic\":\"Tech\",\"score\":7,\"excluded\":false,\"reason\":\"7 to 8: US Commerce Secretary says chip-tracking requirement is in the works, a policy move on AI chips\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"ee74d57d29c96db3\",\"topic\":\"India\",\"score\":4,\"excluded\":false,\"reason\":\"3 to 5: legal challenge in Supreme Court over choice of UGC panel head, narrow institutional dispute\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"ee91812bfa6cfb88\",\"topic\":\"Science\",\"score\":1,\"excluded\":false,\"reason\":\"0 to 2: local notice seeking volunteers to check goats in a city park\",\"continues\":null,\"new_fact\":null}]}"
+      }
+    ],
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1928,
+      "output_tokens": 1395,
+      "cache_read_input_tokens": 2132,
+      "cache_creation_input_tokens": 0
+    }
+  },
+  "request_id": "req_011Ci9hpB3mRDPVPB1GCud56"
+}

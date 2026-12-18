@@ -1,0 +1,20 @@
+{
+  "prompt_version": "score_v2",
+  "model": "claude-haiku-5-5",
+  "response": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"scores\":[{\"cluster_id\":\"985b36880af45768\",\"topic\":\"World\",\"score\":8,\"excluded\":false,\"reason\":\"7 to 8: Congress overriding a US presidential veto on the Epstein files act is a major, new political development with wide relevance; single source.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"9863ade81fc26408\",\"topic\":\"India\",\"score\":2,\"excluded\":true,\"reason\":\"0 to 2: Routine arrest of absconding rowdy-sheeters is a local crime notice.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"99dbdafb38ab03e6\",\"topic\":\"Sports\",\"score\":4,\"excluded\":false,\"reason\":\"3 to 5: Regulator investigation into Hull City is a football governance matter of limited interest, single source.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"9a5ef48fb44a7834\",\"topic\":\"India\",\"score\":4,\"excluded\":false,\"reason\":\"3 to 5: Amit Shah meeting Sharad Pawar with no officially disclosed details; little substance.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"9add531ec9b24be3\",\"topic\":\"Economy\",\"score\":5,\"excluded\":false,\"reason\":\"3 to 5: PM Surya Ghar scheme pauses applications after hitting target; administrative update with some numbers, single source.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"9b60b096d274c223\",\"topic\":\"India\",\"score\":2,\"excluded\":false,\"reason\":\"0 to 2: President's routine winter travel with no substantive news.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"9b68ecad67c4d80c\",\"topic\":\"Business\",\"score\":4,\"excluded\":false,\"reason\":\"3 to 5: Family dispute over TVS shares in court, a company governance story of limited broad interest.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"9db7060719812647\",\"topic\":\"India\",\"score\":2,\"excluded\":false,\"reason\":\"0 to 2: Human-interest profile of an entrepreneur's career, a soft feature.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"9ebce66c4a93058a\",\"topic\":\"Business\",\"score\":4,\"excluded\":false,\"reason\":\"3 to 5: IRDAI penalties on two insurers are a regulatory action of modest significance.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"9f0c0f88afb78019\",\"topic\":\"Business\",\"score\":3,\"excluded\":false,\"reason\":\"3 to 5: Profile of a 19-year-old founder raising funds for an AI startup; mostly human-interest.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"9f605476aa768da3\",\"topic\":\"Business\",\"score\":4,\"excluded\":false,\"reason\":\"3 to 5: Court adjournment in the Venu family dispute, procedural news only.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"a0802c8c4ed7fcc9\",\"topic\":\"Economy\",\"score\":6,\"excluded\":false,\"reason\":\"6: Goyal's statements on US tariffs and a $500 billion purchase plan, though he calls the purchase an intention rather than a legal commitment; a solid trade item.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"a3611a2067dc9613\",\"topic\":\"India\",\"score\":3,\"excluded\":false,\"reason\":\"3 to 5: Local Hyderabad traffic infrastructure notice with a planned opening date.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"a6462754d1d6ed75\",\"topic\":\"World\",\"score\":4,\"excluded\":false,\"reason\":\"3 to 5: Sri Lanka and China agree to cooperate on maritime matters, a routine diplomatic statement.\",\"continues\":null,\"new_fact\":null},{\"cluster_id\":\"a726e2afe5ea2c75\",\"topic\":\"Science\",\"score\":4,\"excluded\":false,\"reason\":\"3 to 5: Wales begins plastic wet wipes ban with limited enforcement; a minor environmental regulatory item.\",\"continues\":null,\"new_fact\":null}]}"
+      }
+    ],
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1908,
+      "output_tokens": 1408,
+      "cache_read_input_tokens": 2132,
+      "cache_creation_input_tokens": 0
+    }
+  },
+  "request_id": "req_011Ci9hnVaBkFo5UYGjt5r2c"
+}

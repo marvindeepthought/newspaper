@@ -1146,7 +1146,24 @@ def real_set(real_dir: Path, day: str, prompts_dir: Path, versions: Mapping[str,
 
 @pytest.fixture
 def prompts(tmp_path: Path) -> Path:
-    return prompts_copy(tmp_path)
+    """A prompts folder holding only each stage's current prompt file.
+
+    Older versions that sit in pipeline/prompts/ are covered by older real sets in the repo; these
+    synthetic tests start from one set made by the current versions, so they copy only those files
+    and stay independent of how many versions the folder holds.
+    """
+    out = tmp_path / "prompts"
+    out.mkdir()
+    for version in VERSIONS.values():
+        shutil.copyfile(PROMPTS / f"{version}.md", out / f"{version}.md")
+    return out
+
+
+def next_version(stage: str) -> str:
+    """A prompt version for the stage that is newer than its current one and not yet a file."""
+    current = VERSIONS[stage]
+    number = int(current.rsplit("_v", 1)[1])
+    return f"{stage}_v{number + 1}"
 
 
 def test_criterion_3_passes_when_every_prompt_file_has_a_set_made_by_it(tmp_path: Path, prompts: Path) -> None:
@@ -1168,17 +1185,21 @@ def test_criterion_3_a_prompt_edited_in_place_fails(tmp_path: Path, prompts: Pat
 def test_criterion_3_a_new_version_without_a_set_fails(tmp_path: Path, prompts: Path) -> None:
     real = tmp_path / "real"
     real_set(real, DAY_S, prompts)
-    (prompts / "score_v2.md").write_text("A synthetic version 2 prompt.\n", encoding="utf-8")
+    new = next_version("score")
+    assert not (prompts / f"{new}.md").exists()
+    (prompts / f"{new}.md").write_text("A synthetic new-version prompt.\n", encoding="utf-8")
     problems = check_prompts(prompts, real)
     assert len(problems) == 1
-    assert "score_v2" in problems[0]
+    assert new in problems[0]
 
 
 def test_criterion_3_a_new_version_with_its_own_set_passes(tmp_path: Path, prompts: Path) -> None:
     real = tmp_path / "real"
     real_set(real, DAY_S, prompts)
-    (prompts / "score_v2.md").write_text("A synthetic version 2 prompt.\n", encoding="utf-8")
-    real_set(real, "2026-12-12", prompts, versions=VERSIONS | {"score": "score_v2"})
+    new = next_version("score")
+    assert not (prompts / f"{new}.md").exists()
+    (prompts / f"{new}.md").write_text("A synthetic new-version prompt.\n", encoding="utf-8")
+    real_set(real, "2026-12-12", prompts, versions=VERSIONS | {"score": new})
     assert check_prompts(prompts, real) == []
 
 

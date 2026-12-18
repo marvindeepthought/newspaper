@@ -1,0 +1,211 @@
+{
+  "bars": [
+    {
+      "bar": 80,
+      "denominator": 61,
+      "key": "agreement_min_pct",
+      "note": "",
+      "numerator": 45,
+      "section": "scoring",
+      "status": "fail",
+      "value": 73.8
+    },
+    {
+      "bar": 90,
+      "denominator": 4,
+      "key": "must_include_min_pct",
+      "note": "",
+      "numerator": 4,
+      "section": "scoring",
+      "status": "pass",
+      "value": 100.0
+    },
+    {
+      "bar": 0,
+      "denominator": null,
+      "key": "excluded_leaks_max",
+      "note": "",
+      "numerator": null,
+      "section": "scoring",
+      "status": "pass",
+      "value": 0
+    },
+    {
+      "bar": 5,
+      "denominator": 61,
+      "key": "flips_max_pct",
+      "note": "",
+      "numerator": 4,
+      "section": "scoring",
+      "status": "fail",
+      "value": 6.6
+    },
+    {
+      "bar": 0,
+      "denominator": 61,
+      "key": "baseline_margin_min_pct",
+      "note": "",
+      "numerator": 0,
+      "section": "scoring",
+      "status": "pass",
+      "value": 0.0
+    },
+    {
+      "bar": 0,
+      "denominator": null,
+      "key": "unsupported_numbers_max",
+      "note": "checked by E1b",
+      "numerator": null,
+      "section": "summaries",
+      "status": "not_in_this_eval",
+      "value": null
+    },
+    {
+      "bar": 0,
+      "denominator": null,
+      "key": "invented_facts_max",
+      "note": "checked by E1b",
+      "numerator": null,
+      "section": "summaries",
+      "status": "not_in_this_eval",
+      "value": null
+    },
+    {
+      "bar": 36,
+      "denominator": null,
+      "key": "judged_summaries",
+      "note": "checked by E1b",
+      "numerator": null,
+      "section": "summaries",
+      "status": "not_in_this_eval",
+      "value": null
+    },
+    {
+      "bar": 18,
+      "denominator": null,
+      "key": "agree_min",
+      "note": "checked by E3",
+      "numerator": null,
+      "section": "judge",
+      "status": "not_in_this_eval",
+      "value": null
+    },
+    {
+      "bar": 20,
+      "denominator": null,
+      "key": "calibration_grades",
+      "note": "checked by E3",
+      "numerator": null,
+      "section": "judge",
+      "status": "not_in_this_eval",
+      "value": null
+    }
+  ],
+  "bars_sha256": "0a86b0b2ee6273f52a2dc38cccabc9308da16f2d2a335861149946f2d46e1485",
+  "cost": {
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 31980,
+    "calls": 15,
+    "estimated_calls": 0,
+    "input_tokens": 24093,
+    "output_tokens": 18572,
+    "usd": 0.012015099999999999
+  },
+  "counts": {
+    "by_label": {
+      "in": {
+        "labels": 39,
+        "missing": 0
+      },
+      "must": {
+        "labels": 4,
+        "missing": 0
+      },
+      "out": {
+        "labels": 18,
+        "missing": 0
+      }
+    },
+    "labels": 61,
+    "missing": 0,
+    "scored": 61
+  },
+  "dropped": [],
+  "excluded_ids_sha256": "917f38dedb3154347d9917abb7571ca4f338e3830c314501f104a5aa39cec224",
+  "gate": true,
+  "git_sha": "44f0743700dba2373d10836608761f4d4d47e4a3",
+  "kind": "score",
+  "labels_sha256": "e43ced953f3274276f5cf3acb13b17184919c09e13005cb0a16f7583819aa20a",
+  "manifest_sha256": "5a56ffda69872cf50780d50d431f8481cf1f8252ef02923a25635b0638090e94",
+  "metrics": {
+    "agreement": {
+      "per_rep": [
+        [
+          45,
+          61
+        ],
+        [
+          47,
+          61
+        ],
+        [
+          46,
+          61
+        ]
+      ]
+    },
+    "baseline_agreement": {
+      "per_rep": [
+        [
+          45,
+          61
+        ],
+        [
+          46,
+          61
+        ],
+        [
+          45,
+          61
+        ]
+      ]
+    },
+    "excluded_leaks": {
+      "measured": true,
+      "per_rep": [
+        0,
+        0,
+        0
+      ]
+    },
+    "flips": [
+      4,
+      61
+    ],
+    "must_include": {
+      "per_rep": [
+        [
+          4,
+          4
+        ],
+        [
+          4,
+          4
+        ],
+        [
+          4,
+          4
+        ]
+      ]
+    }
+  },
+  "missing": [],
+  "model": "claude-haiku-5-5",
+  "now": "2026-12-18T23:18:19+05:30",
+  "pass": false,
+  "per_story": null,
+  "prompt_version": "score_v2",
+  "reps": 3,
+  "split": "heldout",
+  "version": 1
+}
