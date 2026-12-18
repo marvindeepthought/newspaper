@@ -252,6 +252,7 @@
 - 🆕 **A retry replays the same reply name.** The retry sends the same request under `summarise-<story id>`. Offline that replays the same recording, so a bad recording always ends in a drop and a retry's success can only be tested with a scripted transport. Online it is a fresh call with the same request.
 - 🆕 **The v1 prompt is unevaluated** (prompts before evals, approved 8 Dec). It may merge before the eval exists; `daily.yml` isn't switched on for real editions until E4 passes. The recorded replies are hand-written, so tests check the code around the model, not the quality of its summaries.
 - 🆕 **Reused `summary.jsonl` lines are not re-checked** on a restart (first line per id wins); validate (P7) is what stops a bad line.
+- 🆕 **The verbatim-copy check skips reused lines** (E4, 18 Dec). Summarise checks each new reply for a 20-word run copied from a fetched page and retries or drops it, but `summary.jsonl` lines reused on a restart are not re-checked; the datawriter's layer 2 still checks them and refuses the commit (exit 4). Summarise sees only this run's bodies and `state/fetch.json`, not the other runs or `runs/feed-health.json` the writer also searches.
 
 ## Assemble, validate and publish (`pipeline/assemble.py`, `pipeline/run.py`), added by P7 🆕
 

@@ -23,7 +23,9 @@ Flow (`run`)
 3. Summaries: `story_for(row, text, from_rss=...)` gives the `Selected` and `Body`; production
    `summarise.summarise_story` with `ctx.out_dir` = `<out>` and the model and prompt under test
    (new keyword arguments, defaults unchanged). A summary that fails twice is missing,
-   `summary_failed`.
+   `summary_failed`. 🆕 It passes `copy_check=False` (E4): summarise's verbatim-copy retry is off
+   here, so the eval scores the model's first usable reply as before (its fixtures and recorded
+   sets predate the check). A reply production would retry as a copy is judged as it is.
 4. `code_check` on every summary (one `checks.jsonl` line each, recomputed on restart).
 5. `judge.judge_summary` on every summary (one `judge.jsonl` line each, reused on restart).
 
@@ -664,7 +666,7 @@ def run(config: SummariesConfig) -> int:
             sid = selected.story_id
             out = summarise.run(ctx, SelectOutput(stories=[selected]), FullTextOutput(bodies=[body]),
                                 ThinOutput(kept=[sid], thin=[]), meter, model=config.model,
-                                prompt_version=config.prompt_version)
+                                prompt_version=config.prompt_version, copy_check=False)
             if not out.summaries:
                 missing[row.id] = "summary_failed"
                 continue

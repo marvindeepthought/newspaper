@@ -17,8 +17,9 @@ Commands (pipeline/eval/__main__.py)
 ------------------------------------
 - `calibration-bundle` (`run_bundle`; dev-run only, target `calibration`): the dev half's rows on
   `HOSTS`, in label-id order; for each usable one, production `summarise.run` (`llm.MODEL`,
-  `summarise.PROMPT_VERSION`), the article-text guard (any `datawriter.WINDOW_WORDS`-word window of
-  the source in the summary drops the item, before the judge call), then `judge.judge_summary`;
+  `summarise.PROMPT_VERSION`; 🆕 `copy_check=False`, E4, so a copy reaches this guard as before),
+  the article-text guard (any `datawriter.WINDOW_WORDS`-word window of the source in the summary
+  drops the item, before the judge call), then `judge.judge_summary`;
   stops at `BUNDLE_COUNT` judged items. Writes `manifest.json`, `summaries.jsonl` and the stripped
   `verdicts.jsonl` (no `claim`) to `--bundle`; never source text. Meter run cap `RUN_CAP_USD`.
 - `calibration-desk` (`run_desk`; agent's session): `load_bundle(..., need_verdicts=False)` (never
@@ -833,7 +834,7 @@ def _collect(inputs: _BundleInputs) -> dict[str, object]:
         sid = selected.story_id
         out = summarise.run(ctx, SelectOutput(stories=[selected]), FullTextOutput(bodies=[body]),
                             ThinOutput(kept=[sid], thin=[]), m, model=config.model,
-                            prompt_version=config.prompt_version)
+                            prompt_version=config.prompt_version, copy_check=False)
         if not out.summaries:
             missing.append({"id": row.id, "reason": "summary_failed"})
             continue
