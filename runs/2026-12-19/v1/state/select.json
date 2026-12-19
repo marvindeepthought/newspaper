@@ -1,0 +1,308 @@
+{
+  "stories": [
+    {
+      "cluster_id": "075efed5f6d9a150",
+      "story_id": "075efed5f6d9a150",
+      "topic": "World",
+      "score": 9,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/world/us-house-defies-trump-with-415-5-vote-to-override-his-epstein-files-bill-veto-what-happens-next-11797531873650.html"
+        },
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/c6n4kkwwvyl3o?at_medium=RSS&at_campaign=rss"
+        },
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/epstein-records-bill-becomes-law-as-united-us-congress-swiftly-overrides-trumps-veto/article71828616.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "030d15cefc25b0f8",
+      "story_id": "030d15cefc25b0f8",
+      "topic": "India",
+      "score": 8,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (national)",
+          "url": "https://www.thehindu.com/news/national/west-bengal/at-asansols-chinakuri-mine-cheap-coal-cheaper-lives/article71830863.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "89010cd1bb723abe",
+      "story_id": "89010cd1bb723abe",
+      "topic": "Sports",
+      "score": 8,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC Cricket",
+          "url": "https://www.bbc.co.uk/sport/cricket/articles/cj75225vg269o?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "342d89ba69cbd87b",
+      "story_id": "342d89ba69cbd87b",
+      "topic": "Economy",
+      "score": 8,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (business)",
+          "url": "https://www.thehindu.com/business/Economy/india-to-allow-15-eu-bank-branches-over-four-years-under-fta/article71832614.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "1a4fe607e9f6d1cf",
+      "story_id": "1a4fe607e9f6d1cf",
+      "topic": "Economy",
+      "score": 8,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (economy)",
+          "url": "https://www.livemint.com/economy/rbi-minutes-show-governor-malhotra-made-strongest-case-for-sharper-rate-hike-monetary-policy-committee-mpc-11797598155451.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "41b496c91bede6a7",
+      "story_id": "41b496c91bede6a7",
+      "topic": "Economy",
+      "score": 8,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (economy)",
+          "url": "https://www.livemint.com/economy/boj-raises-rates-to-30-year-high-third-hike-this-year-why-japan-is-struggling-to-control-inflation-11797565505221.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "3eb98d26e7e9e79a",
+      "story_id": "3eb98d26e7e9e79a",
+      "topic": "World",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/ukraine-hits-crimea-bridge-to-russia-with-fresh-strike/article71831963.ece"
+        },
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/cvglrr7804rro?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "4e9719b5025536c1",
+      "story_id": "4e9719b5025536c1",
+      "topic": "World",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/c65y1yde4ke1o?at_medium=RSS&at_campaign=rss"
+        },
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/united-nations-to-vote-on-drawdown-of-nearly-50-year-peacekeeping-force-in-lebanon/article71830143.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "aa6cdfdcae523e16",
+      "story_id": "aa6cdfdcae523e16",
+      "topic": "Tech",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC Technology",
+          "url": "https://www.bbc.co.uk/news/articles/cq8e00j065nro?at_medium=RSS&at_campaign=rss"
+        },
+        {
+          "name": "Ars Technica",
+          "url": "https://arstechnica.com/science/2026/12/anthropic-wants-to-solve-biology-it-needs-scientists-help/"
+        }
+      ]
+    },
+    {
+      "cluster_id": "2a4c53ad4b5faaa3",
+      "story_id": "2a4c53ad4b5faaa3",
+      "topic": "World",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/14-migrants-drown-in-shipwreck-off-italys-lampedusa-32-rescued/article71830578.ece"
+        },
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/c9gklllyxd5xo?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "79a3295e29d2d023",
+      "story_id": "79a3295e29d2d023",
+      "topic": "Science",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Ars Technica",
+          "url": "https://arstechnica.com/science/2026/12/chemists-turn-carbon-dioxide-from-the-air-into-recyclable-plastic/"
+        }
+      ]
+    },
+    {
+      "cluster_id": "b1348d392ad64313",
+      "story_id": "b1348d392ad64313",
+      "topic": "World",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/trump-threatens-to-pull-us-troops-from-south-korea-unless-two-countries-reach-deal-on-trade/article71832965.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "2ad101969dac61d6",
+      "story_id": "2ad101969dac61d6",
+      "topic": "World",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/japan-warns-of-possible-major-earthquake-after-magnitude-72-quake-off-hokkaido/article71832802.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "08017e187d19092e",
+      "story_id": "08017e187d19092e",
+      "topic": "Science",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Ars Technica",
+          "url": "https://arstechnica.com/science/2026/12/edible-battery-noodles-used-to-power-implants/"
+        }
+      ]
+    },
+    {
+      "cluster_id": "1371b69cf557a963",
+      "story_id": "1371b69cf557a963",
+      "topic": "Economy",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (business)",
+          "url": "https://www.thehindu.com/business/Economy/govt-to-bring-bill-to-raise-fdi-limit-in-public-sector-banks/article71831540.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "2c94b3d1284d18cd",
+      "story_id": "2c94b3d1284d18cd",
+      "topic": "Science",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/national/explained-what-does-indias-association-with-europes-horizon-europe-programme-mean/article71830679.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "84d8620ac10c5ce2",
+      "story_id": "84d8620ac10c5ce2",
+      "topic": "Tech",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/business/eu-fines-tiktok-19-bn-euros-over-harmful-design/article71830137.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "d263a814e2441da3",
+      "story_id": "d263a814e2441da3",
+      "topic": "Science",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (sci-tech)",
+          "url": "https://www.thehindu.com/sci-tech/science/earth-ocean-glint-osiris-apex-habitable-exoplanets/article71829668.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "7fdc2c0175a45ffd",
+      "story_id": "7fdc2c0175a45ffd",
+      "topic": "Tech",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC Technology",
+          "url": "https://www.bbc.co.uk/news/articles/cr15ee24ll50o?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "8d31334e48d6c24d",
+      "story_id": "8d31334e48d6c24d",
+      "topic": "Tech",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Ars Technica",
+          "url": "https://arstechnica.com/tech-policy/2026/12/mom-sues-google-says-gemini-urged-teen-daughter-to-run-away/"
+        }
+      ]
+    }
+  ]
+}
