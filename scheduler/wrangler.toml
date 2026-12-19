@@ -1,0 +1,10 @@
+# O6: the 5:07 cron Worker. Contract: scheduler/README.md.
+# No account id and no secrets here: GH_TOKEN is a Worker secret set with `wrangler secret put`.
+name = "newspaper-cron"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = false
+
+[triggers]
+# Cloudflare crons are UTC: 23:37 UTC is 05:07 IST next day; 00:37 UTC is 06:07 IST.
+crons = ["37 23 * * *", "37 0 * * *"]
