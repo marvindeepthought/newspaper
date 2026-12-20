@@ -1,0 +1,296 @@
+{
+  "stories": [
+    {
+      "cluster_id": "f4e988880ed5af2e",
+      "story_id": "f4e988880ed5af2e",
+      "topic": "World",
+      "score": 8,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/romanian-president-blames-russia-for-drone-attacks-against-3-ships-in-black-sea/article71836070.ece"
+        },
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/ck1wrwzzd1vxo?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "e9500e2a265fe139",
+      "story_id": "e9500e2a265fe139",
+      "topic": "Economy",
+      "score": 8,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (economy)",
+          "url": "https://www.livemint.com/economy/ecb-raises-rates-to-2-75-signals-another-increase-in-march-if-inflation-fears-mount-what-could-trigger-another-hike-11797659377943.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "2d26f8b16d3f13f3",
+      "story_id": "2d26f8b16d3f13f3",
+      "topic": "World",
+      "score": 8,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/cvglrr7804rro?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "285c40f5e792472e",
+      "story_id": "285c40f5e792472e",
+      "topic": "India",
+      "score": 7,
+      "is_update": true,
+      "new_fact": "Centre has formed a high-level committee with a 15-day inquiry into the explosion.",
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/chinakuri-mine-explosion-eastern-coalfields-coal-ministry-west-bengal-underground-mine-blast-mining-safety-11797605568482.html"
+        },
+        {
+          "name": "The Hindu (national)",
+          "url": "https://www.thehindu.com/news/national/west-bengal/army-divers-to-join-chinakuri-search-operation-toll-remains-at-42/article71835834.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "f7661e185e6fde87",
+      "story_id": "f7661e185e6fde87",
+      "topic": "World",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/trump-administration-moved-to-send-7-billion-in-arms-to-israel-report/article71833981.ece"
+        },
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/cqy7r713k6m4o?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "183e5786fa12f147",
+      "story_id": "183e5786fa12f147",
+      "topic": "Sports",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC Football",
+          "url": "https://www.bbc.co.uk/sport/football/videos/cw7v2vjddpv5o?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "24d2be50fae6b5a4",
+      "story_id": "24d2be50fae6b5a4",
+      "topic": "Sports",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC Football",
+          "url": "https://www.bbc.co.uk/sport/football/videos/cqvg2gekk9v7o?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "1371b69cf557a963",
+      "story_id": "1371b69cf557a963",
+      "topic": "Economy",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (business)",
+          "url": "https://www.thehindu.com/business/Economy/govt-to-bring-bill-to-raise-fdi-limit-in-public-sector-banks/article71831540.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "f9f06540c5b03409",
+      "story_id": "f9f06540c5b03409",
+      "topic": "World",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/syria-nepal-push-for-independent-un-probe-of-israeli-fire-that-killed-four-peacekeepers/article71835827.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "078e48173d58f2ea",
+      "story_id": "078e48173d58f2ea",
+      "topic": "Economy",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (business)",
+          "url": "https://www.thehindu.com/business/Economy/rbi-governor-calls-for-firm-and-forceful-response-to-inflation-mpc-minutes-reveal-5-1-vote-for-50-bps-hike/article71834470.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "79a0938dc6cddeb5",
+      "story_id": "79a0938dc6cddeb5",
+      "topic": "Tech",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (business)",
+          "url": "https://www.thehindu.com/business/Industry/microsoft-advances-post-quantum-security-deadline-to-2027-citing-ai-risks/article71832671.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "a131b921bf6f953b",
+      "story_id": "a131b921bf6f953b",
+      "topic": "World",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/world/japan-is-rethinking-its-military-future-five-big-changes-in-its-new-defence-strategy-11797675941167.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "63cedfb5f05374d8",
+      "story_id": "63cedfb5f05374d8",
+      "topic": "World",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/un-security-council-agrees-to-a-senior-un-official-as-caretaker-after-failing-to-pick-a-new-leader/article71834583.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "342d89ba69cbd87b",
+      "story_id": "342d89ba69cbd87b",
+      "topic": "Economy",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (business)",
+          "url": "https://www.thehindu.com/business/Economy/india-to-allow-15-eu-bank-branches-over-four-years-under-fta/article71832614.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "9c64991bf13a77ab",
+      "story_id": "9c64991bf13a77ab",
+      "topic": "Business",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/indias-startup-chip-incentives-to-exceed-24000-crore-11797601747748.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "2415afff5550951c",
+      "story_id": "2415afff5550951c",
+      "topic": "Business",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/cm8686eyen6vo?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "5dc73a43998eec41",
+      "story_id": "5dc73a43998eec41",
+      "topic": "India",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (national)",
+          "url": "https://www.thehindu.com/news/national/maharashtra/cybercriminals-siphon-off-92-cr-from-bank-of-maharashtra-bcci-state-scheme-accounts-hit/article71836276.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "fc0457eead259c96",
+      "story_id": "fc0457eead259c96",
+      "topic": "Economy",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (economy)",
+          "url": "https://www.livemint.com/economy/apples-soya-oil-and-animal-feed-india-offers-tariff-cuts-on-us-farm-products-it-already-imports-what-does-it-mean-11797693505828.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "2ce2fa4df87e3e28",
+      "story_id": "2ce2fa4df87e3e28",
+      "topic": "Business",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (business)",
+          "url": "https://www.thehindu.com/business/battery-smart-files-draft-papers-for-1650-crore-ipo/article71836135.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "3d8e9221d32981c8",
+      "story_id": "3d8e9221d32981c8",
+      "topic": "India",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/india/who-is-justice-bv-nagarathna-set-to-become-indias-first-woman-chief-justice-in-2027-11797693099969.html"
+        }
+      ]
+    }
+  ]
+}
