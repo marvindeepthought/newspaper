@@ -1,0 +1,261 @@
+{
+  "schema_version": 1,
+  "edition_date": "2026-12-21",
+  "edition_version": 1,
+  "published_at": "2026-12-21T08:08:45+05:30",
+  "stories": [
+    {
+      "id": "63cedfb5f05374d8",
+      "headline": "UN Security Council picks caretaker leader after failing to choose new secretary-general",
+      "summary": "The UN Security Council has agreed that a senior UN official will lead the organization as a caretaker for a short period. It failed to choose a new secretary-general, the first such failure since 1961. Livemint reports that Catherine Pollard, a senior UN official from Guyana, has been proposed as interim Secretary-General to succeed António Guterres.",
+      "why": null,
+      "topic": "World",
+      "score": 8,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/un-security-council-agrees-to-a-senior-un-official-as-caretaker-after-failing-to-pick-a-new-leader/article71834583.ece"
+        },
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/world/who-is-catherine-pollard-guyanese-un-official-proposed-to-lead-the-united-nations-as-interim-secretarygeneral-11797773771878.html"
+        }
+      ]
+    },
+    {
+      "id": "51712db92c1c178e",
+      "headline": "Netanyahu supporters rally in Tel Aviv against Israel's new government; officers injured",
+      "summary": "Supporters of former Prime Minister Benjamin Netanyahu rallied in the streets of Tel Aviv against Israel's new government. BBC reported that the protests turned violent, with dozens of officers injured and water cannon and tear gas used to disperse crowds. The Hindu reported Netanyahu told supporters he would fight the government of his rival, Mr. Eisenkot, \"in the streets and everywhere\".",
+      "why": null,
+      "topic": "World",
+      "score": 8,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/videos/c6x292zylee7o?at_medium=RSS&at_campaign=rss"
+        },
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/thousands-gather-for-israels-biggest-protest-yet-since-prime-minister-eisenkot-took-office/article71836361.ece"
+        }
+      ]
+    },
+    {
+      "id": "15308f248eb3d69c",
+      "headline": "Serbia seeks international help probing factory blast that killed 16 near Belgrade",
+      "summary": "Serbia will ask for international expert help with its investigation into the 12 December blast at the Prva Iskra factory near Belgrade, which killed 16 and injured over 1,700. Interim President Aleksandar Čupić said prosecutors are not ruling out any cause. A US media report cites US officials blaming Russian military intelligence; Moscow denies it.",
+      "why": null,
+      "topic": "World",
+      "score": 8,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/c8r4g4v691xgo?at_medium=RSS&at_campaign=rss"
+        },
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/world/destroyed-serbian-tnt-maker-was-among-russia-s-potential-targets-11797766561185.html"
+        }
+      ]
+    },
+    {
+      "id": "b2b2ab4bb64926ff",
+      "headline": "England beat South Africa by 218 runs in first Test at Wanderers",
+      "summary": "England won the first Test in Johannesburg by 218 runs on day four and lead the three-match series 1-0. South Africa, chasing a notional 551, were bowled out for 332 despite Marques Ackerman's 124 and Temba Bavuma's 81. Gus Atkinson took 4-51 and Ollie Robinson 3-69. Joe Root made an unbeaten 148 in England's second innings.",
+      "why": null,
+      "topic": "Sports",
+      "score": 8,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "BBC Cricket",
+          "url": "https://www.bbc.co.uk/sport/cricket/articles/cw055jgm3dn2o?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "id": "49fa5e4ba8d9b182",
+      "headline": "Japan adopts new security strategy with 66.3 trillion yen defence spending plan",
+      "summary": "Prime Minister Sanae Takaichi's Cabinet approved a new National Security Strategy that replaces the 2022 version. It proposes defence spending above 66.3 trillion yen ($410 billion) over five years. It stresses domestic weapons production, with a 75% target, and drones, aiming for capacity to make 80,000 commercial drones a year by 2030. It names China a \"grave concern\".",
+      "why": "The plan shows Japan expanding its military and arms industry, as the document cites threats from China, Russia and North Korea. Annual spending is expected to reach 20 trillion yen in 2031, still below the 3.5% of GDP Trump demands.",
+      "topic": "World",
+      "score": 8,
+      "is_update": true,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/world/japanese-pm-sanae-takaichi-s-govt-to-increase-defence-spending-approves-410-bn-plan-amid-threats-from-china-russia-11797758552302.html"
+        }
+      ]
+    },
+    {
+      "id": "b3723ae593c1f2fc",
+      "headline": "India-EU free trade deal seen as major opening for economic ties",
+      "summary": "The government describes the India-EU Free Trade Agreement as the widest and deepest trade deal it has signed so far. Lithuania's ambassador said it is a major opportunity for closer economic ties, naming services, investment, research and advanced technology as growth areas. CII estimates exports to key economies could reach about $350 billion annually after the recent deals take effect.",
+      "why": "The deals are meant to expand India's trade with the EU, US and Canada. Livemint reports that ambitious export targets will depend on stronger competitiveness and on meeting partner-market standards.",
+      "topic": "Economy",
+      "score": 7,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "The Hindu (business)",
+          "url": "https://www.thehindu.com/business/Industry/what-is-the-mother-of-all-deals-with-the-european-union-explained/article71831649.ece"
+        },
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/indiaeu-fta-services-investment-lithuania-ambassador-diana-mickeviien-11797742032679.html"
+        },
+        {
+          "name": "Livemint (economy)",
+          "url": "https://www.livemint.com/economy/india-may-get-162-bn-annual-export-boost-from-us-eu-uk-and-canada-deals-cii-11797760904461.html"
+        }
+      ]
+    },
+    {
+      "id": "da73775e67621cdf",
+      "headline": "Chinakuri mine blast: contractor BKB Transport questioned over link to 53-day-old firm",
+      "summary": "Scrutiny has grown over the Chinakuri No. 3 mine blast in West Bengal. IMPPL, which was operating the mine, was incorporated 53 days before signing its contract with Eastern Coalfields, and shares a director and email domain with BKB Transport. Police have arrested six people. Reports differ on the toll: 35 bodies recovered per ANI; 42 per the update.",
+      "why": "The case raises questions about how a newly formed firm won a contract to run a high-risk underground mine, and about safety checks. Opposition MPs, a former IAS officer and unions want the award examined.</br>",
+      "topic": "India",
+      "score": 7,
+      "is_update": true,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/india/asansol-mine-blast-firm-operating-mine-signed-contract-just-53-days-after-incorporation-one-more-body-recovered-11797741001409.html"
+        },
+        {
+          "name": "The Hindu (national)",
+          "url": "https://www.thehindu.com/news/national/west-bengal/as-water-hampers-rescue-efforts-at-chinakuri-coal-mine-death-toll-remains-at-42/article71838827.ece"
+        }
+      ]
+    },
+    {
+      "id": "7616b04322d29cfd",
+      "headline": "Tens of thousands join Hezbollah protest in Beirut against disarmament decision",
+      "summary": "Tens of thousands of supporters of the Lebanese Shia armed group Hezbollah joined a protest in central Beirut as a stand-off with the government intensifies. It follows the government's decision to disarm the group, part of a deal between Lebanon and Israel brokered by the US earlier this year. Hezbollah has condemned the deal as capitulation and has held protests for nearly three weeks.",
+      "why": "The sources do not say how the stand-off will affect India or the reader directly, but the protests show rising tension in Lebanon over a US-brokered deal with Israel, with Hezbollah opposing the government's decision to disarm it.",
+      "topic": "World",
+      "score": 7,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/videos/cqkgg2n19l4ro?at_medium=RSS&at_campaign=rss"
+        },
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/gunfire-beirut-hezbollah-rally-casualties-lebanon-updates/article71838634.ece"
+        }
+      ]
+    },
+    {
+      "id": "6b6d09441d4ee1e9",
+      "headline": "Brighton beat Ipswich 4-0, Gomez scores twice; O'Neil's Ipswich reign ends",
+      "summary": "Diego Gomez scored twice as Brighton & Hove Albion beat Ipswich Town 4-0 in the Premier League. The result leaves Fabian Hurzeler's side third in the table at Christmas. Ipswich went a tenth game without a win, which ended Gary O'Neil's time in charge at the club, according to BBC Football's match report.",
+      "why": null,
+      "topic": "Sports",
+      "score": 7,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "BBC Football",
+          "url": "https://www.bbc.co.uk/sport/football/videos/c9rkkm27rn2po?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "id": "0d72857459e1b66f",
+      "headline": "US sees net migration loss for first time in 72 years",
+      "summary": "The US Census Bureau said more people left the United States than entered it between mid-2025 and mid-2026, a net loss of 28,344. The population grew only 0.15%, against 0.52% the previous year, when 1.3 million immigrants arrived. Deportations and a crackdown under the Trump administration are cited as factors.",
+      "why": "Economists cited by Reuters fear slower economic growth, a shrinking workforce and more pressure on Social Security and Medicare, as birthrates fall and the population ages.",
+      "topic": "World",
+      "score": 7,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "Livemint (economy)",
+          "url": "https://www.livemint.com/economy/us-witnesses-first-net-migration-loss-in-over-70-years-what-are-the-possible-economic-consequences-11797788738222.html"
+        }
+      ]
+    },
+    {
+      "id": "784ec433b8e4727b",
+      "headline": "November 2026 becomes first month over 2°C warmer than preindustrial era",
+      "summary": "Average global surface air temperature in November 2026 was more than 2° Celsius above preindustrial levels for the first time in modern records. A very strong El Niño, likely the strongest on record, added to human-driven warming. Experts note one month does not officially breach the 2°C limit, which requires sustained warming over several years.",
+      "why": "The 2°C level is what countries vowed in 2015 under the Paris agreement to avoid. The article links rising temperatures to heat waves, floods, drought, glacier loss and rising seas, and says human-driven warming will continue after El Niño fades.",
+      "topic": "Science",
+      "score": 7,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "Ars Technica",
+          "url": "https://arstechnica.com/science/2026/12/what-drove-2026s-extraordinary-heat-and-storms-el-nino-is-only-part-of-the-answer/"
+        }
+      ]
+    },
+    {
+      "id": "769aef8348bc715b",
+      "headline": "More Indian professionals return from US amid H-1B worries and tech layoffs",
+      "summary": "Hiring firms estimate 13,000-14,000 Indian professionals moved back from the US up to December 2026. TeamLease data shows tech returnees rose 56% between 2024 and 2025, from about 9,700 to nearly 15,100. TeamLease's Neeti Sharma said visa worries and layoffs explain 50-60% of returns. CIEL HR counted over 13,500 US-to-India job transitions in eight months.",
+      "why": "Returning professionals may take Indian jobs, especially at Global Capability Centres, but pay can be much lower. TeamLease says an H-1B engineer earning about $105,000 could get ₹19 lakh to ₹30 lakh in India, if among the top 1%.",
+      "topic": "India",
+      "score": 6,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/world/15100-indian-tech-professionals-returned-from-us-in-2025-up-56-what-is-prompting-them-to-move-back-home-11797789210986.html"
+        }
+      ]
+    },
+    {
+      "id": "6cc65ebb9509a608",
+      "headline": "Drug regulator proposes cancelling licences of hand sanitiser makers over liquor-substitute misuse",
+      "summary": "India's drug regulator has proposed cancelling licences of hand sanitiser makers linked to misuse as liquor substitutes, after reports of deaths, Mint reported. Authorities also discussed ending the pandemic-era exemption from sale licences. Andhra Pradesh sought new controls. The Drugs Consultative Committee recommended stakeholder consultation first, and the Union government will decide on final action.",
+      "why": "Any new controls could affect both makers and sellers of hand sanitiser, a market valued at $366.20 million in 2025. Public health experts warn that drinking sanitiser risks blindness, and methanol can cause poisoning or death.",
+      "topic": "India",
+      "score": 6,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/indias-apex-drug-regulator-weighs-cancelling-hand-sanitiser-makers-licences-over-misuse-as-liquor-substitute-11797566900137.html"
+        }
+      ]
+    },
+    {
+      "id": "eaa41ddb26b1a6d7",
+      "headline": "Lupin to sell Brazilian subsidiary Medquimica to Biolab Farma for $40 million",
+      "summary": "Lupin has agreed to sell its Brazilian subsidiary, Medquimica Industria Farmaceutica, to Biolab Farma Genericos, part of Biolab & Co, for $40 million on a cash-free, debt-free basis. Part is payable upfront and the rest in tranches over two years. The deal needs approval from Brazil's competition regulator CADE. Lupin will keep serving Brazil through a local affiliate.",
+      "why": "The sale lets Lupin sharpen its focus on specialty pharmaceuticals and differentiated therapies, the company said, while it keeps a presence in Brazil through a new local affiliate and a collaboration with Biolab & Co.",
+      "topic": "Business",
+      "score": 6,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/india/lupin-sells-brazilian-arm-medquimica-for-40-million-heres-what-changes-11797745950491.html"
+        }
+      ]
+    },
+    {
+      "id": "a800de3349ecd6bd",
+      "headline": "Millions use AI bots to make customer service calls, worrying firms",
+      "summary": "AI bots that phone businesses on people's behalf are spreading fast. Security firm Pindrop says more than 2.6 million AI-made calls have reached the US businesses it monitors since July. Wells Fargo now makes customers responsible for bot actions, HSBC warns users not to share logins, and one healthcare provider reports bots at 3% of consumer calls.",
+      "why": "Bot calls may clog company phone lines and raise identity and fraud risks. Banks and insurers are changing terms and warnings, and the UK's Association of British Insurers advises customers to understand the risks and read policy documents themselves.",
+      "topic": "Tech",
+      "score": 6,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "BBC Technology",
+          "url": "https://www.bbc.co.uk/news/articles/cm0eve81dlxro?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    }
+  ]
+}

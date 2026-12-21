@@ -1,0 +1,312 @@
+{
+  "stories": [
+    {
+      "cluster_id": "63cedfb5f05374d8",
+      "story_id": "63cedfb5f05374d8",
+      "topic": "World",
+      "score": 8,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/un-security-council-agrees-to-a-senior-un-official-as-caretaker-after-failing-to-pick-a-new-leader/article71834583.ece"
+        },
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/world/who-is-catherine-pollard-guyanese-un-official-proposed-to-lead-the-united-nations-as-interim-secretarygeneral-11797773771878.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "51712db92c1c178e",
+      "story_id": "51712db92c1c178e",
+      "topic": "World",
+      "score": 8,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/videos/c6x292zylee7o?at_medium=RSS&at_campaign=rss"
+        },
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/thousands-gather-for-israels-biggest-protest-yet-since-prime-minister-eisenkot-took-office/article71836361.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "15308f248eb3d69c",
+      "story_id": "15308f248eb3d69c",
+      "topic": "World",
+      "score": 8,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/c8r4g4v691xgo?at_medium=RSS&at_campaign=rss"
+        },
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/world/destroyed-serbian-tnt-maker-was-among-russia-s-potential-targets-11797766561185.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "b2b2ab4bb64926ff",
+      "story_id": "b2b2ab4bb64926ff",
+      "topic": "Sports",
+      "score": 8,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC Cricket",
+          "url": "https://www.bbc.co.uk/sport/cricket/articles/cw055jgm3dn2o?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "49fa5e4ba8d9b182",
+      "story_id": "49fa5e4ba8d9b182",
+      "topic": "World",
+      "score": 8,
+      "is_update": true,
+      "new_fact": "Japan's approved defence strategy proposes 66.3 trillion yen in spending over five years, focused on domestic weapons production and drones.",
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/world/japanese-pm-sanae-takaichi-s-govt-to-increase-defence-spending-approves-410-bn-plan-amid-threats-from-china-russia-11797758552302.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "b3723ae593c1f2fc",
+      "story_id": "b3723ae593c1f2fc",
+      "topic": "Economy",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (business)",
+          "url": "https://www.thehindu.com/business/Industry/what-is-the-mother-of-all-deals-with-the-european-union-explained/article71831649.ece"
+        },
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/indiaeu-fta-services-investment-lithuania-ambassador-diana-mickeviien-11797742032679.html"
+        },
+        {
+          "name": "Livemint (economy)",
+          "url": "https://www.livemint.com/economy/india-may-get-162-bn-annual-export-boost-from-us-eu-uk-and-canada-deals-cii-11797760904461.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "da73775e67621cdf",
+      "story_id": "da73775e67621cdf",
+      "topic": "India",
+      "score": 7,
+      "is_update": true,
+      "new_fact": "The death toll is 42 and the firm BKB Transport's contract with a 53-day-old company is under scrutiny.",
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/india/asansol-mine-blast-firm-operating-mine-signed-contract-just-53-days-after-incorporation-one-more-body-recovered-11797741001409.html"
+        },
+        {
+          "name": "The Hindu (national)",
+          "url": "https://www.thehindu.com/news/national/west-bengal/as-water-hampers-rescue-efforts-at-chinakuri-coal-mine-death-toll-remains-at-42/article71838827.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "7616b04322d29cfd",
+      "story_id": "7616b04322d29cfd",
+      "topic": "World",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/videos/cqkgg2n19l4ro?at_medium=RSS&at_campaign=rss"
+        },
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/gunfire-beirut-hezbollah-rally-casualties-lebanon-updates/article71838634.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "6b6d09441d4ee1e9",
+      "story_id": "6b6d09441d4ee1e9",
+      "topic": "Sports",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC Football",
+          "url": "https://www.bbc.co.uk/sport/football/videos/c9rkkm27rn2po?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "0d72857459e1b66f",
+      "story_id": "0d72857459e1b66f",
+      "topic": "World",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (economy)",
+          "url": "https://www.livemint.com/economy/us-witnesses-first-net-migration-loss-in-over-70-years-what-are-the-possible-economic-consequences-11797788738222.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "19cff41ff61a591b",
+      "story_id": "19cff41ff61a591b",
+      "topic": "Tech",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/us-senate-passes-chip-export-restrictions-in-wake-of-nvidia-scandal/article71839013.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "784ec433b8e4727b",
+      "story_id": "784ec433b8e4727b",
+      "topic": "Science",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Ars Technica",
+          "url": "https://arstechnica.com/science/2026/12/what-drove-2026s-extraordinary-heat-and-storms-el-nino-is-only-part-of-the-answer/"
+        }
+      ]
+    },
+    {
+      "cluster_id": "60c78d5493a1fe36",
+      "story_id": "60c78d5493a1fe36",
+      "topic": "India",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (national)",
+          "url": "https://www.thehindu.com/news/national/karnataka/karnataka-legislatures-special-session-set-to-adopt-resolution-against-delimitation/article71838729.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "769aef8348bc715b",
+      "story_id": "769aef8348bc715b",
+      "topic": "India",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/world/15100-indian-tech-professionals-returned-from-us-in-2025-up-56-what-is-prompting-them-to-move-back-home-11797789210986.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "24d891fd940162cc",
+      "story_id": "24d891fd940162cc",
+      "topic": "Tech",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/sci-tech/science/spacex-aims-again-for-double-catch-on-starship-rocket-launch/article71837404.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "6cc65ebb9509a608",
+      "story_id": "6cc65ebb9509a608",
+      "topic": "India",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/indias-apex-drug-regulator-weighs-cancelling-hand-sanitiser-makers-licences-over-misuse-as-liquor-substitute-11797566900137.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "eaa41ddb26b1a6d7",
+      "story_id": "eaa41ddb26b1a6d7",
+      "topic": "Business",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/india/lupin-sells-brazilian-arm-medquimica-for-40-million-heres-what-changes-11797745950491.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "a800de3349ecd6bd",
+      "story_id": "a800de3349ecd6bd",
+      "topic": "Tech",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC Technology",
+          "url": "https://www.bbc.co.uk/news/articles/cm0eve81dlxro?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "e239f628cb292bca",
+      "story_id": "e239f628cb292bca",
+      "topic": "Science",
+      "score": 5,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/sci-tech/science/spacex-postpones-starship-test-flight-over-launchpad-issue/article71839206.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "ce0483d1a1fcfbe3",
+      "story_id": "ce0483d1a1fcfbe3",
+      "topic": "India",
+      "score": 5,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (national)",
+          "url": "https://www.thehindu.com/news/national/rural-development-ministry-disputes-nrega-sangharsh-morchas-findings-on-employment-wages/article71838333.ece"
+        }
+      ]
+    }
+  ]
+}
