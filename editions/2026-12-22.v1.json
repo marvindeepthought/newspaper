@@ -1,0 +1,173 @@
+{
+  "schema_version": 1,
+  "edition_date": "2026-12-22",
+  "edition_version": 1,
+  "published_at": "2026-12-22T09:40:37+05:30",
+  "stories": [
+    {
+      "id": "0f38a2d556dad206",
+      "headline": "Webb telescope finds gas cloud that may be lit by first stars",
+      "summary": "Researchers using the Webb telescope report a gas cloud named Hebe that holds hydrogen and helium but no detectable heavier elements. Intense UV radiation is ionising the gas. After ruling out a black hole, Wolf-Rayet stars and a nearby galaxy, they say it is likely lit by first-generation Population III stars, seen 440 million years after the Big Bang.",
+      "why": "It gives rare real-world data on the first stars, which until now have been studied mostly through theoretical models. Researchers expect a clearer picture of what these stars looked like in the coming years, as a few other objects may also contain them.",
+      "topic": "Science",
+      "score": 8,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "Ars Technica",
+          "url": "https://arstechnica.com/science/2026/12/we-may-have-spotted-a-cluster-of-the-universes-first-stars/"
+        }
+      ]
+    },
+    {
+      "id": "f7dac2dc0a5abfc0",
+      "headline": "New Zealand beat Australia by 77 runs in Adelaide Test",
+      "summary": "A depleted New Zealand won the second Test at Adelaide Oval by 77 runs, their first Test win over Australia in 15 years. Part-time spinner Rachin Ravindra took the last wicket with 4.5 overs left. Australia were bowled out for 277 chasing 351, losing their last seven wickets for 54 runs. New Zealand lead the four-match series 1-0.",
+      "why": null,
+      "topic": "Sports",
+      "score": 8,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "BBC Cricket",
+          "url": "https://www.bbc.co.uk/sport/cricket/articles/cmpqqjwe7918o?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "id": "c29594b52757126e",
+      "headline": "Ten-man Aston Villa beat Chelsea 2-0, extend unbeaten run to 12 games",
+      "summary": "Aston Villa beat Chelsea 2-0 at Stamford Bridge in the Premier League, with Alysson scoring twice, and extended their unbeaten run to 12 league games. Villa played with ten men after Joao Gomes was sent off for a second bookable offence. Chelsea had second-half goals from Danny Welbeck and Joao Pedro ruled out for offside after VAR reviews.",
+      "why": null,
+      "topic": "Sports",
+      "score": 7,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "BBC Football",
+          "url": "https://www.bbc.co.uk/sport/football/videos/cxj05vve9lr1o?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "id": "8d2d187add49892a",
+      "headline": "SpaceX launches Starship and catches Super Heavy booster on return to Earth",
+      "summary": "SpaceX launched a Super Heavy Starship rocket and caught the Super Heavy booster as it returned to Earth. It is the first of two rocket stages the company aims to catch and eventually reuse. The launch came a day after Sunday's attempt was called off over propellant leaks at the launchpad. Monday's catch is SpaceX's second successful attempt.",
+      "why": "The upper stage is set to return about 22 hours later. If that catch succeeds, it would be the first time SpaceX completes a double catch of a rocket, a step towards reusing both stages.",
+      "topic": "Science",
+      "score": 7,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "BBC Science",
+          "url": "https://www.bbc.co.uk/news/videos/cqg77970yn5lo?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "id": "5ba00f2eb46ecf1f",
+      "headline": "US moves toward tighter chip curbs on China; Beijing weighs retaliation options",
+      "summary": "The US is moving closer to passing the Match Act, which would further limit China's access to advanced AI chips and chipmaking equipment, including from suppliers in the Netherlands and Japan. Beijing has warned it could respond. Bloomberg's list of options includes curbs on critical minerals, optical transceivers and indium phosphide, and penalties on foreign firms that comply.",
+      "why": "The move comes as the two countries try to preserve a fragile trade truce. Chinese retaliation could disrupt manufacturers and data centre operators that depend on its minerals and components, leaving the semiconductor industry facing another period of supply-chain uncertainty.",
+      "topic": "Tech",
+      "score": 7,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/world/us-set-to-tighten-chip-curbs-on-china-s-ai-giants-with-new-bill-beijing-vows-retaliation-what-are-its-options-11797873402524.html"
+        }
+      ]
+    },
+    {
+      "id": "2fb339f5a24f9229",
+      "headline": "Greenland PM says contingency plans were made in case US seized him",
+      "summary": "Greenland's prime minister Jens-Frederik Nielsen told Danish broadcaster DR that preparations were made in case US forces seized him, after the US took Venezuela's Nicolas Maduro. Foreign minister Múte Egede said contingency plans were discussed so the government could keep working. Neither gave details. The dispute eased after a US-Denmark security deal in September.",
+      "why": null,
+      "topic": "World",
+      "score": 7,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/c6reed4zxn88o?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "id": "97a477f0f9b3ba9f",
+      "headline": "China vows resolute measures as US votes on AI chip export curbs",
+      "summary": "China said it will take \"resolute measures\" as the US House votes Monday on laws to restrict Beijing's access to advanced AI chips. The Senate passed them unanimously on Sunday. They would require chip tracking to stop smuggling and impose controls on countries building equipment with US chips. China accused the US of \"abuse\" of export controls.",
+      "why": "The laws could change how Nvidia and its supply chain track chips worldwide. A former US official said China may retaliate. China's rare earth export ban, now suspended, is due to expire on 10 January 2027.",
+      "topic": "Tech",
+      "score": 7,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "BBC Technology",
+          "url": "https://www.bbc.co.uk/news/articles/cqp88nw0nxyyo?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "id": "cb188f6ace2f3035",
+      "headline": "Government seeks Parliament nod for over ₹1.1 trillion extra spending in FY27",
+      "summary": "Finance minister Nirmala Sitharaman tabled the first supplementary demands for FY27 in the Lok Sabha, seeking net additional spending of more than ₹1.1 trillion. Total extra expenditure is ₹1.57 trillion, of which ₹47,275 crore will be met through savings or higher receipts. Higher fertiliser and food subsidies, after the West Asia crisis, are among the reasons.",
+      "why": "Extra subsidy spending, along with external shocks and a lower GDP estimate, makes it harder to hold the fiscal deficit at the budgeted 4.3% of GDP. Icra expects 4.4-4.5%, while SBI Research expects 4.7%.",
+      "topic": "Economy",
+      "score": 7,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "Livemint (economy)",
+          "url": "https://www.livemint.com/economy/supplementary-demands-grants-govt-seeks-parliament-nod-extra-net-spending-1-10-trillion-fy27-11797857698002.html"
+        }
+      ]
+    },
+    {
+      "id": "614ac26678de7706",
+      "headline": "Sitharaman introduces three GST amendment bills in Lok Sabha, removing arrest powers",
+      "summary": "Finance minister Nirmala Sitharaman introduced three GST amendment bills in the Lok Sabha on Monday. They propose faster refunds, including provisional refunds of up to 90% for some claims, and omit Section 69, which allows arrests. They also raise offence thresholds and bar notices below ₹10,000. Most changes would apply from 1 April 2027.",
+      "why": "The changes aim to ease compliance and cut litigation for businesses. Small taxpayers with turnover up to ₹5 crore get late-fee waivers on monthly returns, and exporters get clearer zero-rating rules, experts said.",
+      "topic": "Economy",
+      "score": 7,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/india/gst-amendment-bills-2026-central-gst-amendment-bill-11797853345223.html"
+        }
+      ]
+    },
+    {
+      "id": "3b826cac25e446ba",
+      "headline": "China warns of 'resolute measures' after US Senate passes chip export-control bill",
+      "summary": "China's Foreign Ministry spokesperson Guo Jiakun said Beijing will take \"resolute measures\" to protect its sovereignty, security and development interests, hours after the US Senate cleared an export-control bill. It would give lawmakers more oversight of advanced chip exports, require closer tracking of shipments and urge allies to tighten curbs. The House was due to consider it.",
+      "why": "The bill could affect chip equipment makers such as ASML in the Netherlands and firms in Japan. Whether the House passes it and Trump signs it remains uncertain, so its impact on US-China relations is unclear.",
+      "topic": "World",
+      "score": 7,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/world/china-warns-of-resolute-measures-after-us-senate-clears-bill-to-tighten-export-control-of-advanced-chips-to-beijing-11797844737212.html"
+        }
+      ]
+    },
+    {
+      "id": "3b18fa1a61a83e9b",
+      "headline": "RBI consults banks on refinancing as Rs 6.7 trillion deposits near maturity",
+      "summary": "India's central bank has held talks with lenders, mainly state-run banks, on plans to roll over certificates of deposit worth 6.7 trillion rupees maturing between December 21 and March 31, treasury officials said. The banking liquidity deficit widened to over 3 trillion rupees last week. The RBI has injected nearly 5 trillion rupees through 14-day and 28-day repo operations in two weeks.",
+      "why": "Tighter liquidity can affect banks' funding costs and credit availability. Banks have sought more repo operations, and the RBI plans to prioritise variable-rate repos to manage the upcoming deposit redemptions, a person familiar with its thinking said.",
+      "topic": "Economy",
+      "score": 7,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/rbi-discusses-liquidity-strain-ahead-of-heavy-bulk-deposit-maturities-bankers-say-11797843991032.html"
+        }
+      ]
+    }
+  ]
+}

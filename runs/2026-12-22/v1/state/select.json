@@ -1,0 +1,284 @@
+{
+  "stories": [
+    {
+      "cluster_id": "1c4d2baf817ab5ad",
+      "story_id": "1c4d2baf817ab5ad",
+      "topic": "World",
+      "score": 9,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/key-political-coalition-says-has-withdrawn-support-for-malaysias-unity-government/article71840013.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "0f38a2d556dad206",
+      "story_id": "0f38a2d556dad206",
+      "topic": "Science",
+      "score": 8,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Ars Technica",
+          "url": "https://arstechnica.com/science/2026/12/we-may-have-spotted-a-cluster-of-the-universes-first-stars/"
+        }
+      ]
+    },
+    {
+      "cluster_id": "69ba062f3c2fac53",
+      "story_id": "69ba062f3c2fac53",
+      "topic": "World",
+      "score": 8,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/three-vessels-struck-around-hormuz-strait-maritime-agency/article71841508.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "f7dac2dc0a5abfc0",
+      "story_id": "f7dac2dc0a5abfc0",
+      "topic": "Sports",
+      "score": 8,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC Cricket",
+          "url": "https://www.bbc.co.uk/sport/cricket/articles/cmpqqjwe7918o?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "c29594b52757126e",
+      "story_id": "c29594b52757126e",
+      "topic": "Sports",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC Football",
+          "url": "https://www.bbc.co.uk/sport/football/videos/cxj05vve9lr1o?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "8d2d187add49892a",
+      "story_id": "8d2d187add49892a",
+      "topic": "Science",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC Science",
+          "url": "https://www.bbc.co.uk/news/videos/cqg77970yn5lo?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "1995b068a3c8fdc5",
+      "story_id": "1995b068a3c8fdc5",
+      "topic": "World",
+      "score": 7,
+      "is_update": true,
+      "new_fact": "Catherine Pollard was recommended as interim secretary-general for two months.",
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/security-council-picks-top-official-catherine-pollard-as-interim-un-chief/article71842843.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "18aff9b50a0b18e8",
+      "story_id": "18aff9b50a0b18e8",
+      "topic": "Economy",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (economy)",
+          "url": "https://www.livemint.com/economy/gst-bills-introduced-in-lok-sabha-what-are-the-three-proposed-laws-and-what-do-they-seek-to-change-11797874438829.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "5ba00f2eb46ecf1f",
+      "story_id": "5ba00f2eb46ecf1f",
+      "topic": "Tech",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/world/us-set-to-tighten-chip-curbs-on-china-s-ai-giants-with-new-bill-beijing-vows-retaliation-what-are-its-options-11797873402524.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "2fb339f5a24f9229",
+      "story_id": "2fb339f5a24f9229",
+      "topic": "World",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/c6reed4zxn88o?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "97a477f0f9b3ba9f",
+      "story_id": "97a477f0f9b3ba9f",
+      "topic": "Tech",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC Technology",
+          "url": "https://www.bbc.co.uk/news/articles/cqp88nw0nxyyo?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "b709b0027ed73e61",
+      "story_id": "b709b0027ed73e61",
+      "topic": "Economy",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (business)",
+          "url": "https://www.thehindu.com/business/Economy/winter-session-of-parliament-nirmala-sitharaman-introduces-three-gst-amendment-bills-in-lok-sabha/article71840683.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "cb188f6ace2f3035",
+      "story_id": "cb188f6ace2f3035",
+      "topic": "Economy",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (economy)",
+          "url": "https://www.livemint.com/economy/supplementary-demands-grants-govt-seeks-parliament-nod-extra-net-spending-1-10-trillion-fy27-11797857698002.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "2074c93d051cda44",
+      "story_id": "2074c93d051cda44",
+      "topic": "Science",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (sci-tech)",
+          "url": "https://www.thehindu.com/news/cities/bangalore/gaganyaan-mission-isro-completes-important-milestone-ensuring-safety-of-crew-module-after-its-splashdown-in-seawaters/article71840065.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "614ac26678de7706",
+      "story_id": "614ac26678de7706",
+      "topic": "Economy",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/india/gst-amendment-bills-2026-central-gst-amendment-bill-11797853345223.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "3b826cac25e446ba",
+      "story_id": "3b826cac25e446ba",
+      "topic": "World",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/world/china-warns-of-resolute-measures-after-us-senate-clears-bill-to-tighten-export-control-of-advanced-chips-to-beijing-11797844737212.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "3b18fa1a61a83e9b",
+      "story_id": "3b18fa1a61a83e9b",
+      "topic": "Economy",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/rbi-discusses-liquidity-strain-ahead-of-heavy-bulk-deposit-maturities-bankers-say-11797843991032.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "e37c1574a61bc4c5",
+      "story_id": "e37c1574a61bc4c5",
+      "topic": "World",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/singapore-appoints-inspector-to-investigate-megaspeed-amid-alleged-chip-diversion-to-china/article71840250.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "a9afd6e3a336c6ce",
+      "story_id": "a9afd6e3a336c6ce",
+      "topic": "India",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/national/ministry-of-external-affairs-india-summons-pakistan-diplomat-cross-border-infiltration-ferozepur-border-security/article71837751.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "66cdc900e2953868",
+      "story_id": "66cdc900e2953868",
+      "topic": "Science",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/sci-tech/science/spacex-starship-blasts-off-on-a-test-flight-redo-aiming-for-a-double-catch-back-at-the-pad/article71842846.ece"
+        }
+      ]
+    }
+  ]
+}
