@@ -1,0 +1,190 @@
+{
+  "schema_version": 1,
+  "edition_date": "2026-12-23",
+  "edition_version": 1,
+  "published_at": "2026-12-23T09:08:48+05:30",
+  "stories": [
+    {
+      "id": "4192d5df7a24c816",
+      "headline": "SpaceX catches Starship upper stage, first recovery of both rocket stages",
+      "summary": "New since yesterday: SpaceX caught the upper stage of Starship Flight 16, which BBC World calls the first time both stages of an orbital rocket have been recovered. The Super Heavy booster was caught on Monday after launch from Starbase, Texas. The ship deployed 24 Starlink V3 satellites before circling Earth 14 times.",
+      "why": null,
+      "topic": "Tech",
+      "score": 9,
+      "is_update": true,
+      "sources": [
+        {
+          "name": "Ars Technica",
+          "url": "https://arstechnica.com/space/2026/12/is-spacexs-starship-finally-operational-yes-with-a-few-caveats/"
+        },
+        {
+          "name": "BBC Science",
+          "url": "https://www.bbc.co.uk/news/videos/cq988y3x8d04o?at_medium=RSS&at_campaign=rss"
+        },
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/videos/cq988yn96773o?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "id": "8e821e1986837a99",
+      "headline": "US House passes AI chip export curbs 331-0; bill goes to Trump",
+      "summary": "The US House of Representatives voted 331-0 on Monday for a bill tightening export controls on the most powerful AI chips to China, a day after the Senate also passed it unanimously. It now goes to President Donald Trump for signature. China's Commerce Ministry has warned of countermeasures, and the Dutch government called part of the bill \"unnecessary and ill-advised\".",
+      "why": "If signed, the law would limit Nvidia, AMD and ASML in China. It adds chip-tracking rules and curbs on chipmaking equipment sales, and has drawn objections from China and the Netherlands.",
+      "topic": "Business",
+      "score": 8,
+      "is_update": true,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/us-news/jensen-huang-scandal-fallout-us-congress-passes-legislation-aimed-at-stricter-export-controls-on-ai-chips-to-china-11797901622840.html"
+        },
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/china-calls-new-us-chip-export-restrictions-egregious/article71844094.ece"
+        },
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/ckq66r34m9z0o?at_medium=RSS&at_campaign=rss"
+        },
+        {
+          "name": "Ars Technica",
+          "url": "https://arstechnica.com/tech-policy/2026/12/congress-just-made-it-a-lot-harder-for-trump-to-keep-his-trade-truce-with-china/"
+        }
+      ]
+    },
+    {
+      "id": "3b8aa346f9d1f809",
+      "headline": "Israel's new prime minister flies to Florida to meet Donald Trump",
+      "summary": "Israel's new prime minister is travelling to Florida for a trip that will set the tone of his relationship with US President Donald Trump, the BBC reported. The Hindu said he has signalled a less hard-line tone than Mr. Netanyahu, a longtime Trump ally who nevertheless at times frustrated the Republican President.",
+      "why": null,
+      "topic": "World",
+      "score": 8,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/trump-israels-eisenkot-to-discuss-iran-gaza-and-syria-in-their-first-face-to-face-talks/article71844008.ece"
+        },
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/cmn003y2p407o?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "id": "1f93f831a08f1ad9",
+      "headline": "Iran blames US for Iraq drone strike that killed four",
+      "summary": "Iran blamed the US for a Monday drone strike on a car on the Basra-Baghdad road in Iraq's Dhi Qar province. It killed three Iranians and an Iraqi said to be a senior Kataib Hezbollah commander. Iraq's prime minister condemned it. Iran's security chief vowed \"painful revenge\". The US has not commented; Axios cited an American official saying US forces did it.",
+      "why": "The strike deepens tension in a war Iran has fought with the US and Israel since February, and Iran has vowed revenge. It is reportedly the first such strike on Iran-backed militiamen or Iranians in Iraq since July.",
+      "topic": "World",
+      "score": 8,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/cm0rr81n0pn4o?at_medium=RSS&at_campaign=rss"
+        },
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/iran-blames-us-for-a-rare-drone-strike-in-iraq-that-killed-3-iranians-and-an-iraqi/article71846462.ece"
+        }
+      ]
+    },
+    {
+      "id": "9e5be3f785176e14",
+      "headline": "India bars foreigners and OCI cardholders from protests, penalises employing illegal migrants",
+      "summary": "The Home Ministry notified the Immigration and Foreigners (Second Amendment) Order, 2026, effective immediately. Foreigners and OCI cardholders cannot join activities prejudicial to the State, including protests and agitations, and may be refused entry or stay. Knowingly employing or housing an illegal migrant is prohibited, with a ₹50,000 compounding penalty per case, and employers must verify documents.",
+      "why": "Foreign nationals, including OCI cardholders, risk losing entry or stay if they join protests. Employers and landlords must now check passports, visas or OCI registration of foreigners they hire or house, or face a ₹50,000 penalty per case.",
+      "topic": "India",
+      "score": 8,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/india/centre-tightens-immigration-rules-foreigners-oci-cardholders-barred-from-protests-key-changes-explained-11797904620981.html"
+        },
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/cm9ddyl099qpo?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "id": "557449ecd0473e0e",
+      "headline": "ISS astronauts plan emergency spacewalks to fix failed cooling loop",
+      "summary": "Astronauts on the International Space Station will carry out two, possibly three, emergency spacewalks over the next week to restore cooling Loop B, which stopped working on Monday. NASA said the crew is safe and Loop A is working. Anil Menon and Joshua Kutryk go out on December 24; a second spacewalk is set two days later, and a third on December 29 if needed.",
+      "why": "NASA says the station could run on one loop for weeks or months, but losing the other loop could make it unfit for the crew. Overheating electrical equipment could cause cascading power failures, which is why NASA is acting quickly.",
+      "topic": "Science",
+      "score": 7,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "Ars Technica",
+          "url": "https://arstechnica.com/space/2026/12/nasa-schedules-emergency-spacewalks-for-space-station-due-to-thermal-issue/"
+        }
+      ]
+    },
+    {
+      "id": "c9e3e6270ccf22f5",
+      "headline": "Richarlison set to join Trabzonspor from Tottenham for about £10m",
+      "summary": "Tottenham forward Richarlison is set to join Turkish side Trabzonspor after agreeing personal terms. Spurs agreed to sell the 29-year-old Brazil player for about £10m on Monday. His only top-flight appearance this season came in a defeat by Brentford in August. Spurs signed him from Everton in July 2022 in a deal believed to be worth about £60m.",
+      "why": null,
+      "topic": "Sports",
+      "score": 7,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "BBC Football",
+          "url": "https://www.bbc.co.uk/sport/football/articles/cmdxx6kdr9p7o?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "id": "916cd0000e7494cd",
+      "headline": "Linux kernel flaw Dirty Wrap lets local users gain root access",
+      "summary": "Researchers disclosed Dirty Wrap, a Linux kernel bug (CVE-2026-145930, CVSS 7.8) that lets unprivileged local users gain root within seconds. The flaw dates to kernel 4.20 from 2018. It affects Debian, Fedora, RHEL, SUSE and Amazon Linux. Debian and AlmaLinux have patched kernels, while many Ubuntu installs remain vulnerable. The exploit is now public, and attackers need local code execution first.",
+      "why": "Desktop, cloud and enterprise systems could be exposed, and a Docker container was shown escaping to root on the host. Admins are advised to apply patches and reboot, or disable kTLS if no fix is available, which may affect networking.",
+      "topic": "Tech",
+      "score": 6,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "Ars Technica",
+          "url": "https://arstechnica.com/gadgets/2026/12/dirty-wrap-is-the-latest-in-a-string-of-linux-kernel-vulnerabilities/"
+        }
+      ]
+    },
+    {
+      "id": "f45378f456cf56a9",
+      "headline": "US unseals indictment naming two Frenchmen as key ShinyHunters hackers",
+      "summary": "The US Justice Department unsealed an indictment against Adel Zohair El Mainy, 23, and Rafael Lenoir, 27, alleging they were key ShinyHunters members. French authorities arrested them last year and they face trial in France. They are accused of hacking over 60 companies and running BreachForums, which had 292,000 members. El Mainy is also accused of extorting at least 30 victims.",
+      "why": null,
+      "topic": "Tech",
+      "score": 6,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "Ars Technica",
+          "url": "https://arstechnica.com/tech-policy/2026/12/us-unseals-indictment-unmasking-two-allegedly-key-shinyhunters-hackers/"
+        }
+      ]
+    },
+    {
+      "id": "e5ddd48a70a751f0",
+      "headline": "Chelsea re-sign joint-record scorer Sam Kerr from Gotham FC",
+      "summary": "Chelsea have re-signed Australia striker Sam Kerr, 33, from NWSL side Gotham FC on a three-and-a-half year deal for an undisclosed fee. She will rejoin when the January window opens and could debut at Manchester City on 10 January. Kerr scored 116 goals in her first spell, sharing the club record with Fran Kirby.",
+      "why": null,
+      "topic": "Sports",
+      "score": 6,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "BBC Football",
+          "url": "https://www.bbc.co.uk/sport/football/articles/c63rrl4p4zlyo?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    }
+  ]
+}
