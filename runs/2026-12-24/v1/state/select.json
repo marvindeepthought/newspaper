@@ -1,0 +1,308 @@
+{
+  "stories": [
+    {
+      "cluster_id": "8eaa8d12d159ed09",
+      "story_id": "8eaa8d12d159ed09",
+      "topic": "World",
+      "score": 8,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/cw200m0pekdro?at_medium=RSS&at_campaign=rss"
+        },
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/finland-shoots-down-suspect-drone-or-missile-in-its-airspace-11798059622218.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "0d2644f1461666ae",
+      "story_id": "0d2644f1461666ae",
+      "topic": "World",
+      "score": 8,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/videos/cwlyylmzlme2o?at_medium=RSS&at_campaign=rss"
+        },
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/russian-attacks-kill-10-in-ukraine-hours-before-christmas-truce/article71847954.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "40bc9aa57ed26ac9",
+      "story_id": "40bc9aa57ed26ac9",
+      "topic": "World",
+      "score": 8,
+      "is_update": true,
+      "new_fact": "Trump said there is no immediate plan for new military action against Iran after meeting Eisenkot.",
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/trump-meets-israel-pm-eisenkot-us/article71847520.ece"
+        },
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/cj3vvk1e9wd4o?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "e887dcae97846b2d",
+      "story_id": "e887dcae97846b2d",
+      "topic": "Economy",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/india/gst-process-reforms-to-lower-compliance-costs-cut-litigation-says-sitharaman-11798035996378.html"
+        },
+        {
+          "name": "The Hindu (national)",
+          "url": "https://www.thehindu.com/news/national/gst-bills-will-reduce-compliance-costs-further-ease-of-doing-business-sitharaman/article71850171.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "e96d6a480b19d39b",
+      "story_id": "e96d6a480b19d39b",
+      "topic": "Tech",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/us-news/trump-non-committal-on-ai-chip-export-control-bill-china-warns-of-countermeasures-eu-japan-raise-concerns-11797989278165.html"
+        },
+        {
+          "name": "Ars Technica",
+          "url": "https://arstechnica.com/tech-policy/2026/12/chip-crunch-expected-to-worsen-in-2027-as-trump-warns-of-large-scale-trade-war/"
+        }
+      ]
+    },
+    {
+      "cluster_id": "13dd24d8611ecc8f",
+      "story_id": "13dd24d8611ecc8f",
+      "topic": "World",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/us-news/trumps-presidential-library-foundation-signs-deal-to-purchase-red-cross-hq-for-25-mn-democrats-vow-to-block-sale-11797993160902.html"
+        },
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/ck5yy3p0py7qo?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "85e8ace5677dbaa8",
+      "story_id": "85e8ace5677dbaa8",
+      "topic": "World",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/new-pakistani-airstrikes-in-afghanistan-many-killed-scores-injured/article71847749.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "9b138530ca573c9a",
+      "story_id": "9b138530ca573c9a",
+      "topic": "Sports",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC Football",
+          "url": "https://www.bbc.co.uk/sport/football/articles/cwdrrdlv1z56o?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "0f3dbb2236c31ac5",
+      "story_id": "0f3dbb2236c31ac5",
+      "topic": "Economy",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (business)",
+          "url": "https://www.thehindu.com/business/government-eases-fdi-disclosure-norms-for-investors-linked-to-land-border-countries/article71850178.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "8fda88d1282ed802",
+      "story_id": "8fda88d1282ed802",
+      "topic": "World",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/two-oil-tankers-attacked-off-iraqs-basra-port/article71849976.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "4b44870a09e2f09f",
+      "story_id": "4b44870a09e2f09f",
+      "topic": "Tech",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/cq622mjrxxrdo?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "893fd794863dcbb2",
+      "story_id": "893fd794863dcbb2",
+      "topic": "Science",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (sci-tech)",
+          "url": "https://www.thehindu.com/sci-tech/science/zsi-scientists-discover-new-species-of-indo-burmese-pangolin/article69085347.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "2bf1bdf5a93102fe",
+      "story_id": "2bf1bdf5a93102fe",
+      "topic": "Science",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC Science",
+          "url": "https://www.bbc.co.uk/news/articles/c8r4gyq79eygo?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "e84ba3e047d66ca6",
+      "story_id": "e84ba3e047d66ca6",
+      "topic": "Tech",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Ars Technica",
+          "url": "https://arstechnica.com/space/2026/12/facing-congressional-inquiries-spacex-details-its-restrictions-on-starlink-in-ukraine/"
+        }
+      ]
+    },
+    {
+      "cluster_id": "89d922f849af3cb6",
+      "story_id": "89d922f849af3cb6",
+      "topic": "Science",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Ars Technica",
+          "url": "https://arstechnica.com/space/2026/12/europes-bepicolombo-spacecraft-finds-another-obstacle-on-rocky-ride-to-mercury/"
+        }
+      ]
+    },
+    {
+      "cluster_id": "8cc42c49b7f773a0",
+      "story_id": "8cc42c49b7f773a0",
+      "topic": "Science",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Ars Technica",
+          "url": "https://arstechnica.com/science/2026/12/researchers-find-many-papers-have-randomly-generated-data/"
+        }
+      ]
+    },
+    {
+      "cluster_id": "0bdef89f966dcbca",
+      "story_id": "0bdef89f966dcbca",
+      "topic": "Economy",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (business)",
+          "url": "https://www.thehindu.com/business/ongc-announces-two-new-oil-gas-discoveries-in-assam-and-tripura/article71850157.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "e50a0796d1d55be5",
+      "story_id": "e50a0796d1d55be5",
+      "topic": "Economy",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/us-news/h1b-uncertainty-drives-up-to-14-000-indian-techies-back-home-in-2026-here-s-the-pay-cut-they-are-taking-11798039747253.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "86ff5fa0159b129d",
+      "story_id": "86ff5fa0159b129d",
+      "topic": "Science",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (sci-tech)",
+          "url": "https://www.thehindu.com/news/national/karnataka/ancient-turtle-species-discovered-in-gokak-in-belagavi-in-lucky-accident/article71847841.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "9ce2458b1a5a3289",
+      "story_id": "9ce2458b1a5a3289",
+      "topic": "India",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/india/india-looks-beyond-four-nuclear-submarines-plans-advanced-s5-class-fleet-amid-rising-china-naval-challenge-11798030308836.html"
+        }
+      ]
+    }
+  ]
+}
