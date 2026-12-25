@@ -1,0 +1,284 @@
+{
+  "stories": [
+    {
+      "cluster_id": "0478d2bae525da7b",
+      "story_id": "0478d2bae525da7b",
+      "topic": "World",
+      "score": 8,
+      "is_update": true,
+      "new_fact": "A US-brokered 48-hour Christmas truce has begun, the first of three planned pauses, with others set for New Year's and Orthodox Christmas.",
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/ukraine-truce-starts-after-day-of-massive-russian-attacks/article71851295.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "f99aebdee47e2f33",
+      "story_id": "f99aebdee47e2f33",
+      "topic": "World",
+      "score": 8,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/cwr55m6j35r9o?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "3e7d8e39632b824b",
+      "story_id": "3e7d8e39632b824b",
+      "topic": "World",
+      "score": 8,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/us-china-agree-to-extend-their-trade-truce-for-6-months-until-july/article71851686.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "c9481ca4f43a970d",
+      "story_id": "c9481ca4f43a970d",
+      "topic": "World",
+      "score": 8,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/trump-administration-says-the-us-and-china-have-agreed-to-extend-their-trade-truce-for-6-months/article71850520.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "c3e52b78650e67a6",
+      "story_id": "c3e52b78650e67a6",
+      "topic": "World",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC Science",
+          "url": "https://www.bbc.co.uk/news/articles/cmx22n1ekdz3o?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "94646b45f2aca900",
+      "story_id": "94646b45f2aca900",
+      "topic": "Science",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/c6999rjzyrnlo?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "2fd03fe35aab2eb5",
+      "story_id": "2fd03fe35aab2eb5",
+      "topic": "Business",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (business)",
+          "url": "https://www.thehindu.com/business/Industry/dr-reddys-ceo-erez-israeli-resigns-effective-march-31-2027/article71854372.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "10ce6f626405f156",
+      "story_id": "10ce6f626405f156",
+      "topic": "Tech",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (national)",
+          "url": "https://www.thehindu.com/news/national/it-ministry-puts-out-ai-regulation-consultation-paper/article71853903.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "ffc76868ff06c859",
+      "story_id": "ffc76868ff06c859",
+      "topic": "Tech",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/india-proposes-oversight-ai-models-safety-framework-agents-meity-11798127579089.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "7de0c7b9cb4f4e5f",
+      "story_id": "7de0c7b9cb4f4e5f",
+      "topic": "World",
+      "score": 7,
+      "is_update": true,
+      "new_fact": "Zelensky and Putin both say the truce is largely holding, with minor violations reported.",
+      "sources": [
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/cmvggevxrdzno?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "dc5207f7ef85210b",
+      "story_id": "dc5207f7ef85210b",
+      "topic": "Economy",
+      "score": 7,
+      "is_update": true,
+      "new_fact": "Lok Sabha has passed the three GST bills, removing officials' power to arrest and raising the prosecution ceiling.",
+      "sources": [
+        {
+          "name": "The Hindu (business)",
+          "url": "https://www.thehindu.com/business/Economy/lok-sabha-passes-gst-law-amendments-to-scrap-arrest-powers-of-tax-officers-raise-prosecution-threshold/article71852529.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "256d38d1c89b5abe",
+      "story_id": "256d38d1c89b5abe",
+      "topic": "Tech",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/cqdrrd642v36o?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "31a740df70547e58",
+      "story_id": "31a740df70547e58",
+      "topic": "Economy",
+      "score": 7,
+      "is_update": true,
+      "new_fact": "Lok Sabha cleared the three GST amendment bills, which curb arrest powers and speed up refunds.",
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/india/fm-says-centre-told-gst-officers-in-october-not-to-arrest-taxpayers-11798125205956.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "ad2799f8caa204f6",
+      "story_id": "ad2799f8caa204f6",
+      "topic": "Economy",
+      "score": 7,
+      "is_update": true,
+      "new_fact": "The provisions remove GST officers' power to arrest, raise the prosecution threshold to ₹5 crore and abolish tax notices for small sums.",
+      "sources": [
+        {
+          "name": "The Hindu (business)",
+          "url": "https://www.thehindu.com/news/national/gst-bills-will-reduce-compliance-costs-further-ease-of-doing-business-sitharaman/article71850171.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "9733799293746514",
+      "story_id": "9733799293746514",
+      "topic": "Economy",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (economy)",
+          "url": "https://www.livemint.com/economy/inflation-more-entrenched-food-prices-remain-under-pressure-in-december-rbi-state-of-economy-report-11798123848035.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "1ad9917f6af848c6",
+      "story_id": "1ad9917f6af848c6",
+      "topic": "Science",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC Science",
+          "url": "https://www.bbc.co.uk/news/videos/cm5yyx78dqego?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "1ab50ba746f0f255",
+      "story_id": "1ab50ba746f0f255",
+      "topic": "India",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (national)",
+          "url": "https://www.thehindu.com/news/national/karnataka/karnataka-sets-up-indias-first-directorate-of-consumer-affairs/article71852318.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "24330a9991b067fe",
+      "story_id": "24330a9991b067fe",
+      "topic": "Business",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (business)",
+          "url": "https://www.thehindu.com/business/sebi-notice-puts-tvs-governance-under-spotlight-sundaram-clayton-director-quits-on-promoter-feud/article71853672.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "3c26de8d14b5b8b5",
+      "story_id": "3c26de8d14b5b8b5",
+      "topic": "India",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (national)",
+          "url": "https://www.thehindu.com/news/national/centre-raises-job-guarantee-to-175-days-in-drought-hit-areas-of-five-states/article71853653.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "c4cbd03822effade",
+      "story_id": "c4cbd03822effade",
+      "topic": "India",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/india/indiafrance-rafale-deal-hyderabad-may-get-final-assembly-line-for-96-made-in-india-fighter-jets-report-says-11798128043467.html"
+        }
+      ]
+    }
+  ]
+}

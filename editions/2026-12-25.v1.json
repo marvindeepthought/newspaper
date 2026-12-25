@@ -1,0 +1,143 @@
+{
+  "schema_version": 1,
+  "edition_date": "2026-12-25",
+  "edition_version": 1,
+  "published_at": "2026-12-25T08:52:24+05:30",
+  "stories": [
+    {
+      "id": "f99aebdee47e2f33",
+      "headline": "US and China extend trade truce by six months",
+      "summary": "The US and China agreed to extend their trade truce by six months, Treasury Secretary Scott Bessent and Trade Representative Jamieson Greer announced. China's Commerce Ministry confirmed it. The truce, struck in South Korea in October 2025 and due to expire on 10 January, will now run until at least 10 July next year. Trump confirmed the extension.",
+      "why": "The truce keeps tariffs paused and China's rare earth export curbs suspended, which matters for global technology manufacturing and growth. It also gives both sides time to work on disputes over chip export controls, which Beijing has criticised.",
+      "topic": "World",
+      "score": 8,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/cwr55m6j35r9o?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "id": "c3e52b78650e67a6",
+      "headline": "Floods in Kinshasa kill at least 115 people this week, officials say",
+      "summary": "At least 115 people have died this week in severe flooding in Kinshasa, the capital of the Democratic Republic of Congo, local officials say. As many as 81 were killed in a few hours on Wednesday night, and 12 more were missing. Victims drowned, were electrocuted or died in building collapses. Authorities are still assessing the damage.",
+      "why": "A health ministry report cited by Reuters warned that urgent action is needed to prevent a cholera outbreak in Kinshasa, a city of nearly 19 million people where flooding is common.",
+      "topic": "World",
+      "score": 7,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "BBC Science",
+          "url": "https://www.bbc.co.uk/news/articles/cmx22n1ekdz3o?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "id": "94646b45f2aca900",
+      "headline": "Christmas Eve spacewalk to replace ISS coolant pump stalls over stuck connector",
+      "summary": "NASA astronauts Anil Menon and Joshua Kutryk could not finish replacing a failed coolant pump on the International Space Station on Thursday. They removed two of four ammonia lines, but a stuck clamp blocked another. The spacewalk lasted six hours and 20 minutes. NASA plans to try again on Saturday, during a previously scheduled second spacewalk.",
+      "why": null,
+      "topic": "Science",
+      "score": 7,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/c6999rjzyrnlo?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "id": "ffc76868ff06c859",
+      "headline": "Meity releases draft AI regulation framework proposing an AI Safety Institute",
+      "summary": "The Ministry of Electronics and IT released a 20-page draft framework on regulating artificial intelligence, focused on preventing harm to users. It proposes an AI Safety Institute to oversee foundational models and set safety norms for AI agents. It also covers use of private data in training. Comments are open until 31 January.",
+      "why": "The draft could set rules for how AI models are tested and how user data is used in training in India. It also proposes safeguards for AI agents, including human confirmation for specified consequential actions, and a shift to quantum-resistant encryption in critical sectors.",
+      "topic": "Tech",
+      "score": 7,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/india-proposes-oversight-ai-models-safety-framework-agents-meity-11798127579089.html"
+        }
+      ]
+    },
+    {
+      "id": "7de0c7b9cb4f4e5f",
+      "headline": "Zelensky and Putin say Christmas ceasefire is largely holding despite minor violations",
+      "summary": "Ukraine's and Russia's leaders said the 48-hour Christmas ceasefire is mostly holding. Zelensky reported no major aerial attacks but some dead and injured from drones, shelling and gunfire. Putin called violations minor. Moscow claimed 346 Ukrainian violations overnight. The UK, France, Germany, Italy, Poland and the European Commission urged an extension; the Kremlin said none was discussed.",
+      "why": "The US-brokered truces give civilians a brief pause after heavy strikes before the ceasefire. European leaders called it a chance to move towards a more permanent peace, though the Kremlin said it has not discussed extending it.",
+      "topic": "World",
+      "score": 7,
+      "is_update": true,
+      "sources": [
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/cmvggevxrdzno?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "id": "256d38d1c89b5abe",
+      "headline": "Dutch court orders Meta to stop selling smart glasses in the Netherlands",
+      "summary": "Amsterdam District Court ruled in an interim decision that Meta must immediately stop selling its camera-equipped smart glasses in the Netherlands, saying it lacked sufficiently effective safeguards to protect others' privacy. It also bans using videos of people living there to train AI. Meta said it will appeal. Fines could reach €100,000 a day, capped at €10m.",
+      "why": "The ruling is one of the toughest restrictions yet on the glasses, which have drawn privacy concerns from consumer groups worldwide. Snap and Google also launched smart glasses this year, and Apple is rumoured to be working on a product for 2027.",
+      "topic": "Tech",
+      "score": 7,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/cqdrrd642v36o?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "id": "31a740df70547e58",
+      "headline": "Lok Sabha passes three GST amendment bills curbing arrests and speeding refunds",
+      "summary": "The Lok Sabha passed the Central, Integrated and Union Territory GST amendment bills, which give effect to October GST Council decisions. Sitharaman said officers were told in October not to make GST arrests. The bills raise the prosecution threshold to ₹5 crore from ₹1 crore and cut the general penalty to ₹10,000 from ₹25,000.",
+      "why": "Businesses may face less risk of arrest and get quicker refunds. Exporters and inverted-duty claimants, who make up two-thirds of refund claims, would get 90% of the claim amount automatically within three days after a risk check.",
+      "topic": "Economy",
+      "score": 7,
+      "is_update": true,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/india/fm-says-centre-told-gst-officers-in-october-not-to-arrest-taxpayers-11798125205956.html"
+        }
+      ]
+    },
+    {
+      "id": "1ad9917f6af848c6",
+      "headline": "Christmas Eve ISS spacewalk to replace faulty pump derailed by stuck connector",
+      "summary": "Two astronauts spent about four hours outside the International Space Station on Thursday trying to replace a failing coolant pump. They could not disconnect one of four ammonia lines on the pump, despite using a variety of tools, because of what Nasa called a \"finicky\" connector. Flight controllers delayed the repair and plan to try again on Saturday.",
+      "why": null,
+      "topic": "Science",
+      "score": 6,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "BBC Science",
+          "url": "https://www.bbc.co.uk/news/videos/cm5yyx78dqego?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "id": "c4cbd03822effade",
+      "headline": "India's ₹3.25 lakh crore deal for 114 Rafale jets enters final negotiations",
+      "summary": "India's proposed ₹3.25 lakh crore agreement with France for 114 Rafale fighters has reached the final stage of commercial talks, Defence.in reported. Signing is expected by March 2027. France would supply 18 twin-seat jets, with 96 built in India from 2032 onwards. Dassault and Tata plan a final assembly line, with Hyderabad the frontrunner.",
+      "why": "The deal would add 114 fighters to the Indian Air Force and bring a final assembly line and partnerships between French and Indian firms, with Hyderabad emerging as a hub for Rafale manufacturing and engine maintenance.",
+      "topic": "India",
+      "score": 6,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/india/indiafrance-rafale-deal-hyderabad-may-get-final-assembly-line-for-96-made-in-india-fighter-jets-report-says-11798128043467.html"
+        }
+      ]
+    }
+  ]
+}
