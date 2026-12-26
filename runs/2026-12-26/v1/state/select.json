@@ -1,0 +1,304 @@
+{
+  "stories": [
+    {
+      "cluster_id": "efabbb3b1a8f88ba",
+      "story_id": "efabbb3b1a8f88ba",
+      "topic": "World",
+      "score": 8,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/us-news/uschina-tech-war-escalates-as-trump-prepares-to-sign-bill-tightening-ai-chip-exports-to-beijing-11798168589123.html"
+        },
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/china-urges-trump-to-block-us-chip-bill-warns-of-resolute-countermeasures/article71856250.ece"
+        },
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/c9x22ny8pjpno?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "99083d2547d32cfb",
+      "story_id": "99083d2547d32cfb",
+      "topic": "World",
+      "score": 8,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/finnish-president-says-downed-object-was-likely-russian-cruise-missile/article71856784.ece"
+        },
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/world/finlands-airspace-violated-after-it-says-dec-23-missile-was-russian-11798235685331.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "d83825ffa5b17fa3",
+      "story_id": "d83825ffa5b17fa3",
+      "topic": "World",
+      "score": 8,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/cqj33m7vg8exo?at_medium=RSS&at_campaign=rss"
+        },
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/bangladesh-on-high-alert-as-hasinas-return-deadline-nears/article71856186.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "ea24436db8ad347c",
+      "story_id": "ea24436db8ad347c",
+      "topic": "Economy",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/trump-orders-review-of-offshoring-of-american-jobs-through-gccs/article71855421.ece"
+        },
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/india/can-donald-trump-s-offshoring-review-impact-india-s-it-jobs-and-gcc-boom-what-workers-and-companies-need-to-know-11798214626224.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "0aff3b4045a6adcc",
+      "story_id": "0aff3b4045a6adcc",
+      "topic": "World",
+      "score": 7,
+      "is_update": true,
+      "new_fact": "Provincial health report says 5,600 households are affected with 12 people missing.",
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/congo-deaths-during-days-of-flooding-in-kinshasa/article71854619.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "481b57cb02153ebb",
+      "story_id": "481b57cb02153ebb",
+      "topic": "Economy",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (national)",
+          "url": "https://www.thehindu.com/business/cabinet-approves-revamped-model-bilateral-investment-treaty-to-boost-foreign-investment/article71857377.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "8e0a1298462c0af4",
+      "story_id": "8e0a1298462c0af4",
+      "topic": "World",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/taiwan-condemns-china-maritime-drills-urges-ships-to-disregard-orders/article71857149.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "f4052fcb76074f6a",
+      "story_id": "f4052fcb76074f6a",
+      "topic": "World",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/ebola-cases-in-rebel-held-congo-exceed-official-figures-documents-show/article71857270.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "98ed82596535b6c3",
+      "story_id": "98ed82596535b6c3",
+      "topic": "Economy",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (business)",
+          "url": "https://www.thehindu.com/business/Industry/indian-oil-marketing-companies-funding-requirement/article71857305.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "a8a8cd58eeb7f7b8",
+      "story_id": "a8a8cd58eeb7f7b8",
+      "topic": "Tech",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (business)",
+          "url": "https://www.thehindu.com/business/Industry/llmjacking-hackers-hijack-ai-access-leaving-enterprises-with-crores-in-cloud-bills/article71852959.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "1c64b6a1bf4eef2f",
+      "story_id": "1c64b6a1bf4eef2f",
+      "topic": "Sports",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC Cricket",
+          "url": "https://www.bbc.co.uk/sport/cricket/articles/c6jrr4rx7nxgo?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "0b3d47faf56333c8",
+      "story_id": "0b3d47faf56333c8",
+      "topic": "Business",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (business)",
+          "url": "https://www.thehindu.com/business/banking-cyberattacks-mount-as-boi-csb-bank-report-security-breaches/article71853812.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "351d1a4806cf8e68",
+      "story_id": "351d1a4806cf8e68",
+      "topic": "Tech",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/openais-altman-warns-ai-reached-turning-point-urges-stronger-federal-oversight/article71855650.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "517bb72eddd9ee2c",
+      "story_id": "517bb72eddd9ee2c",
+      "topic": "Economy",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (business)",
+          "url": "https://www.thehindu.com/business/Economy/sebis-disclosure-rollback-ease-of-investment-at-the-cost-of-market-transparency/article71855539.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "dbd396b1b3e2bfec",
+      "story_id": "dbd396b1b3e2bfec",
+      "topic": "Economy",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/centre-weighs-inflation-linked-pension-payouts-under-apy-11798025501510.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "e14c4d3680527106",
+      "story_id": "e14c4d3680527106",
+      "topic": "India",
+      "score": 5,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (national)",
+          "url": "https://www.thehindu.com/news/national/punjab/after-high-court-stay-on-women-assistance-scheme-punjab-cm-mann-says-he-would-pursue-legal-constitutional-route-to-restore-it/article71856572.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "803797cb7a5acaf8",
+      "story_id": "803797cb7a5acaf8",
+      "topic": "India",
+      "score": 5,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (national)",
+          "url": "https://www.thehindu.com/news/national/telangana/centre-approves-2-lakh-houses-for-telangana-state-seeks-another-942-lakh/article71857185.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "3c6eb605aa93f10d",
+      "story_id": "3c6eb605aa93f10d",
+      "topic": "India",
+      "score": 5,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (national)",
+          "url": "https://www.thehindu.com/news/national/karnataka/karnataka-orders-state-wide-inspections-of-ivf-centres-over-illegal-egg-harvesting-racket-in-telangana/article71855835.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "ceb9eb488cbb9eca",
+      "story_id": "ceb9eb488cbb9eca",
+      "topic": "India",
+      "score": 5,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (national)",
+          "url": "https://www.thehindu.com/news/national/karnataka/karnataka-drafts-ruthu-taare-policy-to-put-midlife-womens-health-on-public-radar/article71856505.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "461c0d90e7994519",
+      "story_id": "461c0d90e7994519",
+      "topic": "Economy",
+      "score": 5,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (business)",
+          "url": "https://www.thehindu.com/business/Industry/from-seafarers-to-shipyards-indias-maritime-wake-up-call/article71857062.ece"
+        }
+      ]
+    }
+  ]
+}

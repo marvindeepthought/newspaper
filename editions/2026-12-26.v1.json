@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "edition_date": "2026-12-26",
+  "edition_version": 1,
+  "published_at": "2026-12-26T08:51:19+05:30",
+  "stories": [
+    {
+      "id": "99083d2547d32cfb",
+      "headline": "Finland says suspected Russian military aircraft violated its airspace",
+      "summary": "Finland said a suspected Russian military aircraft violated its airspace. The announcement came shortly after Finland said it was \"highly likely\" that Moscow was behind a missile that Finnish warplanes shot down this week. President Alexander Stubb told a news conference there was \"no reason to believe\" the incident was a \"deliberate directed act against Finland, at least not so far\".",
+      "why": null,
+      "topic": "World",
+      "score": 8,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/finnish-president-says-downed-object-was-likely-russian-cruise-missile/article71856784.ece"
+        },
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/world/finlands-airspace-violated-after-it-says-dec-23-missile-was-russian-11798235685331.html"
+        }
+      ]
+    },
+    {
+      "id": "d83825ffa5b17fa3",
+      "headline": "Sheikh Hasina vows to return to Bangladesh despite death sentence, dividing public",
+      "summary": "Bangladesh's former PM Sheikh Hasina, 79, says she will return between 25-27 December, though a tribunal sentenced her to death for crimes against humanity and authorities promised to arrest her on arrival. At least nine people died in clashes last week between her supporters and security forces. Security forces remain on high alert after a five-day Awami League shutdown.",
+      "why": "Her return could spark confrontation between supporters and rivals, adding instability for a Bangladeshi government already facing a stagnating economy, rising energy prices and a higher cost of living, as the BBC reports.",
+      "topic": "World",
+      "score": 8,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/cqj33m7vg8exo?at_medium=RSS&at_campaign=rss"
+        },
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/bangladesh-on-high-alert-as-hasinas-return-deadline-nears/article71856186.ece"
+        }
+      ]
+    },
+    {
+      "id": "ea24436db8ad347c",
+      "headline": "US Labour Secretary vows to end shipping of American jobs overseas",
+      "summary": "US Secretary of Labour Keith Sonderling said in a post on X that his department will use every tool at its disposal to end the practice of shipping American jobs overseas. Livemint reports that President Donald Trump's review of companies shifting white-collar jobs overseas has raised concerns for India's IT sector and global capability centres.",
+      "why": "Livemint says the review has raised concerns for India's IT sector and global capability centres, with possible effects on hiring, salaries, investments and Indian workers.",
+      "topic": "Economy",
+      "score": 7,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/trump-orders-review-of-offshoring-of-american-jobs-through-gccs/article71855421.ece"
+        },
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/india/can-donald-trump-s-offshoring-review-impact-india-s-it-jobs-and-gcc-boom-what-workers-and-companies-need-to-know-11798214626224.html"
+        }
+      ]
+    },
+    {
+      "id": "1c64b6a1bf4eef2f",
+      "headline": "Asa Tribe out of England's South Africa tour after emergency eye surgery",
+      "summary": "England batter Asa Tribe, 22, will miss the Boxing Day Test and the rest of the South Africa tour after eye surgery on Christmas Eve, following a sinus problem. The operation was a success. Jamie Smith returns and will bat at number three for the first time in Tests, while Jordan Cox keeps wicket.",
+      "why": null,
+      "topic": "Sports",
+      "score": 6,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "BBC Cricket",
+          "url": "https://www.bbc.co.uk/sport/cricket/articles/c6jrr4rx7nxgo?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    }
+  ]
+}
