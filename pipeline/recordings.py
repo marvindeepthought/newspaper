@@ -346,6 +346,13 @@ def _page_windows(artifacts_dir: Path, fetch_file: Path, *, need_full_text: bool
             for body in full.bodies:
                 for src in body.sources:
                     (rss if src.from_rss else page).update(datawriter._windows_of(src.text))
+        # 🆕 O7: promoted reserves' bodies, when the run tried any, are checked the same way.
+        reserve_raw = datawriter._read_capped(artifacts_dir / datawriter.RESERVE_FULL_TEXT_FILE,
+                                              datawriter.RESERVE_FULL_TEXT_FILE)
+        if reserve_raw is not None:
+            for body in FullTextOutput.model_validate_json(reserve_raw).bodies:
+                for src in body.sources:
+                    (rss if src.from_rss else page).update(datawriter._windows_of(src.text))
         fetch_raw = datawriter._read_capped(fetch_file, "state/fetch.json")
         if fetch_raw is not None:
             for item in FetchOutput.model_validate_json(fetch_raw).items:

@@ -1,6 +1,11 @@
 """Pipeline stages (TDD section 6), as typed stubs. Issue H4; each is built by its own issue.
 
 Order: fetch → cluster → score → select → full_text → thin_check → summarise → validate → publish.
+
+🆕 O7: the runner (pipeline/run.py) also computes select's reserves (`selection.reserves`, saved as
+`state/reserves.json`) and, after summarise and as part of it, promotes them to refill the edition
+(pipeline/promote.py; log stage `promote`, not a stage here). Validate and publish then get the
+surviving kept stories plus the promoted reserves.
 """
 from __future__ import annotations
 

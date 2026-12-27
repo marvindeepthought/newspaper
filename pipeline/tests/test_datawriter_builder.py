@@ -137,3 +137,29 @@ def test_builder_json_nested_too_deep_is_article_text_exit_4(repo: Repo, name: s
     assert run_main(repo.main_argv(), rec) == dw.EXIT_ARTICLE_TEXT
     _assert_nothing_committed(repo, head, tip)
     assert rec.count("commit") == 0 and rec.count("push") == 0
+
+
+# --- O7 (backup stories): select's reserves and the reserves' page text -------------------------------
+
+
+def test_builder_o7_state_reserves_json_is_allowed_and_new_only() -> None:
+    """`state/reserves.json` is a state file like `state/select.json` (O7): allowed, final once written."""
+    path = f"runs/{TODAY}/v1/state/reserves.json"
+    assert dw._allowed_match(path) is not None
+    assert any(p.fullmatch(path) for p in dw.NEW_ONLY)
+    assert dw._allowed_match(f"runs/{TODAY}/v1/{dw.RESERVE_FULL_TEXT_FILE}") is None
+
+
+def test_builder_o7_reserve_full_text_adds_page_windows(tmp_path: Path) -> None:
+    """A promoted reserve's fetched page (`reserve_full_text.json`) is checked like a kept story's."""
+    from pipeline.models import Body, FullTextOutput, SourceText
+
+    words = " ".join(f"zorbel{i}" for i in range(25))
+    body = Body(story_id="r1", text=words, from_rss=False,
+                sources=[SourceText(name="Example", url="https://news.example.test/r1", text=words, from_rss=False)])
+    folder = tmp_path / "artifacts" / TODAY / "v1"
+    folder.mkdir(parents=True)
+    (folder / dw.RESERVE_FULL_TEXT_FILE).write_text(FullTextOutput(bodies=[body]).model_dump_json(), encoding="utf-8")
+    (folder / dw.FULL_TEXT_FILE).write_text(FullTextOutput(bodies=[]).model_dump_json(), encoding="utf-8")
+    got = dw.page_windows(tmp_path / "artifacts", [(TODAY, 1)], tmp_path / "checkout")
+    assert tuple(words.split()[:20]) in got and len(got) == 6

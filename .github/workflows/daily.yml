@@ -248,11 +248,11 @@ jobs:
           mkdir -p artifacts
           python -m pipeline.datawriter --data data --artifacts artifacts \
             --message "run $DATE $written ($GITHUB_EVENT_NAME, run $GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT)"
-      # Published (exit 0, 5 or 6) and committed: a failed deploy leaves the edition committed, and
+      # Published (exit 0, 5, 6 or 7) and committed: a failed deploy leaves the edition committed, and
       # the next run resumes after publish and only redeploys (TDD section 10).
       - name: Deploy to production
         id: deploy
-        if: (steps.run.outputs.code == '0' || steps.run.outputs.code == '5' || steps.run.outputs.code == '6') && steps.commit.outcome == 'success'
+        if: (steps.run.outputs.code == '0' || steps.run.outputs.code == '5' || steps.run.outputs.code == '6' || steps.run.outputs.code == '7') && steps.commit.outcome == 'success'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -395,7 +395,7 @@ jobs:
             --message "run $DATE $OUT (dry-run, run $GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT)"
       - name: Build the site (dry run, nothing uploaded)
         id: deploy
-        if: (steps.run.outputs.code == '0' || steps.run.outputs.code == '5' || steps.run.outputs.code == '6') && steps.commit.outcome == 'success'
+        if: (steps.run.outputs.code == '0' || steps.run.outputs.code == '5' || steps.run.outputs.code == '6' || steps.run.outputs.code == '7') && steps.commit.outcome == 'success'
         run: |
           DRY="$RUNNER_TEMP/dry"
           python -m pipeline.deploy --app-dist app/dist --editions "$DRY/data/editions" \
