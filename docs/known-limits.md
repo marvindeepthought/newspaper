@@ -458,3 +458,9 @@
 - 🆕 **Sonnet drops about 1 in 5 summaries.** On the held-out rerun 7 of Sonnet's 39 attempted summaries ended `summary_failed` (32 judged; the run log shows length failures; that run predates the verbatim-copy retry, which can add drops). In a daily run a dropped summary is a story missing from the edition.
 - 🆕 **Scoring at threshold 2 equals keep-all on the held-out half.** Haiku's 73.8% is the keep-all baseline, so the score's in/out cut adds nothing; the rank and the cap of 20 decide the edition, and no eval checks ranking.
 - 🆕 **The eval defaults are still Haiku.** `python -m pipeline.eval summaries` and calibration default to `llm.MODEL` (Haiku), not the launch summarise model; pass `--model claude-sonnet-5-5` until a follow-up changes the defaults.
+
+## Cron Worker (`scheduler/worker.js`, `scheduler/wrangler.toml`), added by O6 🆕
+
+- 🆕 **The Worker's token can start any workflow in this repo** (Kirushanth's card, 19 Dec, "Cloudflare Worker cron (free)"). A fine-grained token with Actions read and write cannot be limited to one workflow, so whoever holds it (anyone with access to his Cloudflare account) could start `dev-run.yml`, which spends the dev key; the dev-run run and month caps still apply. The Worker itself only ever dispatches `daily.yml` with `mode: run`. Revoking the token on GitHub stops it at once.
+- 🆕 **The Worker tests are not in CI yet.** `node --test 'scheduler/*.test.mjs'` runs locally only; adding it to CI needs a `.github/` change and his `approved-by-owner` label.
+- 🆕 **A failed cron shows only in the Cloudflare dashboard.** A 401 (expired token) or other non-204 fails the Worker's cron invocation, which nobody is emailed about; the watchdog at 6:11 IST still emails him when the edition is missing, and GitHub's own (late) schedule stays as a backup.
