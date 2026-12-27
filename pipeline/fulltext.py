@@ -224,10 +224,12 @@ def _rss_texts(story: Selected, items: Iterable[FeedItem]) -> list[str]:
 
 class Pages:
     """The page attempts of one run: at most MAX_PAGES, robots.txt checked online. 🆕 O7: promotion
-    makes its own `Pages` for the reserves, so they have their own cap of MAX_PAGES (README)."""
+    makes its own `Pages` for the reserves with `cap=promote.MAX_RESERVE_PAGES`, so they have their
+    own cap (README). `cap` defaults to MAX_PAGES."""
 
-    def __init__(self, ctx: RunContext, get: Getter | None) -> None:
+    def __init__(self, ctx: RunContext, get: Getter | None, cap: int | None = None) -> None:
         self.ctx = ctx
+        self.cap = MAX_PAGES if cap is None else cap
         self.offline = ctx.replies_dir is not None
         self._get = get
         self._robots: Robots | None = None
@@ -248,14 +250,14 @@ class Pages:
             if not path.exists():
                 return None, "no page file"
             if not self._take():
-                return None, f"page cap of {MAX_PAGES} reached"
+                return None, f"page cap of {self.cap} reached"
             return _decode(path.read_bytes()), "page file"
         if self._robots is None:
             self._robots = Robots(self.getter())
         if not self._robots.allowed(url):
             return None, "robots.txt disallows"
         if not self._take():
-            return None, f"page cap of {MAX_PAGES} reached"
+            return None, f"page cap of {self.cap} reached"
         try:
             r = self.getter()(url, PAGE_HEADERS, PAGE_TIMEOUT_S)
         except Exception as e:  # timeout or connection error: no retry
@@ -267,7 +269,7 @@ class Pages:
         return _decode(r.content), "fetched"
 
     def _take(self) -> bool:
-        if self.attempts >= MAX_PAGES:
+        if self.attempts >= self.cap:
             return False
         self.attempts += 1
         return True

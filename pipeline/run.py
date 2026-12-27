@@ -37,7 +37,7 @@ pipeline/README.md CLI, Run folder, Alert output). This is the contract P8's tes
 - **Budget** (TDD section 7). A `CostCapError` from the meter anywhere in the run stops it with exit 2
   and `summary.txt` exactly `str(error)` (`cost-cap <run or month>: $<spent> + $<reserved> > $<cap>`),
   before publishing, so nothing is published and `edition.json` is not written. Precedence: 2, then
-  3, then 4, then 1 (any other exception, `error: <type>: <message>`), then 5, 6, 0. `--kill-after`
+  3, then 4, then 1 (any other exception, `error: <type>: <message>`), then 7 (O7), 5, 6, 0. `--kill-after`
   is not an alert: exit 9, no `summary.txt`.
 - **`--rerun`** (`plan_rerun`, then `copy_reused`, then the same `run_stages`). `--out` names the
   latest version's folder `<runs>/<date>/v<n>/` (`version_of`); the run is version `n + 1` in the
@@ -76,7 +76,9 @@ pipeline/README.md CLI, Run folder, Alert output). This is the contract P8's tes
 - Right after summarise, as part of that stage, `promote.run` refills the edition toward 20 from the
   reserves; validate and publish get the surviving kept stories plus the promoted reserves. A
   `CostCapError` during promotion ends promotion only (promote.py), so the run publishes what is
-  done; a cost cap before promotion is still exit 2.
+  done and then alerts: `cost-cap-published: <str(error)>; <health line>`, exit 7
+  (`EXIT_COST_CAP_PUBLISHED`, overriding 0, 5 and 6; his card, 27 Dec). A cost cap before
+  promotion is still exit 2.
 - `--rerun` copies `state/reserves.json` with `state/select.json`, and
   `artifacts/<date>/v<n>/reserve_full_text.json` with `full_text.json`; `promote` log rows are never
   copied (promotion runs again and logs again).
@@ -121,6 +123,9 @@ EXIT_ERROR = 1
 EXIT_COST_CAP = 2  # the meter refused a call: `summary.txt` is `str(CostCapError)`, nothing published (P8)
 EXIT_INVALID = 3  # validate failed: `invalid: <first error>`, nothing published (P7)
 EXIT_EMPTY = 4  # 0 stories: `empty: 0 stories`, nothing published (P7)
+# 🆕 O7 (his card, 27 Dec): a cost cap ended promotion and the edition then published:
+# `cost-cap-published: <str(error)>; <health line>`; overrides 0, 5 and 6.
+EXIT_COST_CAP_PUBLISHED = 7
 # The run's artifact folder for fetched article text, under the working directory (the repo root in
 # production, where the data branch is checked out at ./data/). Git-ignored; the workflow uploads it
 # as a 3-day Actions artifact (TDD section 6). Never under --out, which is committed.
@@ -289,7 +294,7 @@ def run_stages(ctx: RunContext, kill_after: str | None = None, heldout: HeldoutC
     _checkpoint("thin_check", kill_after)
     summaries = stages.summarise(ctx, selected, bodies, thin)  # summary.jsonl is its resume state
     # 🆕 O7: promotion is part of summarise; from here `selected` is the published set.
-    selected, summaries = promote.run(ctx, selected, reserves, clusters, bodies, summaries)
+    selected, summaries, cost_cap = promote.run(ctx, selected, reserves, clusters, bodies, summaries)
     _checkpoint("summarise", kill_after)
     validated = stages.validate(ctx, selected, summaries)
     _checkpoint("validate", kill_after)
@@ -302,7 +307,7 @@ def run_stages(ctx: RunContext, kill_after: str | None = None, heldout: HeldoutC
         return EXIT_EMPTY
     published = stages.publish(ctx, validated)
     _checkpoint("publish", kill_after)
-    return finish(ctx, validated, published)
+    return finish(ctx, validated, published, cost_cap)
 
 
 def _heldout_predicate(ctx: RunContext) -> Callable[[FeedItem], bool] | None:
@@ -315,18 +320,25 @@ def _heldout_predicate(ctx: RunContext) -> Callable[[FeedItem], bool] | None:
     return recordings.heldout_filter(held, frozenset(row.id for row in held))
 
 
-def finish(ctx: RunContext, validated: ValidateOutput, published: PublishOutput) -> int:
+def finish(ctx: RunContext, validated: ValidateOutput, published: PublishOutput,
+           cost_cap: str | None = None) -> int:
     """After publishing: write the one-line `summary.txt` and return the exit code (module docstring,
     "The end of a run"). `validated` has no errors and at least one story; `<n>` is its story count.
     The health step (pipeline/health.py) decides it for every n >= 1: `h = health.check(ctx, n)`, then
     `health.record(ctx, h)`, `write_summary(ctx.out_dir, h.line())`, return `h.exit_code()`. So
     n >= THIN_BELOW with no feed down → `ok <n> stories`, EXIT_OK; 1 to 4 → `thin <n> stories`,
     EXIT_THIN; a feed down → `source-down: <ids>` (`; thin <n> stories` when also thin),
-    EXIT_SOURCE_DOWN, also for 5 or more stories. `published` is not read: the edition is final."""
+    EXIT_SOURCE_DOWN, also for 5 or more stories. `published` is not read: the edition is final.
+    🆕 O7: `cost_cap` (the CostCapError line that ended promotion, or None) turns the line into
+    `cost-cap-published: <cost_cap>; <health line>` and the exit into EXIT_COST_CAP_PUBLISHED; the
+    health counts are still recorded."""
     stories = validated.edition.get("stories")
     n = len(stories) if isinstance(stories, list) else 0
     verdict = health.check(ctx, n)
     health.record(ctx, verdict)
+    if cost_cap is not None:
+        write_summary(ctx.out_dir, f"cost-cap-published: {cost_cap}; {verdict.line()}")
+        return EXIT_COST_CAP_PUBLISHED
     write_summary(ctx.out_dir, verdict.line())
     return verdict.exit_code()
 

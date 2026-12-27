@@ -12,7 +12,7 @@ How it works:
   1. it is skipped (`sports_cap`, `topic_cap`) when adding it would break `selection.SPORTS_CAP`
      or `selection.TOPIC_CAP`, counted on the stories in;
   2. full text (`fulltext.run` with one `fulltext.Pages` shared by every reserve, so reserves have
-     their own cap of 20 pages; RSS text on any failure), reused from
+     their own cap of `MAX_RESERVE_PAGES` (20) pages; RSS text on any failure or past the cap), reused from
      `<artifacts>/reserve_full_text.json` when that file already holds the reserve's body;
   3. the 40-word thin check (`fulltext.thin`, which logs its own `thin_source` row) → `thin_source`;
   4. with `--replies`, no `summarise-<story id>.json` reply and no `summary.jsonl` line for it →
@@ -22,7 +22,8 @@ How it works:
   Reserves left once 20 are in, or never reached, are `not_needed`. So a reserve is fetched and
   summarised only when it is needed at that moment.
 - **Cost cap.** A `CostCapError` while summarising a reserve ends promotion: that reserve and every
-  later one are `reserve_unused` with reason `str(error)`; the run goes on to validate and publish.
+  later one are `reserve_unused` with reason `str(error)`; the run goes on to validate and publish,
+  and then alerts with exit 7 (`Promotion.cost_cap` carries the line; pipeline/run.py `finish`).
   Any other error propagates as before.
 - **Log.** One `log.jsonl` row per reserve, stage `promote`, in reserve order, appended as each is
   decided: `{"stage": "promote", "id": <cluster id>, "topic", "score", "kept", "decision",
@@ -30,9 +31,10 @@ How it works:
 - **Artifacts.** The bodies of the reserves that got full text go to
   `<ctx.artifacts_dir>/reserve_full_text.json` (`FullTextOutput`, in the order tried), never under
   the run folder; `full_text.json` keeps only the kept stories.
-- **Output.** `(SelectOutput, SummariseOutput)` for validate: the surviving kept stories plus the
+- **Output.** `Promotion(selected, summaries, cost_cap)` for validate: the surviving kept stories plus the
   promoted reserves in select's rank order (`selection.rank_key`), and their summaries. With nothing
-  promoted, the inputs are returned unchanged.
+  promoted, the inputs are returned unchanged. `cost_cap` is `str(CostCapError)` when one ended
+  promotion, else None.
 """
 from __future__ import annotations
 
@@ -40,6 +42,7 @@ import json
 import logging
 from collections import Counter
 from pathlib import Path
+from typing import NamedTuple
 
 from pipeline import fulltext, llm, selection, summarise
 from pipeline.datawriter import RESERVE_FULL_TEXT_FILE as RESERVE_FULL_TEXT_FILE  # in the artifact folder
@@ -58,6 +61,19 @@ from pipeline.models import (
 )
 
 log = logging.getLogger("pipeline.promote")
+
+# Page attempts for reserves a run (README, "The page cap"; his card, 27 Dec): separate from
+# `fulltext.MAX_PAGES`, which stays for the kept stories, so a run reads at most 40 pages. Read when
+# promotion runs (tests patch it); counts pages requested online and `--pages` files read offline.
+MAX_RESERVE_PAGES = 20
+
+
+class Promotion(NamedTuple):
+    """What promotion hands to validate, and the cost-cap line if a cap ended it."""
+
+    selected: SelectOutput
+    summaries: SummariseOutput
+    cost_cap: str | None = None
 
 
 def _row(ctx: RunContext, story: Selected, reason: str | None) -> None:
@@ -99,10 +115,10 @@ def _cap_reason(story: Selected, topics: Counter[str]) -> str | None:
 
 def run(ctx: RunContext, selected: SelectOutput, reserves: ReserveOutput, clusters: ClusterOutput,
         bodies: FullTextOutput, summaries: SummariseOutput, meter: Meter | None = None
-        ) -> tuple[SelectOutput, SummariseOutput]:
+        ) -> Promotion:
     """Promote reserves to refill the edition toward 20 (module docstring)."""
     if not reserves.reserves:
-        return selected, summaries
+        return Promotion(selected, summaries)
     summarised = {s.story_id for s in summaries.summaries}
     survivors = [s for s in selected.stories if s.story_id in summarised]
     topics: Counter[str] = Counter(s.topic for s in survivors)
@@ -110,7 +126,7 @@ def run(ctx: RunContext, selected: SelectOutput, reserves: ReserveOutput, cluste
     path = ctx.artifacts_dir / RESERVE_FULL_TEXT_FILE if ctx.artifacts_dir is not None else None
     saved = _saved_bodies(path)
     tried: list[Body] = []
-    pages = fulltext.Pages(ctx, None)
+    pages = fulltext.Pages(ctx, None, cap=MAX_RESERVE_PAGES)
     promoted: list[Selected] = []
     new_summaries: list[Summary] = []
     stopped: str | None = None
@@ -160,7 +176,8 @@ def run(ctx: RunContext, selected: SelectOutput, reserves: ReserveOutput, cluste
         count += 1
     log.info("promote: %d of %d reserves promoted; %d stories in", len(promoted), len(reserves.reserves), count)
     if not promoted:
-        return selected, summaries
+        return Promotion(selected, summaries, stopped)
     by_cluster = {c.id: c for c in clusters.clusters}
     stories = sorted([*survivors, *promoted], key=lambda s: selection.rank_key(s, by_cluster.get(s.cluster_id)))
-    return SelectOutput(stories=stories), SummariseOutput(summaries=[*summaries.summaries, *new_summaries])
+    return Promotion(SelectOutput(stories=stories), SummariseOutput(summaries=[*summaries.summaries, *new_summaries]),
+                     stopped)
