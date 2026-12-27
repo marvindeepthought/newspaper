@@ -96,7 +96,7 @@ There is no settings store. The install id is the `install_id` of the stored eve
 Every row (and every export line) is:
 
 ```json
-{"event_id": "<uuid>", "install_id": "<uuid>", "app_version": "905ddc2f3a1b", "edition_date": "2026-12-11" | null,
+{"event_id": "<uuid>", "install_id": "<uuid>", "app_version": "0.0.0+905ddc2f3a1b", "edition_date": "2026-12-11" | null,
  "device_time": "2026-12-11T07:30:00.000+05:30", "time_zone": "Asia/Kolkata", "online": true,
  "standalone": false, "theme": "light" | "dark", "name": "card_shown", "ts": 1796959200000,
  "fields": { ...the event's own PRD 8.1 fields... }}
@@ -108,11 +108,19 @@ Field names and value sets are `EventFields` in `app/src/events.ts`; positions a
 
 ## App version (A8) 🆕
 
-`app_version` on every event is the commit the app was built from: the first 12 characters of the checked-out commit's sha, lowercase hex. `buildVersion(readHead, env)` in `app/build-version.ts` works it out: `readHead()`'s sha when it returns a 40-character hex sha (surrounding white space ignored), else `env.GITHUB_SHA` when that is one, else `"unknown"`. It never throws. `vite.config.ts` calls it, so the constant is the same under Vitest and in a build.
+`app_version` on every event is `<package.json version>+<commit>`, for example `0.0.0+905ddc2f3a1b`: the commit is the first 12 characters, lowercase hex, of the checked-out commit's sha. The version in front keeps the PRD 8.2 acceptance check (`x.y.z` first) true. `buildVersion(version, readHead, env)` in `app/build-version.ts` works it out: the commit is `readHead()`'s sha when it returns a 40-character hex sha (surrounding white space ignored), else `env.GITHUB_SHA` when that is one, else `unknown`. It never throws. `vite.config.ts` calls it, so the constant is the same under Vitest and in a build.
 
 ## Report a problem (A8) 🆕
 
-**Signature.** `errorSignature(where, message)` returns `<where>: <message>` with the message cleaned in this order: URLs become `<url>`; UUIDs and hex runs of 8 or more characters that hold a digit become `<id>`; text in double quotes, single quotes or backticks that is not a plain identifier (letters, digits, `_`, `$`, `.`, at most 40 characters) becomes `<text>`, quotes included; each remaining run of digits becomes `<n>`; white space runs become one space, trimmed. An unclosed double quote or backtick, or a single quote that opens after white space or `(`, cleans to the end of the message the same way; an apostrophe inside a word (`can't`) is not a quote. The whole signature is at most 120 characters. So two errors that differ only in a number, id or address share a signature, and no story text, link or install id gets into one.
+**Signature.** `errorSignature(where, message)` returns `<where>: <message>` with the message cleaned in this order:
+
+1. URLs (`http://`, `https://` or `www.`, up to white space, a quote, `)`, `]`, `<` or `>`) become `<url>`.
+2. UUIDs, and hex runs of 8 or more characters that hold both a digit and a letter, become `<id>`.
+3. Quoted text becomes `<text>`, quotes included: always inside double quotes (straight or curly) and backticks; inside single quotes (straight or curly) unless it is a plain identifier (letters, digits, `_`, `$`, `.`, at most 40 characters), which stays, because browsers name properties that way. A quote that never closes cleans to the end of the message. An apostrophe right after a letter or digit (`can't`) doesn't open a quote.
+4. Each remaining run of digits becomes `<n>`.
+5. White space runs become one space, trimmed.
+
+The whole signature is at most 120 characters. `where` is one of the app's own fixed names and is kept as it is. So two errors that differ only in a number, id or address share a signature, and no quoted story text, link or install id gets into one.
 
 **Recent errors.** `recentErrors(events, now)` groups the `client_error` events with `ts` from 7 x 24 hours before `now` up to `now` (both ends included) by signature: `[{ signature, count }]`, most frequent first, ties by signature A to Z. Pure.
 
@@ -125,7 +133,7 @@ Field names and value sets are `EventFields` in `app/src/events.ts`; positions a
 What happened:
 
 
-App version: 905ddc2f3a1b
+App version: 0.0.0+905ddc2f3a1b
 Edition date: 2026-12-11
 Screen: delayed
 Online: yes
@@ -133,7 +141,7 @@ Errors in the last 7 days:
 - 3 x load: Failed to fetch
 ```
 
-With no errors the last line is `Errors in the last 7 days: none` and no list follows. At most the 10 first groups are listed; with more, a last line reads `- and <n> more signatures`. `Online` is `yes` or `no`. In a signature, backticks, `@`, `#`, `<`, `>`, `[`, `]`, `*` and `_` are escaped with a backslash in the body, so GitHub never reads one as a mention, link or tag (`<n>` is written `\<n\>`).
+With no errors the last line is `Errors in the last 7 days: none` and no list follows. At most the 10 first groups are listed; with more, a last line reads `- and <n> more signatures`. The whole address is at most 6,000 characters: groups are left off the end of the list (and counted in that last line) until it fits. `Online` is `yes` or `no`. In a signature, backslashes, backticks, `@`, `#`, `<`, `>`, `[`, `]`, `*` and `_` are escaped with a backslash in the body, so GitHub never reads one as a mention, link or tag (`<n>` is written `\<n\>`).
 
 **On screen.** `getByRole("link", { name: "Report a problem" })` on Stats (its empty state included) and under the Error and Delayed text, outside `edition-state`; never on the deck, Saved, Loading, Before 7 AM or Offline. `target="_blank"`, `rel="noopener noreferrer"`. Next to it, `report-note` reads `Opens a public GitHub issue you can edit before you submit.` The address holds the values at the moment of the tap. `Edition date` is the deck's loaded edition date, or today's IST date when none is loaded. The app itself sends nothing: no request leaves it until the tap, and the tap only opens the address, which hands those lines to GitHub; the issue exists only once he submits it there. A pull-down on the Error and Delayed screens still retries, and a tap on the link is never a pull.
 
@@ -150,7 +158,7 @@ With no errors the last line is `Errors in the last 7 days: none` and no list fo
 | `src/storage.ts` | `requestPersistenceOnFirstRun()`, `getEarliestEventDate()` (🆕 A4), `getStoredEdition`, `putEdition`, `saveStory`, `unsaveStory`, `restoreSaved`, `listSaved`, `clearSaved`, `getEvents`, `exportEventsJsonl` |
 | `src/stats.ts` | `computeStats(events, today)` (pure) and `Stats` |
 | 🆕 `src/report.ts` (A8) | `errorSignature`, `recentErrors`, `reportUrl`, types `ErrorGroup`, `ReportDetails`, `ReportScreen` |
-| 🆕 `build-version.ts` (A8) | `buildVersion(readHead, env)` |
+| 🆕 `build-version.ts` (A8) | `buildVersion(version, readHead, env)` |
 | `src/time.ts` | `istDate(now)`, `inEditionWindow(now)` |
 | `src/edition.ts` | generated `Edition`, `Story` types (`npm run gen:types`; `npm run typecheck` fails on drift) |
 

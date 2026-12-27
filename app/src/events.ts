@@ -72,7 +72,7 @@ export interface EventContext {
   event_id: string;
   /** Random UUID made once per install and kept (see getInstallId). */
   install_id: string;
-  /** package.json version at build time. */
+  /** `<package.json version>+<commit>` at build time (app/tests/README.md, "App version"). */
   app_version: string;
   /** The edition date of the deck in view (setEventEditionDate), else null. Never recomputed from the clock. */
   edition_date: string | null;
