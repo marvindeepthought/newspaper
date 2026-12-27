@@ -429,6 +429,33 @@ Top-level `permissions: contents: read`, and no job raises it. No `secrets.` any
 - **Gated on `DAILY_LIVE`** (reading above): while it is not `true`, no scheduled check runs, by design.
 - **Scheduler stall and the 60-day pause** stay as in the harness notes: the watchdog is a schedule too.
 
+## Morning check (issue O8) 🆕
+
+Runs at 06:57 IST, started by the Cloudflare Worker (`scheduler/README.md`), because GitHub starts its own schedules hours late. `watchdog.yml` is unchanged and stays as the late backup.
+
+### `python -m pipeline.morning --now <ts> --data <dir> --site <base-url> --gaps <file>`
+
+- `--now`, `--data`, `--site` as for the watchdog (a timestamp without an offset, or a site that is not `https://` or `file://`, is a usage error, exit 2). "Today" is the IST date of `--now`.
+- `--gaps`: a text file with one `YYYY-MM-DD` a line; blank lines and `#` comments are ignored; any other line is an error (exit 2). In the repo: `config/known-gaps.txt`.
+- **Edition:** live means what the watchdog means by it (`<site>/editions/<today>.json` is JSON whose `edition_date` is today). It is checked at any clock time and whether or not a run folder exists.
+- **Data:** for every date from `FIRST_EDITION` (2026-12-19) to yesterday that is not in `--gaps`, `<data>/editions/<date>.v<n>.json` (n >= 1) and a folder `<data>/runs/<date>/v<n>/` must both exist. A date missing either is lost. Today is never judged here.
+- **Output:** exactly one line on stdout. `ok <today>` (exit 0); else exit 1 with the problems joined by `"; "`, edition first: `edition-not-live <today>`, `data-lost <date>, <date>` (ascending).
+
+### `node app/scripts/live-check.mjs <base-url>`
+
+Opens the app in Playwright WebKit with an iPhone profile, zone Asia/Kolkata, and the page clock set to 07:01 IST today (the app shows no card before 07:00). A try passes when `[data-testid="card"]` is visible with a non-empty `[data-testid="card-headline"]` within 15 s. Each try uses a fresh browser context. Two tries at most: exit 0 and `app-opens` on the first pass, exit 1 and `app-wont-open: <reason>` after two failures. `PW_BROWSER=chromium` uses Chromium. No base URL is a usage error, exit 2.
+
+### `.github/workflows/morning.yml`
+
+- **Trigger:** `workflow_dispatch` only, no inputs. Top-level `permissions: contents: read`; no `environment:`, no `concurrency:`; `ubuntu-latest`; actions pinned to the SHAs `watchdog.yml` and `daily.yml` use; `persist-credentials: false`; no `${{ }}` inside a `run:`.
+- **`check`** (main only, and only when `vars.DAILY_LIVE == 'true'`; 5 minutes): probes and checks out `data` as `watchdog.yml` does (a missing branch is an empty folder), runs `pipeline.morning`, writes `line` and `code` to the job outputs and the summary, and fails when the code is not 0. No secret. Job output `live` is `true` when the line holds no `edition-not-live`.
+- **`browser`** (`needs: check`; runs when `check` ran, whatever its result, and `live` is `true`; 10 minutes): `npm ci` in `app/`, installs WebKit, runs `live-check.mjs` against `https://newspaper-6e7.pages.dev`. No secret.
+- **`ping`** (`needs: [check, browser]`, `if: always()` on main; 5 minutes): one `curl` step with `HEALTHCHECK_URL` in its `env:`, up to 3 tries, response and URL never printed. No checkout, no npm, no Python. It runs when `check` failed and when `DAILY_LIVE` is off, because the ping means "the morning check ran", not "the edition is fine". An unset secret prints a `::warning::` and passes.
+
+### `digest.yml` and `ops/digest_cli.py`
+
+`digest.yml` gains `workflow_dispatch` with no inputs and keeps its late schedule as a backup. Before building, `digest_cli.main()` lists the digest issue's comments since 00:00 IST today (`issues/<n>/comments?since=<UTC ISO time>`); if one was created today (IST) by `github-actions[bot]`, it posts nothing, prints `Digest already posted today; nothing posted.` and returns 0.
+
 ## Scoring eval (E1a) 🆕
 
 🆕 Issue E1a (TDD §12 "Model evals"; docs/decisions.md 11 Dec: the holdout is 61 of the 122 labels, only ids in `pipeline/eval/heldout/split.json`, `labels.jsonl` whole; and his card of 11 Dec: he tags the excluded ids, every bar holds on every rep, the held-out half is the gate). Modules, each docstring the unit contract: `pipeline/eval/scoring.py` (the runner, metrics, result file, exit codes), `pipeline/eval/pages.py` (blurbs fetched at run time), `pipeline/eval/bars.py` (the bars file), `pipeline/eval/__main__.py` (the CLI). Eval kind: code only. CI runs it only offline, on synthetic labels with recorded replies; the live eval runs only through `dev-run.yml` with the test key, started by the owner (G10).

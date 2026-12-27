@@ -1,0 +1,2 @@
+# Dates with no edition on the data branch that are known and accepted (issue O8), one YYYY-MM-DD a line.
+# The morning check reports any other missing date since 2026-12-19 as lost data.

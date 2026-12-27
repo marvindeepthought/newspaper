@@ -42,6 +42,15 @@ Exports:
 - `[triggers]` `crons = ["37 23 * * *", "37 0 * * *"]`. Cloudflare crons are UTC: 23:37 UTC is 05:07 IST the next day, and 00:37 UTC is 06:07 IST.
 - No `account_id`, no token and nothing secret-looking. `GH_TOKEN` is a Worker secret that only Kirushanth sets.
 
+## Morning start (issue O8) 🆕
+
+A third cron, `27 1 * * *` (06:57 IST), starts the morning check and the digest instead of the edition. It replaces the "same request for both crons" rule above only for this cron.
+
+- `[triggers]` `crons = ["37 23 * * *", "37 0 * * *", "27 1 * * *"]`.
+- `dispatchRequests(cron, env)`: pure, no I/O. For `27 1 * * *` it returns two `{ url, init }` items, in this order: `morning.yml`, then `digest.yml`, at `https://api.github.com/repos/marvindeepthought/newspaper/actions/workflows/<file>/dispatches`, same method and headers as `dispatchRequest(env)`, body exactly `{"ref":"main"}`. For any other cron it returns `[dispatchRequest(env)]`.
+- `scheduled` sends every item for `controller.cron`, each tried even when another fails or its `fetch` throws, and settles after all of them. If any did not answer 204 it rejects with one `Error` naming each failed workflow file and its status (or `network error`), never the body or the token.
+- A missing `GH_TOKEN` rejects before any call, as before.
+
 ## Setup (Kirushanth, one step at a time)
 
 1. **Make the GitHub token.** GitHub, Settings, Developer settings, Personal access tokens, Fine-grained tokens, Generate new token.
