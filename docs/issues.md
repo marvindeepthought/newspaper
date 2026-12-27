@@ -358,6 +358,15 @@ Criterion 35's run-missing part is built in P9 as a script; O3 only wires it to 
 - Post-merge check: one owner-started run completes and uploads `cost.jsonl`.
 **Depends on:** H5, P8. **Eval type:** code only. **Needs you:** `approved-by-owner`; every later run is your dispatch (G10).
 
+### O6 Cron Worker for the 5:07 edition 🆕
+(Kirushanth's card, 19 Dec, "Cloudflare Worker cron (free)": "A tiny Worker on your Cloudflare account calls daily.yml at 5:07 and 6:07 IST. New GitHub token (Actions only, this repo) as a Worker secret. Agents write it; you deploy, step by step.")
+**Goal:** start `daily.yml` on time, since GitHub's schedule ran it 3 to 15 hours late on 14 to 19 Dec. Contract: `scheduler/README.md`.
+**Acceptance criteria:**
+- Unit: `node --test 'scheduler/*.test.mjs'` passes; the Worker dispatches `daily.yml` (`mode: run`, `main`) at 05:07 and 06:07 IST.
+- Check: the token is fine-grained, this repo only, Actions read and write, held only as the Worker secret `GH_TOKEN`.
+- Live: the edition is live by 7:00 IST on two mornings in a row with the Worker deployed.
+**Depends on:** O2. **Eval type:** code + live. **Needs you:** make the token, deploy the Worker and set the secret (README steps).
+
 ## Wave 3: evals
 
 ### R1 Record real model replies
