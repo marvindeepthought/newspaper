@@ -183,7 +183,7 @@ function expectReport(url: URL, want: { screen: string; online?: "yes" | "no"; d
 const sum = (lines: string[]) => lines.reduce((n, l) => n + Number(/^- (\d+) x /.exec(l)?.[1] ?? 0), 0);
 
 /** Exactly one report_problem_tap row, with exactly these fields. */
-async function expectOneTap(page: Page, fields: { screen: string; error_count: number }): Promise<Row> {
+async function expectOneTap(page: Page, fields: { screen: string; error_count: number | null }): Promise<Row> {
   await expect.poll(async () => (await named(page, "report_problem_tap")).length, { message: "the tap is stored" }).toBeGreaterThan(0);
   await page.clock.runFor(2_000);
   const taps = await named(page, "report_problem_tap");
@@ -252,15 +252,17 @@ test("A8-2 the Stats empty state lists the errors too", async ({ page, context }
   await expectErrorList(page, SIGNATURES);
 });
 
-test("A8-3 the link shows on Stats, and in its empty state", async ({ page, context }) => {
+test("A8-3 the link shows in the Stats empty state", async ({ page, context }) => {
   await watchOutside(context);
   await openAt(page, `${DATE}T06:30:00+05:30`, { [DATE]: edition() });
   await openStats(page);
   await expect(page.getByTestId("stats-empty")).toBeVisible();
   await expectLinkShown(page);
-  await page.clock.setFixedTime(new Date(AT_0730));
-  await page.reload();
-  await expect(page.getByTestId("card")).toBeVisible();
+});
+
+test("A8-3 the link shows on Stats with an edition loaded", async ({ page, context }) => {
+  await watchOutside(context);
+  await openDeck(page);
   await openStats(page);
   await expect(page.getByTestId("stats-empty")).toHaveCount(0);
   await expectLinkShown(page);
@@ -330,13 +332,14 @@ test("A8-3 no link while Loading, only on Stats", async ({ page, context }) => {
 
 test("A8-3 no link on Offline, only on Stats", async ({ page, context }) => {
   await watchOutside(context);
-  await openAt(page, `${DATE}T06:30:00+05:30`, {});
-  await expect(state(page)).toHaveAttribute("data-state", "before_7");
-  await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
-  await context.setOffline(true);
+  // One fresh load, no reload: the phone reads as offline and the edition can't be fetched.
+  await setStandalone(page, true);
+  await setClock(page, AT_0730);
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "onLine", { configurable: true, get: () => false });
+  });
   await page.route("**/editions/**", (route) => route.abort("internetdisconnected"));
-  await page.clock.setFixedTime(new Date(AT_0730));
-  await page.reload();
+  await page.goto("/");
   await expect(state(page)).toHaveAttribute("data-state", "offline");
   await expectNoLink(page);
   await expectLinkOnStats(page);
@@ -382,6 +385,87 @@ test("A8-3 A8-4 with no errors: the last line says none and error_count is 0", a
   await expect(link(page)).toBeVisible();
   expect(expectReport(await tapLink(page, outside), { screen: "stats" })).toEqual(["Errors in the last 7 days: none"]);
   await expectOneTap(page, { screen: "stats", error_count: 0 });
+});
+
+/** Makes every open of the database fail. Call before the app loads. */
+async function breakDatabase(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    IDBFactory.prototype.open = () => {
+      throw new DOMException("Broken by the test", "UnknownError");
+    };
+  });
+}
+
+/**
+ * Makes every read of the events store fail in a read-only transaction. Writes still work, with the install id
+ * they read in their own transaction. Call before the app loads; mendEventReads ends it.
+ */
+async function breakEventReads(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __eventReadsBroken: boolean };
+    w.__eventReadsBroken = true;
+    for (const proto of [IDBObjectStore.prototype, IDBIndex.prototype]) {
+      const methods = proto as unknown as Record<string, (...args: unknown[]) => unknown>;
+      for (const name of ["get", "getAll", "getKey", "getAllKeys", "getAllRecords", "count", "openCursor", "openKeyCursor"]) {
+        const real = methods[name];
+        if (!real) continue;
+        methods[name] = function (this: IDBObjectStore | IDBIndex, ...args: unknown[]) {
+          const store = "objectStore" in this ? this.objectStore : this;
+          if (w.__eventReadsBroken && store.name === "events" && store.transaction.mode === "readonly")
+            throw new DOMException("Broken by the test", "UnknownError");
+          return real.apply(this, args);
+        };
+      }
+    }
+  });
+}
+async function mendEventReads(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    (window as unknown as { __eventReadsBroken: boolean }).__eventReadsBroken = false;
+  });
+}
+
+/** Stats with unknown errors: the link, and neither the list nor "None.", also after a while. */
+async function expectErrorsUnknown(page: Page): Promise<void> {
+  await expectLinkShown(page);
+  await page.clock.runFor(2_000);
+  await expect(page.getByTestId("stats-errors-empty")).toHaveCount(0);
+  await expect(page.getByTestId("stats-errors")).toHaveCount(0);
+  await expect(page.getByTestId("stats-error")).toHaveCount(0);
+}
+const UNKNOWN = ["Errors in the last 7 days: unknown"];
+
+test("A8-3 when the database can't be opened, the address from Error says the errors are unknown", async ({ page, context }) => {
+  const outside = await watchOutside(context);
+  await breakDatabase(page);
+  await openAt(page, AT_0730, { [DATE]: edition() });
+  await expect(state(page)).toHaveAttribute("data-state", "error");
+  await expectLinkShown(page);
+  await page.clock.runFor(2_000);
+  expect(expectReport(await tapLink(page, outside), { screen: "error" })).toEqual(UNKNOWN);
+});
+
+test("A8-2 A8-3 when the database can't be opened, Stats shows no list and no None., and its address says unknown", async ({ page, context }) => {
+  const outside = await watchOutside(context);
+  await breakDatabase(page);
+  await openAt(page, AT_0730, { [DATE]: edition() });
+  await expect(state(page)).toHaveAttribute("data-state", "error");
+  await openStats(page);
+  await expectErrorsUnknown(page);
+  expect(expectReport(await tapLink(page, outside), { screen: "stats" })).toEqual(UNKNOWN);
+});
+
+test("A8-2 A8-3 A8-4 when stored events can't be read, Stats and the address say unknown and error_count is null", async ({ page, context }) => {
+  const outside = await watchOutside(context);
+  await seedEvents(page, ERRORS);
+  await breakEventReads(page);
+  await openAt(page, `${DATE}T06:30:00+05:30`, {});
+  await openStats(page);
+  await expectErrorsUnknown(page);
+  expect(expectReport(await tapLink(page, outside), { screen: "stats" })).toEqual(UNKNOWN);
+  await page.clock.runFor(2_000);
+  await mendEventReads(page);
+  await expectOneTap(page, { screen: "stats", error_count: null });
 });
 
 test("A8-3 A8-4 more than 10 signatures: 10 lines and the rest counted; error_count sums them all", async ({ page, context }) => {

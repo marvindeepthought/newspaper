@@ -255,6 +255,21 @@ describe("A8-3 reportUrl", () => {
     );
   });
 
+  it.each(["stats", "error", "delayed"] as const)("A8-3 errors that could not be read (null) are unknown, not none, on %s", (screen) => {
+    expect(body({ errors: null, screen })).toBe(
+      [
+        "What happened:",
+        "",
+        "",
+        "App version: 0.0.0+905ddc2f3a1b",
+        "Edition date: 2026-12-11",
+        `Screen: ${screen}`,
+        "Online: yes",
+        "Errors in the last 7 days: unknown",
+      ].join("\n"),
+    );
+  });
+
   const groups = (n: number): ErrorGroup[] =>
     Array.from({ length: n }, (_, i) => ({ signature: `load: ${"abcdefghijklmnop"[i]} failed`, count: 20 - i }));
   const listed = (n: number) => groups(n).map((g) => `- ${g.count} x ${g.signature}`);
