@@ -68,6 +68,18 @@ pipeline/README.md CLI, Run folder, Alert output). This is the contract P8's tes
   written anywhere (no `summary.txt` in `v<n>/`, no `v<n+1>/`). A missing `score.jsonl`,
   `summary.jsonl` or full-text artifact is not an error: that stage then sends or fetches what it
   needs. Once `v<n+1>/` exists, any later failure writes its `summary.txt` there, never in `v<n>/`.
+
+🆕 O7 (backup stories; pipeline/README.md, "Backup stories (issue O7)"; pipeline/promote.py):
+
+- Select also writes `state/reserves.json` (`selection.reserves`), before `state/select.json`; once
+  `state/select.json` exists both are reused, and a missing `state/reserves.json` means no reserves.
+- Right after summarise, as part of that stage, `promote.run` refills the edition toward 20 from the
+  reserves; validate and publish get the surviving kept stories plus the promoted reserves. A
+  `CostCapError` during promotion ends promotion only (promote.py), so the run publishes what is
+  done; a cost cap before promotion is still exit 2.
+- `--rerun` copies `state/reserves.json` with `state/select.json`, and
+  `artifacts/<date>/v<n>/reserve_full_text.json` with `full_text.json`; `promote` log rows are never
+  copied (promotion runs again and logs again).
 """
 from __future__ import annotations
 
@@ -82,7 +94,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
 
-from pipeline import health, stages
+from pipeline import health, promote, selection, stages
 from pipeline.fetch import edition_date
 from pipeline.health import EXIT_SOURCE_DOWN as EXIT_SOURCE_DOWN  # P9; re-exported
 from pipeline.health import EXIT_THIN as EXIT_THIN  # P9: published with 1 to THIN_BELOW - 1 stories
@@ -95,6 +107,7 @@ from pipeline.models import (
     FullTextOutput,
     Model,
     PublishOutput,
+    ReserveOutput,
     RunContext,
     SelectOutput,
     ValidateOutput,
@@ -127,6 +140,9 @@ REUSED_FILES: Mapping[str, tuple[str, ...]] = {
 }
 STATE_STAGES = ("fetch", "cluster", "select")  # final once written; required in v<n>/ when reused
 FULL_TEXT_FILE = "full_text.json"  # in the run's artifact folder
+RESERVE_FULL_TEXT_FILE = promote.RESERVE_FULL_TEXT_FILE  # 🆕 O7: copied with full_text.json
+# 🆕 O7: copied with state/select.json when it exists; a pre-O7 v<n> has none (no reserves, not an error)
+RESERVES_FILE = "state/reserves.json"
 _VERSION_NAME = re.compile(r"v([1-9][0-9]*)")  # a run folder's name: v1, v2, ... (never v0 or v01)
 _DATE_NAME = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")  # a date folder's name: <runs>/<YYYY-MM-DD>/
 
@@ -254,11 +270,17 @@ def run_stages(ctx: RunContext, kill_after: str | None = None, heldout: HeldoutC
     scores = stages.score(ctx, clusters)  # score.jsonl is its resume state: a restart scores only what is left
     _checkpoint("score", kill_after)
     state = _state_path(ctx, "select")
+    reserves_state = _state_path(ctx, "reserves")
     if state.exists():
         selected = SelectOutput.model_validate_json(state.read_text(encoding="utf-8"))
         log.info("select: reusing %s", state)
+        # 🆕 O7: a pre-O7 run (or a v<n> copied from one) has no reserves file: no reserves.
+        reserves = (ReserveOutput.model_validate_json(reserves_state.read_text(encoding="utf-8"))
+                    if reserves_state.exists() else ReserveOutput(reserves=[]))
     else:
         selected = stages.select(ctx, clusters, scores)
+        reserves = selection.reserves(clusters, scores)
+        _write_state(ctx, "reserves", reserves)  # before select.json, so select.json implies it
         _write_state(ctx, "select", selected)
     _checkpoint("select", kill_after)
     bodies = _full_text(ctx, selected, clusters)
@@ -266,6 +288,8 @@ def run_stages(ctx: RunContext, kill_after: str | None = None, heldout: HeldoutC
     thin = stages.thin_check(ctx, selected, bodies)
     _checkpoint("thin_check", kill_after)
     summaries = stages.summarise(ctx, selected, bodies, thin)  # summary.jsonl is its resume state
+    # 🆕 O7: promotion is part of summarise; from here `selected` is the published set.
+    selected, summaries = promote.run(ctx, selected, reserves, clusters, bodies, summaries)
     _checkpoint("summarise", kill_after)
     validated = stages.validate(ctx, selected, summaries)
     _checkpoint("validate", kill_after)
@@ -380,7 +404,8 @@ def copy_reused(rerun: Rerun, artifacts_root: Path) -> None:
     (module docstring, "`--rerun`"): each REUSED_FILES path that exists, byte for byte; the
     `log.jsonl` rows (in order, unchanged) whose `stage` is a reused STATE_STAGES stage; and, when
     full_text is reused, `artifacts_root/v<n>/FULL_TEXT_FILE` to `artifacts_root/v<n+1>/` if it
-    exists. `artifacts_root` is `ARTIFACTS/<date>` (the edition date from `--now`). Never copies
+    exists. 🆕 O7: `RESERVES_FILE` with select, and `RESERVE_FULL_TEXT_FILE` with full_text, each
+    when it exists. `artifacts_root` is `ARTIFACTS/<date>` (the edition date from `--now`). Never copies
     `cost.jsonl`, `summary.txt`, `edition.json` or anything else. Never writes in `rerun.previous`."""
     previous, out_dir = rerun.previous, rerun.out_dir
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -391,6 +416,10 @@ def copy_reused(rerun: Rerun, artifacts_root: Path) -> None:
                 dst = out_dir / rel
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(src, dst)
+    if "select" in rerun.reused and (previous / RESERVES_FILE).is_file():
+        dst = out_dir / RESERVES_FILE
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(previous / RESERVES_FILE, dst)
     log_stages = {name for name in rerun.reused if name in STATE_STAGES}
     log_src = previous / "log.jsonl"
     if log_stages and log_src.is_file():
@@ -400,11 +429,12 @@ def copy_reused(rerun: Rerun, artifacts_root: Path) -> None:
             (out_dir / "log.jsonl").write_text("".join(row if row.endswith("\n") else row + "\n" for row in kept),
                                                encoding="utf-8")
     if "full_text" in rerun.reused:
-        src = artifacts_root / previous.name / FULL_TEXT_FILE
-        if src.is_file():
-            dst = artifacts_root / out_dir.name / FULL_TEXT_FILE
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(src, dst)
+        for name in (FULL_TEXT_FILE, RESERVE_FULL_TEXT_FILE):
+            src = artifacts_root / previous.name / name
+            if src.is_file():
+                dst = artifacts_root / out_dir.name / name
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(src, dst)
 
 
 def _log_stage(line: str) -> object:

@@ -24,7 +24,9 @@ How it works (this is the contract the tests are written from):
   has more words than that source's RSS text; otherwise the RSS text is used (a paywall
   teaser, or an extraction miss).
 - **Cap.** At most `MAX_PAGES` (20) page attempts a run, online or offline; robots.txt requests
-  don't count. A story past the cap uses its RSS text with no request.
+  don't count. A story past the cap uses its RSS text with no request. 🆕 O7: reserves tried by
+  promotion (pipeline/promote.py) have their own `Pages` and so their own cap of 20, so a run
+  attempts at most 40 pages (a TDD section 6 reading pending the owner's OK).
 - **Output.** `FullTextOutput`, one `Body` per selected story in selected order: `sources` one
   `SourceText` per `Selected.sources` entry in the same order; `text` their texts joined by a
   blank line; `from_rss` true when every source is RSS text.
@@ -220,8 +222,9 @@ def _rss_texts(story: Selected, items: Iterable[FeedItem]) -> list[str]:
     return out
 
 
-class _Pages:
-    """The page attempts of one run: at most MAX_PAGES, robots.txt checked online."""
+class Pages:
+    """The page attempts of one run: at most MAX_PAGES, robots.txt checked online. 🆕 O7: promotion
+    makes its own `Pages` for the reserves, so they have their own cap of MAX_PAGES (README)."""
 
     def __init__(self, ctx: RunContext, get: Getter | None) -> None:
         self.ctx = ctx
@@ -281,10 +284,12 @@ def _body(story: Selected, rss: list[str], page_text: str | None) -> Body:
                 from_rss=all(p.from_rss for p in parts), sources=parts)
 
 
-def run(ctx: RunContext, selected: SelectOutput, clusters: ClusterOutput, get: Getter | None = None) -> FullTextOutput:
-    """Full text for each selected story (see the module docstring)."""
+def run(ctx: RunContext, selected: SelectOutput, clusters: ClusterOutput, get: Getter | None = None,
+        *, pages: Pages | None = None) -> FullTextOutput:
+    """Full text for each selected story (see the module docstring). 🆕 O7: `pages` shares one page
+    budget across calls (promotion's reserve cap); by default each call has its own."""
     by_id = {c.id: c for c in clusters.clusters}
-    pages = _Pages(ctx, get)
+    pages = pages if pages is not None else Pages(ctx, get)
     bodies = []
     fetched = 0
     for story in selected.stories:

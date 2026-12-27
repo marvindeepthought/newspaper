@@ -30,6 +30,13 @@ How it works (this is the contract the tests are written from):
   "reason"}`, where `reason` is the model's one-line reason from its Score.
 - **State.** The runner (`pipeline/run.py`) writes the output to `state/select.json`; once it
   exists a restart reuses it and does not select again.
+- 🆕 **Reserves** (issue O7; pipeline/README.md, "Backup stories (issue O7)"). `reserves(clusters,
+  scores)` makes the same decisions with no log line and returns `ReserveOutput`: up to
+  `MAX_RESERVES` (20) eligible clusters scoring at or above `THRESHOLD` that the walk did not keep
+  (`cap`, `topic_cap` or `sports_cap`), in rank order, each as `to_selected` makes it. The runner
+  writes them to `state/reserves.json` with `state/select.json`. `rank_key` gives a `Selected`'s
+  place in that rank order from its cluster, so promotion can put a promoted reserve in its rank
+  place in the edition.
 """
 from __future__ import annotations
 
@@ -45,6 +52,7 @@ from pipeline.models import (
     Cluster,
     ClusterOutput,
     FeedItem,
+    ReserveOutput,
     RunContext,
     Score,
     ScoreOutput,
@@ -62,6 +70,7 @@ SPORTS_CAP = 2
 TOPIC_CAP = 6
 MAX_STORIES = 20
 FLOOR = 5
+MAX_RESERVES = 20  # 🆕 O7
 
 DECISIONS = ("kept", "update", "excluded", "threshold", "no_new_fact", "sports_cap", "topic_cap", "cap")
 KEPT = ("kept", "update")
@@ -162,20 +171,46 @@ def _rows(candidates: Sequence[Candidate], decisions: Mapping[str, str]) -> list
              "reason": c.score.reason} for c in ranked]
 
 
-def run(ctx: RunContext, clusters: ClusterOutput, scores: ScoreOutput) -> SelectOutput:
-    """Select the edition's stories (see the module docstring)."""
+def _candidates(clusters: ClusterOutput, scores: ScoreOutput, warn: bool = True) -> list[Candidate]:
     by_id = {c.id: c for c in clusters.clusters}
     candidates: list[Candidate] = []
     seen: set[str] = set()
     for s in scores.scores:
         if s.cluster_id not in by_id or s.cluster_id in seen:
-            log.warning("select: ignoring a score for %s (unknown or repeated cluster)", s.cluster_id)
+            if warn:
+                log.warning("select: ignoring a score for %s (unknown or repeated cluster)", s.cluster_id)
             continue
         seen.add(s.cluster_id)
         candidates.append(Candidate(by_id[s.cluster_id], s))
     unscored = len(by_id) - len(seen)
-    if unscored:
+    if unscored and warn:
         log.info("select: %d clusters have no score (dropped by score) and are not considered", unscored)
+    return candidates
+
+
+def reserves(clusters: ClusterOutput, scores: ScoreOutput) -> ReserveOutput:
+    """🆕 O7: the eligible clusters at or above the threshold that select did not keep, in rank
+    order, at most MAX_RESERVES (module docstring, "Reserves"). Logs nothing."""
+    candidates = _candidates(clusters, scores, warn=False)
+    _, decisions = decide(candidates)
+    ranked = sorted((c for c in candidates if ineligible(c.score) is None), key=order_key)
+    out = [to_selected(c) for c in ranked
+           if c.score.score >= THRESHOLD and decisions[c.cluster.id] in ("cap", "topic_cap", "sports_cap")]
+    return ReserveOutput(reserves=out[:MAX_RESERVES])
+
+
+def rank_key(story: Selected, cluster: Cluster | None) -> tuple[int, int, float, str]:
+    """🆕 O7: `order_key` for a `Selected`, from its cluster (score, source count, newest item,
+    cluster id). Without its cluster only the score and cluster id count."""
+    if cluster is None:
+        return (-story.score, 0, 0.0, story.cluster_id)
+    return (-story.score, -len({i.source for i in cluster.items}),
+            -max(i.published_at for i in cluster.items).timestamp(), cluster.id)
+
+
+def run(ctx: RunContext, clusters: ClusterOutput, scores: ScoreOutput) -> SelectOutput:
+    """Select the edition's stories (see the module docstring)."""
+    candidates = _candidates(clusters, scores)
     kept, decisions = decide(candidates)
     rows = _rows(candidates, decisions)
     if rows:
