@@ -482,3 +482,4 @@
 - 🆕 **The browser check is WebKit on Linux with an iPhone profile,** not Safari on his phone, and always a first visit: a fault only in an installed app's stored data or old service worker isn't seen. It uses the site's real edition and logs events only in its own throwaway browser.
 - 🆕 **`HEALTHCHECK_URL` is a repo secret,** so a workflow on any branch could read it. Someone holding it could only send false "it ran" pings.
 - 🆕 **The digest's once-a-day rule has a race:** two runs starting in the same few seconds could both post. The Worker and GitHub's schedule are hours apart in practice.
+- 🆕 **A missed 06:57 digest can hide a few hours of merges.** The digest lists the 24 hours before it starts. If one day's posts at 06:57 and the next day only GitHub's late run posts (11:00, say), merges made between 06:57 and 11:00 on the first day are never listed. The PRs themselves are unaffected.

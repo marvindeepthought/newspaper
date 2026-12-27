@@ -350,6 +350,7 @@ Approving this page approves four secrets, one access rule and the hosts below; 
 | `ANTHROPIC_API_KEY_DEV` | the test key, workspace `newspaper-dev`, $5 a month limit | `dev-run.yml` only | you, guided |
 | `CLOUDFLARE_API_TOKEN` | Pages Edit only | `daily.yml`, `deploy-app.yml`, `preview.yml` (non-production branch only) | you, guided |
 | `CLOUDFLARE_ACCOUNT_ID` | not secret, kept with the token | same | you |
+| 🆕 `HEALTHCHECK_URL` | the ping address of the outside heartbeat (O8, his card 27 Dec) | the `ping` job of `morning.yml` only | you, guided |
 
 **Access rule:** the GitHub access agents use must not include the Workflows permission, so only you can change workflow files \[guess that the agents' GitHub app can be set this way; checked at repo setup, with a fallback of a CI check that fails on any workflow change you haven't labelled\].
 
@@ -364,6 +365,7 @@ Approving this page approves four secrets, one access rule and the hosts below; 
 | `api.anthropic.com` | model calls |
 | `api.cloudflare.com` | deploys |
 | `github.com` | checkout and commits |
+| 🆕 `hc-ping.com` | the outside heartbeat, one ping a morning with no content (O8, his card 27 Dec) |
 | 🆕 `api.github.com` | O5, approved by the owner's card (11 Dec): `python -m pipeline.devcost fetch` lists `dev-run.yml` runs and their `dev-cost-*` artifacts and asks for each artifact's zip, read only, with the job's own `GITHUB_TOKEN` (`actions: read`), in `dev-run.yml` and (once O2 wires it) `daily.yml` |
 | 🆕 GitHub's artifact storage (the signed `Location` GitHub answers a zip download with; today Azure Blob Storage, `*.blob.core.windows.net`) | O5, approved by the same card: the one redirect `devcost` follows to download a cost artifact, https only and without the token |
 | `pypi.org`, `files.pythonhosted.org`, `registry.npmjs.org` | installing locked packages at build time; 🆕 the deploy also fetches the pinned wrangler (`npx wrangler@<version>`) from `registry.npmjs.org` at deploy time |

@@ -9,7 +9,7 @@ This README is the interface contract for O6. Tests: `scheduler/*.test.mjs`, run
 | File | What it is |
 | --- | --- |
 | `worker.js` | The Worker, an ES module |
-| `wrangler.toml` | Worker name, entry point and the two cron triggers |
+| `wrangler.toml` | Worker name, entry point and the 🆕 three cron triggers |
 | `*.test.mjs` | Tests (`node:test`); `fetch` is stubbed, no network |
 
 ## `worker.js`
@@ -39,7 +39,7 @@ Exports:
 - `name = "newspaper-cron"`
 - `main = "worker.js"`
 - `compatibility_date = "YYYY-MM-DD"` (a fixed date)
-- `[triggers]` `crons = ["37 23 * * *", "37 0 * * *"]`. Cloudflare crons are UTC: 23:37 UTC is 05:07 IST the next day, and 00:37 UTC is 06:07 IST.
+- `[triggers]` `crons = ["37 23 * * *", "37 0 * * *", "27 1 * * *"]`. Cloudflare crons are UTC: 23:37 UTC is 05:07 IST the next day, 00:37 UTC is 06:07 IST, and 🆕 01:27 UTC is 06:57 IST ("Morning start" below).
 - No `account_id`, no token and nothing secret-looking. `GH_TOKEN` is a Worker secret that only Kirushanth sets.
 
 ## Morning start (issue O8) 🆕
@@ -59,9 +59,9 @@ A third cron, `27 1 * * *` (06:57 IST), starts the morning check and the digest 
    - Repository permissions: **Actions: Read and write**. Nothing else (GitHub adds Metadata: read-only by itself).
    - Generate, and copy the token. It is shown once. Don't paste it anywhere else.
 2. **Log wrangler in.** In a terminal, from the `scheduler/` folder of a checkout of `main`: `npx wrangler@4.173.1 login` (a browser window opens for the Cloudflare account).
-3. **Deploy.** `npx wrangler@4.173.1 deploy`. It prints the two cron schedules. (Or, in the dashboard: Workers & Pages, Create, a Worker named `newspaper-cron`, paste `worker.js`, then add the two cron triggers under Settings, Trigger events.)
+3. **Deploy.** `npx wrangler@4.173.1 deploy`. It prints the 🆕 three cron schedules. (Or, in the dashboard: Workers & Pages, Create, a Worker named `newspaper-cron`, paste `worker.js`, then add the 🆕 three cron triggers under Settings, Trigger events.)
 4. **Set the token.** `npx wrangler@4.173.1 secret put GH_TOKEN`, and paste the token at the prompt. (Dashboard: the Worker's Settings, Variables and secrets, add a **Secret** named `GH_TOKEN`.)
-5. **Check the next cron.** Dashboard: Workers & Pages, `newspaper-cron`, Settings, Trigger events lists both crons. After 05:07 IST, the Worker's logs (or its cron events) show the invocation as success or error, and the repo's Actions tab shows a `daily.yml` run started by `workflow_dispatch`.
+5. **Check the next cron.** Dashboard: Workers & Pages, `newspaper-cron`, Settings, Trigger events lists all 🆕 three crons. After 05:07 IST, the Worker's logs (or its cron events) show the invocation as success or error, and the repo's Actions tab shows a `daily.yml` run started by `workflow_dispatch`.
 
 Don't test it by calling the Worker's scheduled handler by hand: every invocation starts a real `run` that spends the live key.
 
