@@ -50,7 +50,8 @@ This is the contract P8b's tests are written from; the build follows it as writt
   would accept):
   - `editions/<date>.v<n>.json`
   - `runs/feed-health.json`
-  - `runs/<date>/v<n>/state/fetch.json`, `state/cluster.json`, `state/select.json`
+  - `runs/<date>/v<n>/state/fetch.json`, `state/cluster.json`, `state/select.json`, 🆕
+    `state/reserves.json` (O7: select's reserves, the same shape as select's stories; new only)
   - `runs/<date>/v<n>/score.jsonl`, `summary.jsonl`, `log.jsonl`, `cost.jsonl`
   - `runs/<date>/v<n>/edition.json`, `runs/<date>/v<n>/summary.txt`
   Nothing else: in particular anything under `artifacts/` and any file named `full_text.json`
@@ -73,7 +74,9 @@ This is the contract P8b's tests are written from; the build follows it as writt
     changed `editions/<date>.v<n>.json`. For each, `<artifacts>/<date>/v<n>/full_text.json` is read
     (when it exists; a missing one adds no windows and layer 3 decides) and parsed as
     `pipeline.models.FullTextOutput`; a file that doesn't parse, or is a symlink, or is over
-    `MAX_FILE_BYTES`, raises `ArticleTextFound` (it can't be checked, so it fails closed).
+    `MAX_FILE_BYTES`, raises `ArticleTextFound` (it can't be checked, so it fails closed). 🆕 O7:
+    `<artifacts>/<date>/v<n>/reserve_full_text.json` (promoted reserves' bodies), when it exists, is
+    read the same way and adds its windows too; a missing one adds none.
   - **Page windows**: every run of `WINDOW_WORDS` (20) consecutive words in the text of every
     `Body.sources[]` entry with `from_rss` false, across all runs touched. Words are the result of
     `str.split()` (whitespace normalisation only: runs of any Unicode whitespace become one break;
@@ -215,6 +218,7 @@ PUSH_RETRIES = 3  # TDD section 10: 3 retries on push, so at most 4 pushes
 WINDOW_WORDS = 20  # a verbatim run this long from a fetched page is article text (choice)
 MAX_FILE_BYTES = 5 * 1024 * 1024  # per committed file, and per full_text.json read (choice)
 FULL_TEXT_FILE = "full_text.json"  # in <artifacts>/<date>/v<n>/ (pipeline/run.py)
+RESERVE_FULL_TEXT_FILE = "reserve_full_text.json"  # 🆕 O7: reserves' bodies, beside it (pipeline/promote.py)
 
 # ASCII 0-9 only, never `\d`: `\d` also matches other Unicode digits and `int()` reads them, so
 # `v1\u0660` would pass as a v10 run (reviewer, PR 107).
@@ -224,7 +228,7 @@ _VERSION = r"(?P<version>[1-9][0-9]*)"
 ALLOWED: tuple[re.Pattern[str], ...] = (
     re.compile(rf"editions/{_DATE}\.v{_VERSION}\.json"),
     re.compile(r"runs/feed-health\.json"),
-    re.compile(rf"runs/{_DATE}/v{_VERSION}/state/(?:fetch|cluster|select)\.json"),
+    re.compile(rf"runs/{_DATE}/v{_VERSION}/state/(?:fetch|cluster|select|reserves)\.json"),
     re.compile(rf"runs/{_DATE}/v{_VERSION}/(?:score|summary|log|cost)\.jsonl"),
     re.compile(rf"runs/{_DATE}/v{_VERSION}/(?:edition\.json|summary\.txt)"),
 )
@@ -604,6 +608,20 @@ def _sourced_windows(
             except ValueError:
                 raise ArticleTextFound(f"artifact {label}: doesn't parse as FullTextOutput") from None
             for body in full.bodies:
+                for source in body.sources:
+                    if source.from_rss:
+                        rss |= _windows_of(source.text)
+                    else:
+                        for w in _windows_of(source.text):
+                            page.setdefault(w, f"{source.name} ({source.url})")
+        reserve_label = f"{run_date}/v{n}/{RESERVE_FULL_TEXT_FILE}"
+        reserve_raw = _read_capped(artifacts / run_date / f"v{n}" / RESERVE_FULL_TEXT_FILE, f"artifact {reserve_label}")
+        if reserve_raw is not None:  # 🆕 O7: promoted reserves' pages are checked like the kept stories'
+            try:
+                reserve_full = FullTextOutput.model_validate_json(reserve_raw)
+            except ValueError:
+                raise ArticleTextFound(f"artifact {reserve_label}: doesn't parse as FullTextOutput") from None
+            for body in reserve_full.bodies:
                 for source in body.sources:
                     if source.from_rss:
                         rss |= _windows_of(source.text)
