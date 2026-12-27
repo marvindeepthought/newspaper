@@ -194,7 +194,7 @@ The app logs raw events to the phone and derives every number from them, so a de
 | `install_hint_shown` / `install_hint_dismissed` | none | Lifecycle |
 | 🆕 `storage_persist` | granted | Lifecycle |
 | `client_error` | where, message | Quality |
-| 🆕 `report_problem_tap` | screen (stats, error, delayed), error\_count | Quality |
+| 🆕 `report_problem_tap` | screen (stats, error, delayed), error\_count (null when unknown) | Quality |
 
 There are no settings in v1, so there is no `setting_change` event. The AI group lives in the run log: score, kept or dropped, reason, tokens and cost per call.
 

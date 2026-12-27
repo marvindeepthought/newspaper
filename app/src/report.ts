@@ -16,7 +16,8 @@ export interface ReportDetails {
   editionDate: string;
   screen: ReportScreen;
   online: boolean;
-  errors: readonly ErrorGroup[];
+  /** Null when the stored errors are unknown. */
+  errors: readonly ErrorGroup[] | null;
 }
 
 const NEW_ISSUE_URL = "https://github.com/marvindeepthought/newspaper/issues/new";

@@ -120,7 +120,7 @@ Field names and value sets are `EventFields` in `app/src/events.ts`; positions a
 4. Each remaining run of digits becomes `<n>`.
 5. White space runs become one space, trimmed.
 
-The whole signature is at most 120 characters. `where` is one of the app's own fixed names and is kept as it is. So two errors that differ only in a number, id or address share a signature, and no quoted story text, link or install id gets into one.
+The whole signature is at most 120 characters. `where` is one of the app's own fixed names and is kept as it is. So two errors that differ only in a number, id or address share a signature. Quotes nested inside quotes of the same kind are not handled (docs/known-limits.md).
 
 **Recent errors.** `recentErrors(events, now)` groups the `client_error` events with `ts` from 7 x 24 hours before `now` up to `now` (both ends included) by signature: `[{ signature, count }]`, most frequent first, ties by signature A to Z. Pure.
 
@@ -141,13 +141,13 @@ Errors in the last 7 days:
 - 3 x load: Failed to fetch
 ```
 
-With no errors the last line is `Errors in the last 7 days: none` and no list follows. At most the 10 first groups are listed; with more, a last line reads `- and <n> more signatures`. The whole address is at most 6,000 characters: groups are left off the end of the list (and counted in that last line) until it fits. `Online` is `yes` or `no`. In a signature, backslashes, backticks, `@`, `#`, `<`, `>`, `[`, `]`, `*` and `_` are escaped with a backslash in the body, so GitHub never reads one as a mention, link or tag (`<n>` is written `\<n\>`).
+With no errors the last line is `Errors in the last 7 days: none` and no list follows. When the stored errors could not be read, or have not been read yet (`errors: null`), it is `Errors in the last 7 days: unknown`, so a broken event store never reads as "no errors". At most the 10 first groups are listed; with more, a last line reads `- and <n> more signatures`. The whole address is at most 6,000 characters: groups are left off the end of the list (and counted in that last line) until it fits. `Online` is `yes` or `no`. In a signature, backslashes, backticks, `@`, `#`, `<`, `>`, `[`, `]`, `*` and `_` are escaped with a backslash in the body, so GitHub never reads one as a mention, link or tag (`<n>` is written `\<n\>`).
 
 **On screen.** `getByRole("link", { name: "Report a problem" })` on Stats (its empty state included) and under the Error and Delayed text, outside `edition-state`; never on the deck, Saved, Loading, Before 7 AM or Offline. `target="_blank"`, `rel="noopener noreferrer"`. Next to it, `report-note` reads `Opens a public GitHub issue you can edit before you submit.` The address holds the values at the moment of the tap. `Edition date` is the deck's loaded edition date, or today's IST date when none is loaded. The app itself sends nothing: no request leaves it until the tap, and the tap only opens the address, which hands those lines to GitHub; the issue exists only once he submits it there. A pull-down on the Error and Delayed screens still retries, and a tap on the link is never a pull.
 
-**Event.** Each tap logs one `report_problem_tap` {screen, error_count}; `error_count` is the sum of all groups' counts.
+**Event.** Each tap logs one `report_problem_tap` {screen, error_count}; `error_count` is the sum of all groups' counts, or null when they are unknown.
 
-**Stats list.** Under the heading `Errors in the last 7 days`, `stats-errors` holds one `stats-error` per group, in order, with `stats-error-signature` and `stats-error-count` (the number). With none, `stats-errors-empty` reads `None.` It shows in the Stats empty state too.
+**Stats list.** Under the heading `Errors in the last 7 days`, `stats-errors` holds one `stats-error` per group, in order, with `stats-error-signature` and `stats-error-count` (the number). With none, `stats-errors-empty` reads `None.`; while they are unknown neither element shows. The list shows in the Stats empty state too.
 
 ## Unit API (Vitest may import these)
 

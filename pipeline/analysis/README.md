@@ -9,7 +9,7 @@ Reads the app's export files and computes the PRD section 8.3 and 8.4 measures. 
 An export file is JSON Lines: one event per line, oldest first, exactly as the app's Export writes it (`app/tests/README.md`, Events):
 
 ```json
-{"event_id": "<uuid>", "install_id": "<uuid>", "app_version": "0.0.0", "edition_date": "2026-12-11" | null,
+{"event_id": "<uuid>", "install_id": "<uuid>", "app_version": "0.0.0+905ddc2f3a1b", "edition_date": "2026-12-11" | null,
  "device_time": "...", "time_zone": "Asia/Kolkata", "online": true, "standalone": false, "theme": "light",
  "name": "card_shown", "ts": 1796959200000, "fields": { ... }}
 ```
