@@ -464,6 +464,7 @@
 - 🆕 **The Worker's token can start any workflow in this repo** (Kirushanth's card, 19 Dec, "Cloudflare Worker cron (free)"). A fine-grained token with Actions read and write cannot be limited to one workflow, so whoever holds it (anyone with access to his Cloudflare account) could start `dev-run.yml`, which spends the dev key; the dev-run run and month caps still apply. The Worker itself only ever dispatches `daily.yml` with `mode: run`. Revoking the token on GitHub stops it at once.
 - 🆕 **The Worker tests are not in CI yet.** `node --test 'scheduler/*.test.mjs'` runs locally only; adding it to CI needs a `.github/` change and his `approved-by-owner` label.
 - 🆕 **A failed cron shows only in the Cloudflare dashboard.** A 401 (expired token) or other non-204 fails the Worker's cron invocation, which nobody is emailed about; the watchdog at 6:11 IST still emails him when the edition is missing, and GitHub's own (late) schedule stays as a backup.
+
 ## Backup stories (`pipeline/promote.py`), added by O7 🆕
 
 - 🆕 **The page cap is read as 20 a run for kept stories plus up to 20 for reserves** (pipeline/README.md, "Backup stories (issue O7)"). TDD §6 says "at most 20 pages a run"; this reading lets a run request up to 40 pages. Kirushanth approved it on his card of 27 Dec ("Yes, 40 pages; publish and alert"); the Locked line of that date supersedes TDD §6 here.
