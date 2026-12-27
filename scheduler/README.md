@@ -67,7 +67,7 @@ Don't test it by calling the Worker's scheduled handler by hand: every invocatio
 
 ## Threat note
 
-- The token can start **any** workflow in this repo, not only `daily.yml`, including `dev-run.yml`, which spends the dev key. The Worker only ever calls `daily.yml` with `mode: run`; the dev-run budget caps (run and month caps in the meter) still apply to anything started with it.
+- The token can start **any** workflow in this repo, not only `daily.yml`, including `dev-run.yml`, which spends the dev key. The Worker only ever calls `daily.yml` with `mode: run`, `morning.yml` and `digest.yml`; the dev-run budget caps (run and month caps in the meter) still apply to anything started with it.
 - The token sits as a Cloudflare secret: anyone with access to his Cloudflare account could use it. It can be revoked any time from GitHub's token page, which stops the Worker at once.
 - The Worker never logs the token, and its errors carry only the HTTP status.
 

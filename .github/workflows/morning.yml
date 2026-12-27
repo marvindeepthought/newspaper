@@ -1,0 +1,154 @@
+# Issue O8 (contract: pipeline/README.md, "Morning check (issue O8)"). Started at 06:57 IST by the
+# Cloudflare Worker, because GitHub starts its own schedules hours late; watchdog.yml stays as the late
+# backup. A failing check fails the run, so GitHub emails the owner.
+#
+# The ping means "the morning check ran", not "the edition is fine", so it goes out whatever the checks
+# say and even while DAILY_LIVE is off. No ping by 07:20 IST and Healthchecks.io, outside GitHub and
+# Cloudflare, emails him. Its job runs no repo or npm code, because it holds the only secret here.
+name: morning
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main' && vars.DAILY_LIVE == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      line: ${{ steps.check.outputs.line }}
+      code: ${{ steps.check.outputs.code }}
+      live: ${{ steps.check.outputs.live }}
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        with:
+          persist-credentials: false
+      # git exits 2 when the head is missing; any other failure fails the job (and so emails).
+      - name: Probe for the data branch
+        id: data
+        run: |
+          set +e
+          git ls-remote --exit-code --heads origin data > /dev/null
+          code=$?
+          set -e
+          case "$code" in
+            0) echo "present=true" >> "$GITHUB_OUTPUT" ;;
+            2)
+              echo "present=false" >> "$GITHUB_OUTPUT"
+              echo "::notice::no data branch: the check runs on an empty folder"
+              ;;
+            *)
+              echo "::error::git ls-remote exited $code while probing for the data branch"
+              exit "$code"
+              ;;
+          esac
+      - name: Check out the data branch (read only)
+        if: steps.data.outputs.present == 'true'
+        uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        with:
+          ref: data
+          path: data
+          fetch-depth: 1
+          persist-credentials: false
+      # No cache: a restored cache is state this job did not build, and the job decides an alert.
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+      - run: pip install --require-hashes -r requirements-ci.txt
+      # A missing data branch is an empty folder: the script then reports the lost days.
+      - name: Check
+        id: check
+        env:
+          SITE: https://newspaper-6e7.pages.dev
+          PRESENT: ${{ steps.data.outputs.present }}
+        run: |
+          if [ "$PRESENT" = "true" ]; then
+            DATA=data
+          else
+            DATA="$RUNNER_TEMP/no-data"
+            mkdir -p "$DATA"
+          fi
+          NOW=$(TZ=Asia/Kolkata date --iso-8601=seconds)
+          code=0
+          python -m pipeline.morning --now "$NOW" --data "$DATA" --site "$SITE" --gaps config/known-gaps.txt > "$RUNNER_TEMP/morning.out" || code=$?
+          line=$(head -n 1 "$RUNNER_TEMP/morning.out")
+          # No line means the script never judged the edition, so it isn't known to be live.
+          case "$line" in
+            ""|*edition-not-live*) live=false ;;
+            *) live=true ;;
+          esac
+          echo "line=$line" >> "$GITHUB_OUTPUT"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "live=$live" >> "$GITHUB_OUTPUT"
+          echo "morning check exited $code: $line"
+      # The page GitHub's failure email links to.
+      - name: Summary
+        if: always()
+        env:
+          LINE: ${{ steps.check.outputs.line }}
+        run: |
+          echo "morning check: ${LINE:-no result}" >> "$GITHUB_STEP_SUMMARY"
+      - name: Result
+        if: always()
+        env:
+          CODE: ${{ steps.check.outputs.code }}
+          LINE: ${{ steps.check.outputs.line }}
+        run: |
+          if [ "$CODE" = "0" ]; then exit 0; fi
+          echo "::error::${LINE:-no result: the check did not run}"
+          exit 1
+
+  browser:
+    needs: check
+    if: always() && github.ref == 'refs/heads/main' && needs.check.result != 'skipped' && needs.check.outputs.live == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+      - name: Install the app's packages and WebKit
+        working-directory: app
+        run: |
+          npm ci
+          npx playwright install --with-deps webkit
+      - name: Open the live app
+        working-directory: app
+        env:
+          SITE: https://newspaper-6e7.pages.dev
+        run: |
+          code=0
+          node scripts/live-check.mjs "$SITE" > "$RUNNER_TEMP/live.out" || code=$?
+          line=$(tail -n 1 "$RUNNER_TEMP/live.out")
+          echo "browser check: ${line:-no result}" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$code" != "0" ]; then
+            echo "::error::${line:-the browser check did not run}"
+            exit 1
+          fi
+
+  ping:
+    needs: [check, browser]
+    if: always() && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Tell Healthchecks.io the morning check ran
+        env:
+          HEALTHCHECK_URL: ${{ secrets.HEALTHCHECK_URL }}
+        run: |
+          if [ -z "$HEALTHCHECK_URL" ]; then
+            echo "::warning::HEALTHCHECK_URL is not set: no heartbeat was sent"
+            exit 0
+          fi
+          for try in 1 2 3; do
+            if curl -fsS -m 10 -o /dev/null "$HEALTHCHECK_URL" 2> /dev/null; then
+              echo "heartbeat sent"
+              exit 0
+            fi
+            echo "heartbeat try $try failed"
+          done
+          echo "::error::the heartbeat could not be sent"
+          exit 1

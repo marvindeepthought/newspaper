@@ -438,23 +438,23 @@ Runs at 06:57 IST, started by the Cloudflare Worker (`scheduler/README.md`), bec
 - `--now`, `--data`, `--site` as for the watchdog (a timestamp without an offset, or a site that is not `https://` or `file://`, is a usage error, exit 2). "Today" is the IST date of `--now`.
 - `--gaps`: a text file with one `YYYY-MM-DD` a line; blank lines and `#` comments are ignored; any other line is an error (exit 2). In the repo: `config/known-gaps.txt`.
 - **Edition:** live means what the watchdog means by it (`<site>/editions/<today>.json` is JSON whose `edition_date` is today). It is checked at any clock time and whether or not a run folder exists.
-- **Data:** for every date from `FIRST_EDITION` (2026-12-19) to yesterday that is not in `--gaps`, `<data>/editions/<date>.v<n>.json` (n >= 1) and a folder `<data>/runs/<date>/v<n>/` must both exist. A date missing either is lost. Today is never judged here.
+- **Data:** for every date from `FIRST_EDITION` (2026-12-19) to yesterday that is not in `--gaps`, `<data>/editions/<date>.v<n>.json` (n >= 1) and a folder `<data>/runs/<date>/v<n>/` must both exist (their version numbers are not compared). A date missing either is lost. Today is never judged here.
 - **Output:** exactly one line on stdout. `ok <today>` (exit 0); else exit 1 with the problems joined by `"; "`, edition first: `edition-not-live <today>`, `data-lost <date>, <date>` (ascending).
 
 ### `node app/scripts/live-check.mjs <base-url>`
 
-Opens the app in Playwright WebKit with an iPhone profile, zone Asia/Kolkata, and the page clock set to 07:01 IST today (the app shows no card before 07:00). A try passes when `[data-testid="card"]` is visible with a non-empty `[data-testid="card-headline"]` within 15 s. Each try uses a fresh browser context. Two tries at most: exit 0 and `app-opens` on the first pass, exit 1 and `app-wont-open: <reason>` after two failures. `PW_BROWSER=chromium` uses Chromium. No base URL is a usage error, exit 2.
+Opens the app in Playwright WebKit with an iPhone profile, zone Asia/Kolkata, and the page clock set to 07:01 IST today (the app shows no card before 07:00). A try passes when `[data-testid="card"]` is visible with a non-empty `[data-testid="card-headline"]` within 15 s. Each try uses a fresh browser context. Two tries at most: exit 0 and `app-opens` on the first pass, exit 1 and `app-wont-open: <reason>` after two failures. `PW_BROWSER=chromium` uses Chromium, from `PW_CHROMIUM_PATH` when set. The result line goes to stdout, the tries to stderr. No base URL is a usage error, exit 2.
 
 ### `.github/workflows/morning.yml`
 
 - **Trigger:** `workflow_dispatch` only, no inputs. Top-level `permissions: contents: read`; no `environment:`, no `concurrency:`; `ubuntu-latest`; actions pinned to the SHAs `watchdog.yml` and `daily.yml` use; `persist-credentials: false`; no `${{ }}` inside a `run:`.
-- **`check`** (main only, and only when `vars.DAILY_LIVE == 'true'`; 5 minutes): probes and checks out `data` as `watchdog.yml` does (a missing branch is an empty folder), runs `pipeline.morning`, writes `line` and `code` to the job outputs and the summary, and fails when the code is not 0. No secret. Job output `live` is `true` when the line holds no `edition-not-live`.
+- **`check`** (main only, and only when `vars.DAILY_LIVE == 'true'`; 5 minutes): probes and checks out `data` as `watchdog.yml` does (a missing branch is an empty folder), runs `pipeline.morning`, writes `line` and `code` to the job outputs and the summary, and fails when the code is not 0. No secret. Job output `live` is `true` when there is a line and it holds no `edition-not-live`; with no line it is `false`.
 - **`browser`** (`needs: check`; runs when `check` ran, whatever its result, and `live` is `true`; 10 minutes): `npm ci` in `app/`, installs WebKit, runs `live-check.mjs` against `https://newspaper-6e7.pages.dev`. No secret.
-- **`ping`** (`needs: [check, browser]`, `if: always()` on main; 5 minutes): one `curl` step with `HEALTHCHECK_URL` in its `env:`, up to 3 tries, response and URL never printed. No checkout, no npm, no Python. It runs when `check` failed and when `DAILY_LIVE` is off, because the ping means "the morning check ran", not "the edition is fine". An unset secret prints a `::warning::` and passes.
+- **`ping`** (`needs: [check, browser]`, `if: always()` on main; 5 minutes): one `curl` step with `HEALTHCHECK_URL` in its `env:`, up to 3 tries, response and URL never printed. No checkout, no npm, no Python. It runs when `check` failed and when `DAILY_LIVE` is off, because the ping means "the morning check ran", not "the edition is fine". An unset secret prints a `::warning::` and passes; three failed tries fail the job.
 
 ### `digest.yml` and `ops/digest_cli.py`
 
-`digest.yml` gains `workflow_dispatch` with no inputs and keeps its late schedule as a backup. Before building, `digest_cli.main()` lists the digest issue's comments since 00:00 IST today (`issues/<n>/comments?since=<UTC ISO time>`); if one was created today (IST) by `github-actions[bot]`, it posts nothing, prints `Digest already posted today; nothing posted.` and returns 0.
+`digest.yml` gains `workflow_dispatch` with no inputs and keeps its late schedule as a backup. Before building, `digest_cli.main()` lists the digest issue's comments since 00:00 IST today (`issues/<n>/comments?since=<UTC ISO time>`); if one was created today (IST) by `github-actions[bot]`, it posts nothing, prints `Digest already posted today; nothing posted.` and returns 0. If the comments can't be read it posts anyway: a second digest is better than none.
 
 ## Scoring eval (E1a) 🆕
 
