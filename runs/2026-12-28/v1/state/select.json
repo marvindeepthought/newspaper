@@ -1,0 +1,312 @@
+{
+  "stories": [
+    {
+      "cluster_id": "e5d7bc75562ca29a",
+      "story_id": "e5d7bc75562ca29a",
+      "topic": "World",
+      "score": 9,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/israeli-military-says-it-struck-senior-hezbollah-member/article71860237.ece"
+        },
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/cmn44xd9ndxzo?at_medium=RSS&at_campaign=rss"
+        },
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/world/israel-kills-hezbollah-military-chief-as-mideast-tensions-flare-11798413328465.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "a4671626fd60c544",
+      "story_id": "a4671626fd60c544",
+      "topic": "World",
+      "score": 8,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/bangladesh-tightens-border-security-amid-tensions-over-hasinas-planned-return/article71861318.ece"
+        },
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/world/sheikh-hasinas-return-ousted-bangladesh-pm-likely-reached-kolkata-says-awami-league-leader-what-we-know-so-far-11798362967732.html"
+        },
+        {
+          "name": "The Hindu (national)",
+          "url": "https://www.thehindu.com/news/national/west-bengal/west-bengal-government-to-provide-security-to-sheikh-hasina-till-border-says-cm-adhikari/article71861582.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "87d91bf287f7309b",
+      "story_id": "87d91bf287f7309b",
+      "topic": "World",
+      "score": 8,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/serbia-votes-in-presidential-election-in-the-wake-of-deadly-factory-blasts/article71861466.ece"
+        },
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/cw2447qzr0vro?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "74cc02e2dab8d6d4",
+      "story_id": "74cc02e2dab8d6d4",
+      "topic": "Science",
+      "score": 8,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/videos/cm700qxlwqylo?at_medium=RSS&at_campaign=rss"
+        },
+        {
+          "name": "BBC Science",
+          "url": "https://www.bbc.co.uk/news/videos/cmx22pryr93yo?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "3cb6bc356067c133",
+      "story_id": "3cb6bc356067c133",
+      "topic": "World",
+      "score": 8,
+      "is_update": true,
+      "new_fact": "Cuba's president says he will not surrender to US aggression, and the US president says nobody knows whether military action would change Cuba's leadership.",
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/cuban-president-says-will-not-surrender-in-face-of-us-aggression-reports/article71861215.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "797604f189541611",
+      "story_id": "797604f189541611",
+      "topic": "Sports",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC Football",
+          "url": "https://www.bbc.co.uk/sport/football/articles/cwm221j3nvvjo?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "dd746ebf8b20c3fb",
+      "story_id": "dd746ebf8b20c3fb",
+      "topic": "World",
+      "score": 7,
+      "is_update": true,
+      "new_fact": "A group of Caribbean nations offered to mediate between the US and Cuba.",
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/a-group-of-caribbean-nations-offers-to-mediate-as-tensions-between-us-cuba-escalate/article71862885.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "a95a7d459be16566",
+      "story_id": "a95a7d459be16566",
+      "topic": "Economy",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/china-completes-us-trade-barrier-probes-holds-back-findings/article71862736.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "62f5e9de71642203",
+      "story_id": "62f5e9de71642203",
+      "topic": "Sports",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC Cricket",
+          "url": "https://www.bbc.co.uk/sport/cricket/articles/cm4ggxdxr5rpo?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "c889de364679afc6",
+      "story_id": "c889de364679afc6",
+      "topic": "World",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/israel-launches-wave-of-strikes-on-eastern-lebanon-in-escalating-attacks-on-hezbollah/article71862594.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "546cdb78ca107490",
+      "story_id": "546cdb78ca107490",
+      "topic": "Science",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/india/india-completes-deep-dive-trials-of-six-tonne-indigenous-underwater-drone-in-arabian-sea-what-are-its-capabilities-11798376383762.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "ee0503ca38554df4",
+      "story_id": "ee0503ca38554df4",
+      "topic": "India",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/india/srinagar-sees-heaviest-single-day-snowfall-in-over-a-decade-all-flights-cancelled-highway-shut-7-dead-11798365236304.html"
+        },
+        {
+          "name": "The Hindu (national)",
+          "url": "https://www.thehindu.com/news/national/jammu-and-kashmir/srinagar-snowfall-highest-in-20-years-flight-disruptions-safety/article71861258.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "23c396ec492fef05",
+      "story_id": "23c396ec492fef05",
+      "topic": "India",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (national)",
+          "url": "https://www.thehindu.com/news/national/tamil-nadu/what-does-tamil-nadu-governments-declaration-of-drought-mean-to-farmers-and-other-sections-of-society-explained/article71861665.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "e31dbf1504d9b986",
+      "story_id": "e31dbf1504d9b986",
+      "topic": "India",
+      "score": 5,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (national)",
+          "url": "https://www.thehindu.com/news/national/uttar-pradesh/up-sends-proposals-to-centre-for-strengthening-regulation-and-tracking-of-codeine-based-cough-syrups-ndps-drugs/article71862486.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "05c6676df8dfc2ca",
+      "story_id": "05c6676df8dfc2ca",
+      "topic": "India",
+      "score": 5,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (national)",
+          "url": "https://www.thehindu.com/news/national/congress-gfp-and-rgp-finalise-alliance-for-goa-polls/article71862922.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "e00fed7fa5a84bb6",
+      "story_id": "e00fed7fa5a84bb6",
+      "topic": "Business",
+      "score": 5,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/world/how-chinas-lab-grown-gems-boom-is-putting-pressure-on-surat-what-lies-ahead-for-indias-natural-diamond-trade-11798393526814.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "2e8ceace36e67c6e",
+      "story_id": "2e8ceace36e67c6e",
+      "topic": "Business",
+      "score": 5,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/india/new-icai-rules-from-jan-1-2027-who-needs-peer-review-certificate-before-accepting-audit-assignments-11798392216953.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "7ae19db860857ce0",
+      "story_id": "7ae19db860857ce0",
+      "topic": "India",
+      "score": 5,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/india/pune-water-cuts-pmc-announces-alternate-day-supply-from-dec-30-strict-rules-10-000-fine-for-wastage-11798388177226.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "37d11a4c1bb866a0",
+      "story_id": "37d11a4c1bb866a0",
+      "topic": "India",
+      "score": 5,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/india/himachal-snowfall-183-roads-blocked-4-lakh-vehicles-enter-why-has-police-put-7-districts-on-alert-11798388026209.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "e93e86224c8e2162",
+      "story_id": "e93e86224c8e2162",
+      "topic": "Tech",
+      "score": 5,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/india/why-cant-whatsapp-users-share-mappls-locations-directly-mapmyindia-seeks-centres-intervention-11798349836662.html"
+        }
+      ]
+    }
+  ]
+}

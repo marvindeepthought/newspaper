@@ -1,0 +1,292 @@
+{
+  "reserves": [
+    {
+      "cluster_id": "8a917ba738f55c9a",
+      "story_id": "8a917ba738f55c9a",
+      "topic": "World",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/iran-says-it-will-continue-nuclear-activities-stronger-than-before/article71862352.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "a46f259a91dbbc20",
+      "story_id": "a46f259a91dbbc20",
+      "topic": "World",
+      "score": 7,
+      "is_update": true,
+      "new_fact": "At least 22 US tanker aircraft were reported landing in Florida.",
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/us-news/warship-spotted-off-cuba-tanker-planes-land-in-florida-is-us-preparing-for-military-action-against-the-island-nation-11798335016933.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "d53c1c3c0e0ceda6",
+      "story_id": "d53c1c3c0e0ceda6",
+      "topic": "Sports",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC Cricket",
+          "url": "https://www.bbc.co.uk/sport/cricket/scorecard/e-237267?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "12182dd51082e4bc",
+      "story_id": "12182dd51082e4bc",
+      "topic": "World",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/videos/cqvgge7yl0x4o?at_medium=RSS&at_campaign=rss"
+        },
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/israels-latest-anti-government-protest-turns-violent-as-new-leader-warns-against-incitement/article71860346.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "375cfbb9baf941fc",
+      "story_id": "375cfbb9baf941fc",
+      "topic": "World",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/cq788x74yjz2o?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "d466dca6c1d3f9a6",
+      "story_id": "d466dca6c1d3f9a6",
+      "topic": "World",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/several-killed-in-saudi-strike-in-yemen-december-27-2026/article71863132.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "41015fa9df05910b",
+      "story_id": "41015fa9df05910b",
+      "topic": "Sports",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC Football",
+          "url": "https://www.bbc.co.uk/sport/football/videos/cqg778zl7rg4o?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "6e630b34d3ad313a",
+      "story_id": "6e630b34d3ad313a",
+      "topic": "World",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/russian-attacks-kill-10-in-ukraine-as-european-nations-report-drone-crashes-and-incursions/article71861804.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "ecf1e93b7990a54f",
+      "story_id": "ecf1e93b7990a54f",
+      "topic": "World",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/cw5yy4l24873o?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "09a446d85d89c583",
+      "story_id": "09a446d85d89c583",
+      "topic": "World",
+      "score": 6,
+      "is_update": true,
+      "new_fact": "Israel's military assassinated Hezbollah's top military commander in an air strike south of Beirut, prompting a funeral procession.",
+      "sources": [
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/videos/cmjrr8nyyrjyo?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "1924e87a220f2bc6",
+      "story_id": "1924e87a220f2bc6",
+      "topic": "World",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/iraq-appoints-new-military-commanders-amid-rising-tensions-with-iran-backed-militia/article71862664.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "ccbe651f76a7fbad",
+      "story_id": "ccbe651f76a7fbad",
+      "topic": "World",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/maldives-reverses-christmas-ban-after-us-backlash/article71862328.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "a6549e36bd7d869f",
+      "story_id": "a6549e36bd7d869f",
+      "topic": "World",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/cmrllk3glgp1o?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "e03bdcae9b8f85ca",
+      "story_id": "e03bdcae9b8f85ca",
+      "topic": "Sports",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC Cricket",
+          "url": "https://www.bbc.co.uk/sport/cricket/articles/cqlyy553xed5o?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "240a8405289d2407",
+      "story_id": "240a8405289d2407",
+      "topic": "World",
+      "score": 6,
+      "is_update": true,
+      "new_fact": "Beirut flights are resuming after street protests had halted air travel.",
+      "sources": [
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/c6y44ped40gzo?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "603e366348662e13",
+      "story_id": "603e366348662e13",
+      "topic": "World",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/pakistan-acted-as-backchannel-between-us-taliban-in-case-of-missing-afghan-american/article71861460.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "0466639abe2e8dad",
+      "story_id": "0466639abe2e8dad",
+      "topic": "World",
+      "score": 5,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/us-news/noreaster-on-the-east-coast-series-of-pacific-storms-on-the-west-force-americans-to-gear-up-for-holiday-travel-chaos-11798334531918.html"
+        },
+        {
+          "name": "BBC Science",
+          "url": "https://www.bbc.co.uk/news/articles/c3x22jev7rpqo?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "b6c5d2e4beb4eb20",
+      "story_id": "b6c5d2e4beb4eb20",
+      "topic": "Sports",
+      "score": 5,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC Football",
+          "url": "https://www.bbc.co.uk/sport/football/articles/cr744enppxeeo?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "c9eafba582df212e",
+      "story_id": "c9eafba582df212e",
+      "topic": "World",
+      "score": 5,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/world/brazil-extradites-alleged-russian-spy-as-soccer-star-returns-11798405796510.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "931c148d64052712",
+      "story_id": "931c148d64052712",
+      "topic": "World",
+      "score": 5,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/trump-seeks-to-ban-remittances-from-us-to-somalia/article71862882.ece"
+        }
+      ]
+    }
+  ]
+}
