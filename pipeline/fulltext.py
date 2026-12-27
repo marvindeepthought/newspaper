@@ -26,7 +26,7 @@ How it works (this is the contract the tests are written from):
 - **Cap.** At most `MAX_PAGES` (20) page attempts a run, online or offline; robots.txt requests
   don't count. A story past the cap uses its RSS text with no request. 🆕 O7: reserves tried by
   promotion (pipeline/promote.py) have their own `Pages` and so their own cap of 20, so a run
-  attempts at most 40 pages (a TDD section 6 reading pending the owner's OK).
+  attempts at most 40 pages (approved on the owner's card, 27 Dec; Locked line in docs/decisions.md).
 - **Output.** `FullTextOutput`, one `Body` per selected story in selected order: `sources` one
   `SourceText` per `Selected.sources` entry in the same order; `text` their texts joined by a
   blank line; `from_rss` true when every source is RSS text.
