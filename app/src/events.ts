@@ -130,6 +130,15 @@ function readContext(): Pick<EventContext, "online" | "standalone" | "theme"> {
   };
 }
 
+type StoredListener = (name: EventName) => void;
+const storedListeners = new Set<StoredListener>();
+
+/** Calls `listener` after each event is stored; returns the unsubscribe. */
+export function onEventStored(listener: StoredListener): () => void {
+  storedListeners.add(listener);
+  return () => void storedListeners.delete(listener);
+}
+
 /** Adds the PRD 8.2 context and appends one row to the events store. Resolves with the stored row. */
 export async function logEvent<N extends EventName>(name: N, fields: EventFields[N]): Promise<EventRecord<N>> {
   const now = new Date();
@@ -154,6 +163,7 @@ export async function logEvent<N extends EventName>(name: N, fields: EventFields
   await tx.store.add(row as EventRecord);
   await tx.done;
   pendingInstallId = null;
+  for (const listener of storedListeners) listener(name);
   return row;
 }
 

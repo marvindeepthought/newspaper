@@ -116,7 +116,7 @@ Field names and value sets are `EventFields` in `app/src/events.ts`; positions a
 
 1. URLs (`http://`, `https://` or `www.`, up to white space, a quote, `)`, `]`, `<` or `>`) become `<url>`.
 2. UUIDs, and hex runs of 8 or more characters that hold both a digit and a letter, become `<id>`.
-3. Quoted text becomes `<text>`, quotes included: always inside double quotes (straight or curly) and backticks; inside single quotes (straight or curly) unless it is a plain identifier (letters, digits, `_`, `$`, `.`, at most 40 characters), which stays, because browsers name properties that way. A quote that never closes cleans to the end of the message. An apostrophe right after a letter or digit (`can't`) doesn't open a quote.
+3. Quoted text becomes `<text>`, quotes included: always inside double quotes (straight or curly) and backticks; inside single quotes (straight or curly) unless it is a plain identifier (letters, digits, `_`, `$`, `.`, at most 40 characters), which stays, because browsers name properties that way. A quote that never closes cleans to the end of the message. An apostrophe right after a letter or digit (`can't`) doesn't open a quote, and one right before a letter or digit (`'India's long day'`) doesn't close one.
 4. Each remaining run of digits becomes `<n>`.
 5. White space runs become one space, trimmed.
 

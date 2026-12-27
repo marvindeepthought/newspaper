@@ -11,6 +11,7 @@ import type { Edition } from "./edition";
 import { logEvent, setEventEditionDate, type EditionState, type RetryTrigger, type Screen } from "./events";
 import { InstallHint, shouldShowInstallHint } from "./InstallHint";
 import { loadEdition } from "./load";
+import { StateReportLink } from "./ReportLink";
 import { Saved, screenSeconds } from "./Saved";
 import {
   BEFORE_7_TEXT,
@@ -350,10 +351,17 @@ export function App() {
                 {STATE_TEXT[view.kind]}
               </p>
             )}
+            {(view.kind === "error" || view.kind === "delayed") && <StateReportLink key={view.kind} screen={view.kind} />}
           </section>
         )}
       </div>
-      {screen === "stats" && <StatsScreen onBack={closeScreen} onExported={() => setExports((n) => n + 1)} />}
+      {screen === "stats" && (
+        <StatsScreen
+          editionDate={view.kind === "deck" ? view.edition.edition_date : null}
+          onBack={closeScreen}
+          onExported={() => setExports((n) => n + 1)}
+        />
+      )}
     </main>
   );
 }
