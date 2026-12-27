@@ -351,7 +351,9 @@ export function App() {
                 {STATE_TEXT[view.kind]}
               </p>
             )}
-            {(view.kind === "error" || view.kind === "delayed") && <StateReportLink key={view.kind} screen={view.kind} />}
+            {screen === "deck" && (view.kind === "error" || view.kind === "delayed") && (
+              <StateReportLink key={view.kind} screen={view.kind} />
+            )}
           </section>
         )}
       </div>

@@ -100,6 +100,8 @@ export function recentErrors(events: readonly EventRecord[], now: Date): ErrorGr
 const escapeMarkdown = (text: string): string => text.replace(/[\\`@#<>[\]*_]/g, "\\$&");
 
 function urlListing(d: ReportDetails, listed: number): string {
+  const errors = d.errors ?? [];
+  const summary = d.errors === null ? " unknown" : errors.length === 0 ? " none" : "";
   const lines = [
     "What happened:",
     "",
@@ -108,10 +110,10 @@ function urlListing(d: ReportDetails, listed: number): string {
     `Edition date: ${d.editionDate}`,
     `Screen: ${d.screen}`,
     `Online: ${d.online ? "yes" : "no"}`,
-    `Errors in the last 7 days:${d.errors.length === 0 ? " none" : ""}`,
-    ...d.errors.slice(0, listed).map((e) => `- ${e.count} x ${escapeMarkdown(e.signature)}`),
+    `Errors in the last 7 days:${summary}`,
+    ...errors.slice(0, listed).map((e) => `- ${e.count} x ${escapeMarkdown(e.signature)}`),
   ];
-  const left = d.errors.length - listed;
+  const left = errors.length - listed;
   if (left > 0) lines.push(`- and ${left} more signatures`);
   // URLSearchParams also copes with a character cut in half; %20 because not every reader takes "+" as a space.
   const query = new URLSearchParams({ title: `App problem: ${d.screen} screen`, body: lines.join("\n") });
@@ -120,7 +122,7 @@ function urlListing(d: ReportDetails, listed: number): string {
 
 /** The pre-filled new-issue address on GitHub. */
 export function reportUrl(details: ReportDetails): string {
-  let listed = Math.min(details.errors.length, MAX_LISTED);
+  let listed = Math.min(details.errors?.length ?? 0, MAX_LISTED);
   let url = urlListing(details, listed);
   while (url.length > MAX_URL && listed > 0) {
     listed -= 1;

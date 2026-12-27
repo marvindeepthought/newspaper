@@ -10,9 +10,9 @@ import { istDate } from "./time";
 
 export const REPORT_NOTE_TEXT = "Opens a public GitHub issue you can edit before you submit.";
 
-/** The stored client_error events, kept current while the screen is open. */
-export function useErrorEvents(): EventRecord[] {
-  const [events, setEvents] = useState<EventRecord[]>([]);
+/** The stored client_error events, kept current while the screen is open; null until they are read. */
+export function useErrorEvents(): EventRecord[] | null {
+  const [events, setEvents] = useState<EventRecord[] | null>(null);
   useEffect(() => {
     let live = true;
     const read = () =>
@@ -20,7 +20,7 @@ export function useErrorEvents(): EventRecord[] {
         .then((rows) => {
           if (live) setEvents(rows);
         })
-        // The store itself may be what failed; the link still works without a list.
+        // The store itself may be what failed; the report then says "unknown".
         .catch(() => {});
     read();
     const stop = onEventStored((name) => {
@@ -38,13 +38,13 @@ interface Props {
   screen: ReportScreen;
   /** The deck's loaded edition date, or null when none is loaded. */
   editionDate: string | null;
-  errorEvents: readonly EventRecord[];
+  errorEvents: readonly EventRecord[] | null;
 }
 
 export function ReportLink({ screen, editionDate, errorEvents }: Props) {
   const current = () => {
     const now = new Date();
-    const errors = recentErrors(errorEvents, now);
+    const errors = errorEvents && recentErrors(errorEvents, now);
     const href = reportUrl({
       appVersion: __APP_VERSION__,
       editionDate: editionDate ?? istDate(now),
@@ -52,7 +52,7 @@ export function ReportLink({ screen, editionDate, errorEvents }: Props) {
       online: navigator.onLine !== false,
       errors,
     });
-    return { href, errorCount: errors.reduce((sum, e) => sum + e.count, 0) };
+    return { href, errorCount: errors && errors.reduce((sum, e) => sum + e.count, 0) };
   };
 
   function onClick(e: TargetedMouseEvent<HTMLAnchorElement>) {

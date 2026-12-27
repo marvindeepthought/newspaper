@@ -53,8 +53,10 @@ interface StatsScreenProps {
 
 export function StatsScreen({ editionDate, onBack, onExported }: StatsScreenProps) {
   const errorEvents = useErrorEvents();
-  const errors = recentErrors(errorEvents, new Date());
+  const errors = errorEvents && recentErrors(errorEvents, new Date());
   const [shown, setShown] = useState<StatsDisplay | null>(null);
+  /** The events could not be read: no numbers to show, but "Report a problem" still does. */
+  const [unreadable, setUnreadable] = useState(false);
   const [busy, setBusy] = useState(false);
   const exporting = useRef(false);
   const live = useRef(true);
@@ -66,7 +68,9 @@ export function StatsScreen({ editionDate, onBack, onExported }: StatsScreenProp
 
   useEffect(() => {
     live.current = true;
-    void refresh();
+    refresh().catch(() => {
+      if (live.current) setUnreadable(true);
+    });
     return () => {
       live.current = false;
     };
@@ -137,9 +141,13 @@ export function StatsScreen({ editionDate, onBack, onExported }: StatsScreenProp
           <button type="button" class="export-button" onClick={() => void onExport()} disabled={busy}>
             Export
           </button>
+        </>
+      )}
+      {(shown || unreadable) && (
+        <>
           <section class="stats-problems" aria-labelledby="stats-errors-title">
             <h2 id="stats-errors-title">Errors in the last 7 days</h2>
-            {errors.length === 0 ? (
+            {errors === null ? null : errors.length === 0 ? (
               <p data-testid="stats-errors-empty">None.</p>
             ) : (
               <ul class="stats-errors" data-testid="stats-errors">
