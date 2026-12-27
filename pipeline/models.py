@@ -98,6 +98,14 @@ class SelectOutput(Model):
     stories: list[Selected] = Field(max_length=20)  # ordered by score, highest first
 
 
+class ReserveOutput(Model):
+    """🆕 O7: select's reserves, `state/reserves.json` (pipeline/README.md, "Backup stories (issue O7)"):
+    eligible clusters at or above the threshold that select did not keep, in its rank order, at most
+    20. Each is the same shape as a `state/select.json` story."""
+
+    reserves: list[Selected] = Field(max_length=20)
+
+
 class SourceText(Model):
     """One source's text for a story (P5): its fetched page, or its RSS text."""
 

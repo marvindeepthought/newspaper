@@ -414,6 +414,21 @@ Criterion 35's run-missing part is built in P9 as a script; O3 only wires it to 
 - Check: a measured cost per run, under $1 with room, is written into `docs/cost.md` with a Locked line proposal for the owner.
 **Depends on:** E2, E3. **Eval type:** code + model test set. **Needs you:** dispatches, and the model choice is a card (G6).
 
+### O7 Backup stories fill the edition 🆕
+🆕 Proposed 27 Dec by an agent from the live editions of 19 to 27 Dec (4 to 15 stories a day, one thin day with 4); not yet approved: Kirushanth approves it by merging this PR. Contract: pipeline/README.md, "Backup stories (issue O7)".
+**Goal:** select also ranks up to 20 reserve stories; when thin_check or summarise drop stories, reserves are promoted in rank order, only as needed, to refill the edition toward 20 under the same caps. (PRD §5.2; TDD §6 stages 4 to 7, §7)
+**Acceptance criteria:**
+- Unit (CLI, recorded replies): O7-1 select writes up to 20 reserves to `state/reserves.json`, the eligible clusters at or above the threshold that were not kept, in select's rank order; `state/select.json` and select's log rows are unchanged.
+- Unit (CLI): O7-2 stories dropped by thin_check or summarise are replaced by reserves, in reserve order, up to 20 published.
+- Unit (CLI): O7-3 the published set keeps the topic cap (6), the sports cap (2) and the cap of 20 after promotion.
+- Unit (CLI): O7-4 lazy: no full text, thin check or summarise request for a reserve that isn't needed (dump-requests, cost rows, `reserve_full_text.json`).
+- Unit (CLI): O7-5 one `promote` log row per reserve, `promoted` or `reserve_unused` with its reason, appended, in the existing row schema.
+- Unit (CLI): O7-6 with no usable reserves the edition has fewer stories, as today (thin alert under 5).
+- Unit (CLI): O7-7 a cost-cap stop during promotion ends it and publishes what is done.
+- Unit (CLI): O7-8 a restart after publishing makes no model call; a default `--rerun` and `--rerun --from validate` stay valid and leave v1 alone.
+- Unit (CLI): O7-9 with `--replies`, a reserve with no recorded summarise reply is skipped (`no_recorded_reply`), so real replays and the dry run still pass; every acceptance test passes unchanged.
+**Depends on:** P4 to P8 (merged). **Eval type:** code only (no prompt or model change). **Needs you:** merge (high risk: `pipeline/`); the page cap change (20 primary pages plus up to 20 reserve pages) is a TDD §6 spec reading for his OK.
+
 ## Wave 4: launch
 
 ### L1 Go-live
