@@ -4,6 +4,7 @@
 // Every host but the app's own is answered by a stub, so nothing reaches the network.
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import {
   clearForcedError, forceRenderError, makeEdition, pullDown, readEvents, seedEvents, serveEditions, setClock,
   setStandalone, swipe, tapCard, type EditionResponse,
@@ -27,7 +28,9 @@ const state = (page: Page) => page.getByTestId("edition-state");
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const rows = async (page: Page) => (await readEvents(page)) as Row[];
 const named = async (page: Page, name: string) => (await rows(page)).filter((r) => r.name === name);
-const version = () => execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim().slice(0, 12);
+const pkg = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as { version: string };
+const version = () =>
+  `${pkg.version}+${execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim().slice(0, 12)}`;
 
 /** Answers every request to another host with an empty page, and returns those requests as they come. */
 async function watchOutside(context: BrowserContext): Promise<{ method: string; url: string }[]> {
@@ -52,7 +55,7 @@ function seedRow(n: number, name: string, ts: number, fields: Record<string, unk
   return {
     event_id: `00000000-0000-4000-8000-${n.toString().padStart(12, "0")}`,
     install_id: INSTALL_ID,
-    app_version: "905ddc2f3a1b",
+    app_version: "0.0.0+905ddc2f3a1b",
     edition_date: null,
     device_time: local,
     time_zone: "Asia/Kolkata",

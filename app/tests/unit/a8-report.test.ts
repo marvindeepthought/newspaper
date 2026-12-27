@@ -16,9 +16,15 @@ describe("A8-2 errorSignature", () => {
     ["a URL", "Failed to load https://example.com/story-7?ref=home#top", "Failed to load <url>"],
     ["an http URL mid-message", "GET http://localhost:4173/editions/2026-12-11.json failed", "GET <url> failed"],
     ["two URLs", "https://example.com/a then https://example.org/b", "<url> then <url>"],
+    ["a www. link", "Cannot open www.example.com/story-7?ref=home now", "Cannot open <url> now"],
+    ["a URL ends at )", "at render (https://example.com/a.js:10:5) again", "at render (<url>) again"],
+    ["a URL ends at ]", "see [www.example.com/a] again", "see [<url>] again"],
+    ["a URL ends at < and >", "see <https://example.com/a> or https://example.com/b<br", "see <<url>> or <url><br"],
+    ["a URL ends at a quote", 'src=https://example.com/a"Story seven" now', "src=<url><text> now"],
     // UUIDs and hex runs
     ["a UUID", `No row for ${UUID} found`, "No row for <id> found"],
-    ["a 16-character story id", "Story 0000000000000007 missing", "Story <id> missing"],
+    ["a 16-character id with a digit and a letter", "Story 00000000000000aa missing", "Story <id> missing"],
+    ["a long run of digits alone is a number", "Story 0000000000000007 missing", "Story <n> missing"],
     ["a hex run of exactly 8 with a digit", "chunk abcdef12 missing", "chunk <id> missing"],
     ["a hex run of 7 is not an id", "chunk abcdef1 missing", "chunk abcdef<n> missing"],
     ["a hex run with no digit is a word", "defaced facade deadbeef", "defaced facade deadbeef"],
@@ -28,11 +34,22 @@ describe("A8-2 errorSignature", () => {
     ["backticked story text", "Cannot render `Story seven headline` now", "Cannot render <text> now"],
     ["quoted text that opens the message", "'Story seven headline' is not valid", "<text> is not valid"],
     ["a quoted identifier stays, quotes included", "Cannot read properties of undefined (reading 'headline')", "Cannot read properties of undefined (reading 'headline')"],
-    ["double-quoted and backticked identifiers stay", 'No "$store_a.key" or `db.saved`', 'No "$store_a.key" or `db.saved`'],
-    ["a quoted identifier's digits still become <n>", 'No property "s1"', 'No property "s<n>"'],
-    ["a quoted name of 40 characters stays", `No "${"a".repeat(40)}" key`, `No "${"a".repeat(40)}" key`],
-    ["a quoted name of 41 characters is text", `No "${"a".repeat(41)}" key`, "No <text> key"],
-    ["a hyphen makes it text", 'No "front-page" key', "No <text> key"],
+    ["single-quoted identifiers with $, _ and . stay", "No '$store_a.key' or 'db.saved'", "No '$store_a.key' or 'db.saved'"],
+    ["one plain word in double quotes is text", 'Cannot render "Monsoon" now', "Cannot render <text> now"],
+    ["one plain word in backticks is text", "Cannot render `Monsoon` now", "Cannot render <text> now"],
+    ["a quoted identifier's digits still become <n>", "No property 's1'", "No property 's<n>'"],
+    ["a quoted name of 40 characters stays", `No '${"a".repeat(40)}' key`, `No '${"a".repeat(40)}' key`],
+    ["a quoted name of 41 characters is text", `No '${"a".repeat(41)}' key`, "No <text> key"],
+    ["a hyphen makes it text", "No 'front-page' key", "No <text> key"],
+    ["a single quote after a sign opens a quote", "key='Story seven headline' now", "key=<text> now"],
+    // Curly quotes
+    ["curly double-quoted story text", "Cannot render \u201cStory seven headline\u201d now", "Cannot render <text> now"],
+    ["one plain word in curly double quotes is text", "Cannot render \u201cMonsoon\u201d now", "Cannot render <text> now"],
+    ["curly single-quoted story text", "Cannot render \u2018Story seven headline\u2019 now", "Cannot render <text> now"],
+    ["a curly single-quoted identifier stays", "No \u2018db.saved\u2019 key", "No \u2018db.saved\u2019 key"],
+    ["an unclosed curly double quote", "Unexpected token in \u201cStory seven head", "Unexpected token in <text>"],
+    ["an unclosed curly single quote", "Unexpected token in \u2018Story seven head", "Unexpected token in <text>"],
+    ["a curly apostrophe inside a word is not a quote", "can\u2019t open it, won\u2019t retry", "can\u2019t open it, won\u2019t retry"],
     ["two quoted texts", 'Got "first story text" not "second story text" here', "Got <text> not <text> here"],
     ["a quoted URL is text", 'Bad address "https://example.com/story-7"', "Bad address <text>"],
     ["a quoted UUID is text", `No key "${UUID}" here`, "No key <text> here"],
@@ -43,10 +60,12 @@ describe("A8-2 errorSignature", () => {
     ["an unclosed backtick", "Unexpected token in `Story seven head", "Unexpected token in <text>"],
     ["an unclosed single quote after a space", "Unexpected token in 'Story seven head", "Unexpected token in <text>"],
     ["an unclosed single quote after a bracket", "Unexpected token ('Story seven head", "Unexpected token (<text>"],
-    ["a closed quote, then an unclosed one", 'Key "headline" holds "Story seven head', 'Key "headline" holds <text>'],
+    ["an unclosed single quote before one plain word", "Unexpected token in 'Monsoon", "Unexpected token in <text>"],
+    ["a closed quote, then an unclosed one", "Key 'headline' holds \"Story seven head", "Key 'headline' holds <text>"],
     // Apostrophes
     ["an apostrophe inside a word is not a quote", "can't open the database", "can't open the database"],
     ["two apostrophes do not make a quote", "can't open it, won't retry", "can't open it, won't retry"],
+    ["an apostrophe after a word or a digit is not a quote", "the readers' list for a 6' door", "the readers' list for a <n>' door"],
     // Digits and white space
     ["each run of digits", "Status 503 after 3 tries", "Status <n> after <n> tries"],
     ["digits inside a word", "line12:34", "line<n>:<n>"],
@@ -63,7 +82,7 @@ describe("A8-2 errorSignature", () => {
 
   it("A8-2 errors that differ only in a number, an id or an address share one signature", () => {
     const of = (n: number, id: string, url: string) => errorSignature("render", `Try ${n}: story ${id} from ${url}`);
-    const a = of(1, "0000000000000001", "https://example.com/story-1");
+    const a = of(1, "00000000000000aa", "https://example.com/story-1");
     expect(a).toBe("render: Try <n>: story <id> from <url>");
     expect(of(27, UUID, "http://example.org/x/y?z=1")).toBe(a);
   });
@@ -91,7 +110,7 @@ function row(name: string, ts: number, fields: Record<string, unknown>): EventRe
   return {
     event_id: `00000000-0000-4000-8000-${String(nextId).padStart(12, "0")}`,
     install_id: UUID,
-    app_version: "905ddc2f3a1b",
+    app_version: "0.0.0+905ddc2f3a1b",
     edition_date: null,
     device_time: "2026-12-11T07:30:00.000+05:30",
     time_zone: "Asia/Kolkata",
@@ -181,7 +200,7 @@ describe("A8-2 recentErrors", () => {
 });
 
 const DETAILS: ReportDetails = {
-  appVersion: "905ddc2f3a1b",
+  appVersion: "0.0.0+905ddc2f3a1b",
   editionDate: "2026-12-11",
   screen: "delayed",
   online: true,
@@ -211,7 +230,7 @@ describe("A8-3 reportUrl", () => {
         "What happened:",
         "",
         "",
-        "App version: 905ddc2f3a1b",
+        "App version: 0.0.0+905ddc2f3a1b",
         "Edition date: 2026-12-11",
         "Screen: delayed",
         "Online: yes",
@@ -227,7 +246,7 @@ describe("A8-3 reportUrl", () => {
         "What happened:",
         "",
         "",
-        "App version: 905ddc2f3a1b",
+        "App version: 0.0.0+905ddc2f3a1b",
         "Edition date: 2026-12-11",
         "Screen: stats",
         "Online: no",
@@ -248,7 +267,7 @@ describe("A8-3 reportUrl", () => {
     expect(lines(groups(n))).toEqual(["Errors in the last 7 days:", ...listed(10), `- and ${n - 10} more signatures`]);
   });
 
-  it.each(["`", "@", "#", "<", ">", "[", "]", "*", "_"])("A8-3 %s in a signature is escaped with a backslash", (c) => {
+  it.each(["\\", "`", "@", "#", "<", ">", "[", "]", "*", "_"])("A8-3 %s in a signature is escaped with a backslash", (c) => {
     expect(lines([{ signature: `load: x${c}y${c}`, count: 1 }])[1]).toBe(`- 1 x load: x\\${c}y\\${c}`);
   });
 
@@ -259,6 +278,49 @@ describe("A8-3 reportUrl", () => {
       "- 2 x render: \\<text\\> \\@someone \\#12 \\[a\\](b) \\`c\\` \\*d\\* e\\_f \\<n\\>",
     );
     expect(url.searchParams.get("title")).toBe("App problem: delayed screen");
+  });
+
+  it("A8-3 a backslash before a special character cannot undo its escape", () => {
+    expect(lines([{ signature: "load: a\\@b", count: 1 }])[1]).toBe("- 1 x load: a\\\\\\@b");
+  });
+
+  // Each signature is a full 120 characters: in an address one of these takes 6 or 9 characters each.
+  const long = (n: number, c: string): ErrorGroup[] =>
+    Array.from({ length: n }, (_, i) => ({ signature: `load: ${"abcdefghijklmnop"[i]} `.padEnd(120, c), count: 20 - i }));
+  it.each([
+    ["10 groups of Hindi letters", 10, "\u0915"],
+    ["13 groups of Hindi letters", 13, "\u0915"],
+    ["10 groups of characters that get escaped", 10, "<"],
+    ["13 groups of characters that get escaped", 13, "<"],
+  ])("A8-3 the whole address is at most 6,000 characters: %s", (_what, n, c) => {
+    const errors = long(n, c);
+    const line = (g: ErrorGroup) => `- ${g.count} x ${g.signature.replace(/</g, "\\<")}`;
+    const href = reportUrl({ ...DETAILS, errors });
+    expect(href.length).toBeLessThanOrEqual(6000);
+    expect(new URL(href).href.length).toBeLessThanOrEqual(6000);
+    const got = lines(errors);
+    const kept = got.length - 2;
+    expect(kept).toBeGreaterThan(0);
+    expect(kept).toBeLessThan(10);
+    expect(got).toEqual([
+      "Errors in the last 7 days:",
+      ...errors.slice(0, kept).map(line),
+      `- and ${n - kept} more signatures`,
+    ]);
+    // No more groups are left off than needed: one more line would not have fitted.
+    expect(href.length + encodeURIComponent(`${line(errors[kept])}\n`).length).toBeGreaterThan(6000);
+  });
+
+  it("A8-3 ten full-length plain signatures fit, so none is left off", () => {
+    expect(lines(long(10, "x"))).toEqual(["Errors in the last 7 days:", ...long(10, "x").map((g) => `- ${g.count} x ${g.signature}`)]);
+  });
+
+  it.each([0, 1])("A8-3 a signature cut at 120 characters among emoji still makes an address (offset %i)", (offset) => {
+    const signature = errorSignature("load", "x".repeat(offset) + "\u{1F4F0}".repeat(100));
+    expect(signature.length).toBeLessThanOrEqual(120);
+    const url = parse({ errors: [{ signature, count: 1 }] });
+    expect(url.href.length).toBeLessThanOrEqual(6000);
+    expect(url.searchParams.get("body")!.split("\n").at(-1)).toMatch(/^- 1 x load: x?\u{1F4F0}{50}/u);
   });
 
   it("A8-3 characters that mean something in an address stay inside the body", () => {
@@ -283,7 +345,7 @@ describe("A8-3 reportUrl", () => {
       "Errors in the last 7 days:",
       "- 1 x load: Install \\<id\\> cannot open \\<url\\>",
       "- 1 x load: Unexpected token in \\<text\\>",
-      "- 1 x render: Cannot render \\<text\\> of \\<id\\>",
+      "- 1 x render: Cannot render \\<text\\> of \\<n\\>",
     ]);
     const all = decodeURIComponent(url.href.replace(/\+/g, " "));
     for (const secret of [UUID, "seven", "0000000000000007", "example.com", "card_shown", "save"]) expect(all).not.toContain(secret);
