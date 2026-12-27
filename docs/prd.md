@@ -87,6 +87,8 @@ Empty state: "Nothing saved. Tap the bookmark on a card to keep it."
 
 This screen shows the 21-day run, counted from your first edition (not a rolling window): mornings opened, editions finished, median minutes per edition, a row of 21 dots (finished, opened, missed), the date of the earliest stored event (so lost data shows) and the date of your last export. It has one button, Export, which opens the iOS share sheet with every event as a JSON file. Events: `screen_view`, `export`.
 
+🆕 Below that, it lists the last 7 days' app errors by kind with counts, and a "Report a problem" link (also on the Error and Delayed screens). The tap opens a pre-filled public GitHub issue with the app version, edition date, screen, online state and error kinds with counts, never the install id, saves, stats or reading events. The app sends nothing itself; opening the page hands those lines to GitHub, and nothing is posted until you submit it (issue A8, the owner's card, 27 Dec). Event: `report_problem_tap`.
+
 Empty state: "No mornings yet. Stats start with your first edition."
 
 ## 5. Flows and rules
@@ -192,6 +194,7 @@ The app logs raw events to the phone and derives every number from them, so a de
 | `install_hint_shown` / `install_hint_dismissed` | none | Lifecycle |
 | 🆕 `storage_persist` | granted | Lifecycle |
 | `client_error` | where, message | Quality |
+| 🆕 `report_problem_tap` | screen (stats, error, delayed), error\_count | Quality |
 
 There are no settings in v1, so there is no `setting_change` event. The AI group lives in the run log: score, kept or dropped, reason, tokens and cost per call.
 
@@ -229,7 +232,7 @@ Every event carries: event id, install id, app version, edition date, device tim
 
 ### 8.6 Privacy rules
 
-The app uses no third-party analytics and sends no network calls except to fetch the edition. Events never leave the phone except when you tap Export. They contain no personal data. The install id is random, not tied to the device or to you.
+The app uses no third-party analytics and sends no network calls except to fetch the edition. Events never leave the phone except when you tap Export. 🆕 One exception (issue A8, the owner's card, 27 Dec): tapping "Report a problem" opens a public GitHub issue pre-filled with the app version, edition date, screen, online state and counts of app errors by kind; no event row, install id, save or reading event goes with it. They contain no personal data. The install id is random, not tied to the device or to you.
 
 ## 9. Alerts and health
 

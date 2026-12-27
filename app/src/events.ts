@@ -60,6 +60,8 @@ export interface EventFields {
   /** The navigator.storage.persist() answer, logged once on first run (TDD 5; Locked 9 Dec). */
   storage_persist: { granted: boolean };
   client_error: { where: string; message: string };
+  /** A tap on "Report a problem" (A8); error_count is the errors listed, summed over signatures. */
+  report_problem_tap: { screen: "stats" | "error" | "delayed"; error_count: number };
 }
 
 export type EventName = keyof EventFields;
