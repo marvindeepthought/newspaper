@@ -406,7 +406,7 @@ Criterion 35's run-missing part is built in P9 as a script; O3 only wires it to 
 **Depends on:** E2, E3. **Eval type:** code + model test set. **Needs you:** dispatches, and the model choice is a card (G6).
 
 ### O7 Backup stories fill the edition 🆕
-🆕 Proposed 27 Dec by an agent from the live editions of 19 to 27 Dec (4 to 15 stories a day, one thin day with 4); not yet approved: Kirushanth approves it by merging this PR. Contract: pipeline/README.md, "Backup stories (issue O7)".
+🆕 Proposed 27 Dec by an agent from the live editions of 19 to 27 Dec (4 to 15 stories a day, one thin day with 4); approved by Kirushanth's card (27 Dec 14:31Z, "Yes, 40 pages; publish and alert"; docs/decisions.md Locked line), which also settles the 40-page cap and the cost-cap alert below. The PR is still high risk and his to merge. Contract: pipeline/README.md, "Backup stories (issue O7)".
 **Goal:** select also ranks up to 20 reserve stories; when thin_check or summarise drop stories, reserves are promoted in rank order, only as needed, to refill the edition toward 20 under the same caps. (PRD §5.2; TDD §6 stages 4 to 7, §7)
 **Acceptance criteria:**
 - Unit (CLI, recorded replies): O7-1 select writes up to 20 reserves to `state/reserves.json`, the eligible clusters at or above the threshold that were not kept, in select's rank order; `state/select.json` and select's log rows are unchanged.
@@ -418,7 +418,9 @@ Criterion 35's run-missing part is built in P9 as a script; O3 only wires it to 
 - Unit (CLI): O7-7 a cost-cap stop during promotion ends it and publishes what is done.
 - Unit (CLI): O7-8 a restart after publishing makes no model call; a default `--rerun` and `--rerun --from validate` stay valid and leave v1 alone.
 - Unit (CLI): O7-9 with `--replies`, a reserve with no recorded summarise reply is skipped (`no_recorded_reply`), so real replays and the dry run still pass; every acceptance test passes unchanged.
-**Depends on:** P4 to P8 (merged). **Eval type:** code only (no prompt or model change). **Needs you:** merge (high risk: `pipeline/`); the page cap change (20 primary pages plus up to 20 reserve pages) is a TDD §6 spec reading for his OK.
+- Unit (CLI) and check: O7-10 a cost cap while promoting reserves publishes what is done and alerts: exit `run.EXIT_COST_CAP_PUBLISHED` (7), `summary.txt` `cost-cap-published: <cost-cap line>; <health line>`, overriding 0, 5 and 6; a cost cap before promotion stays exit 2 with nothing published; `daily.yml` commits and deploys exit 7 like 0, 5 and 6 (`publish` and `dry-run` jobs) and its Result step exits 7 (his card, 27 Dec).
+- Unit (CLI): O7-11 reserves have their own 20-page cap (`promote.MAX_RESERVE_PAGES`), separate from full_text's 20, so a run fetches at most 40 pages; a reserve past it uses its RSS text with no request.
+**Depends on:** P4 to P8 (merged). **Eval type:** code only (no prompt or model change). **Needs you:** merge (high risk: `pipeline/`); `approved-by-owner` on the `daily.yml` change for O7-10 (`.github/`, G4). The page cap (20 primary pages plus up to 20 reserve pages) was approved on his card, 27 Dec.
 
 ## Wave 4: launch
 

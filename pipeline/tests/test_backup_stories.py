@@ -327,8 +327,10 @@ def test_o7_7_cost_cap_during_promotion_ends_it_and_publishes_what_is_done(tmp_p
 
     r = sc.run()
 
-    assert r.returncode == 0, r.describe()
-    assert sc.summary_line().startswith("ok 18 stories"), sc.summary_line()
+    # His card (27 Dec, "Yes, 40 pages; publish and alert"): published AND alerted, exit 7 (O7-10).
+    assert r.returncode == 7, r.describe()
+    assert sc.summary_line().startswith("cost-cap-published: cost-cap run: "), sc.summary_line()
+    assert sc.summary_line().endswith("; ok 18 stories"), sc.summary_line()
     assert edition_ids(sc) == [s.id for s in kept[3:]] + [res[0].id]
     assert (sc.out / "edition.json").is_file()
     rows = promote_rows(sc)
@@ -420,3 +422,134 @@ def test_o7_9_a_reserve_with_no_recorded_reply_is_skipped_not_an_error(tmp_path:
     summarised = [json.loads(x)["story_id"] for x in (sc.out / "summary.jsonl").read_text(encoding="utf-8")
                   .splitlines() if x.strip()]
     assert res[0].id not in summarised
+
+
+# --- O7-10: a cost cap during promotion publishes AND alerts (exit 7) -----------------------------------
+# His card, 27 Dec 14:31Z, "Yes, 40 pages; publish and alert" (docs/decisions.md Locked line). Contract:
+# pipeline/README.md "Backup stories (issue O7)", Budget, and "Alert output": `summary.txt` is
+# `cost-cap-published: <str(error)>; <health line>`, exit `run.EXIT_COST_CAP_PUBLISHED` (7), overriding 0/5/6.
+
+
+def capped_promotion(tmp_path: Path, thin: int) -> tuple[Scenario, list[Story], list[Story]]:
+    """`thin` kept stories are dropped; r0 is promoted, and its recorded usage makes the meter refuse r1."""
+    kept = primaries(thin=thin)
+    res = [reserve(f"r{k}", "Tech", 8 - k, k) for k in range(4)]
+    sc = Scenario(tmp_path, [*kept, *res]).write()
+    set_reply(sc, res[0], summary_reply(res[0], 40), output_tokens=50_000_000)
+    return sc, kept, res
+
+
+def test_o7_10_run_defines_exit_cost_cap_published_as_7() -> None:
+    from pipeline import run
+
+    assert getattr(run, "EXIT_COST_CAP_PUBLISHED", None) == 7, "run.EXIT_COST_CAP_PUBLISHED = 7 (README, Alert output)"
+    others = {run.EXIT_OK, run.EXIT_ERROR, run.EXIT_COST_CAP, run.EXIT_INVALID, run.EXIT_EMPTY,
+              run.EXIT_SOURCE_DOWN, run.EXIT_THIN, run.EXIT_KILLED}
+    assert 7 not in others, others
+
+
+def test_o7_10_cost_cap_in_promotion_summary_is_the_error_then_the_ok_line_exit_7(tmp_path: Path) -> None:
+    sc, kept, res = capped_promotion(tmp_path, thin=3)
+
+    r = sc.run()
+
+    assert r.returncode == 7, r.describe()
+    rows = promote_rows(sc)
+    cap_line = rows[res[1].id]["reason"]
+    assert cap_line.startswith("cost-cap run: $"), rows[res[1].id]
+    assert sc.summary_line() == f"cost-cap-published: {cap_line}; ok 18 stories"
+    assert sc.published() == [sc.editions / f"{DATE}.v1.json"], "the edition made so far is published"
+    assert edition_ids(sc) == [s.id for s in kept[3:]] + [res[0].id]
+    # The promote rows are unchanged by the alert: r0 promoted, every later reserve names the cap.
+    assert rows[res[0].id]["decision"] == "promoted"
+    assert [(rows[s.id]["decision"], rows[s.id]["reason"]) for s in res[1:]] == [("reserve_unused", cap_line)] * 3
+
+
+def test_o7_10_cost_cap_in_promotion_overrides_thin_exit_6_with_7(tmp_path: Path) -> None:
+    sc, kept, res = capped_promotion(tmp_path, thin=17)
+
+    r = sc.run()
+
+    assert r.returncode == 7, r.describe()
+    cap_line = promote_rows(sc)[res[1].id]["reason"]
+    assert sc.summary_line() == f"cost-cap-published: {cap_line}; thin 4 stories"
+    assert edition_ids(sc) == [s.id for s in kept[17:]] + [res[0].id]
+
+
+def test_o7_10_cost_cap_in_promotion_overrides_source_down_exit_5_with_7(tmp_path: Path) -> None:
+    sc, kept, res = capped_promotion(tmp_path, thin=3)
+    # A second feed with no feed file fails this run; its count was 2, so it reaches 3: source-down.
+    with sc.sources.open("a", encoding="utf-8") as f:
+        f.write('  - {name: Beta Daily, topic: india, url: "https://beta.example.test/feed.rss"}\n')
+    health = tmp_path / "feed-health.json"
+    health.write_text(json.dumps({"beta-daily": 2}), encoding="utf-8")
+
+    r = sc.run("--health", str(health))
+
+    assert r.returncode == 7, r.describe()
+    cap_line = promote_rows(sc)[res[1].id]["reason"]
+    assert sc.summary_line() == f"cost-cap-published: {cap_line}; source-down: beta-daily"
+    assert json.loads(health.read_text(encoding="utf-8"))["beta-daily"] == 3
+    assert sc.published(), "published before the alert"
+
+
+def test_o7_10_cost_cap_before_promotion_stays_exit_2_and_publishes_nothing(tmp_path: Path) -> None:
+    """Guard (green before and after O7-10): a cap while summarising the kept stories is the old exit 2."""
+    kept = primaries(thin=3)
+    res = [reserve(f"r{k}", "Tech", 8 - k, k) for k in range(4)]
+    sc = Scenario(tmp_path, [*kept, *res]).write()
+    set_reply(sc, kept[3], summary_reply(kept[3], 3), output_tokens=50_000_000)
+
+    r = sc.run()
+
+    assert r.returncode == 2, r.describe()
+    assert sc.summary_line().startswith("cost-cap run: $"), sc.summary_line()
+    assert not sc.summary_line().startswith("cost-cap-published"), sc.summary_line()
+    assert sc.published() == [], "nothing published"
+    assert not (sc.out / "edition.json").exists()
+
+
+# --- O7-11: reserves have their own 20-page cap ---------------------------------------------------------
+# Contract: pipeline/README.md "Backup stories", The page cap: `promote.MAX_RESERVE_PAGES` (20), read when
+# promotion runs, counts reserve pages (requested online, `--pages` files read offline) separately from
+# full_text's `fulltext.MAX_PAGES` (20); a reserve past it uses its RSS text with no request.
+
+CAPPED_LAUNCHER = """\
+import runpy
+import pipeline.promote as promote
+promote.MAX_RESERVE_PAGES = 2
+runpy.run_module("pipeline", run_name="__main__", alter_sys=True)
+"""
+
+
+def test_o7_11_reserve_page_cap_is_20_and_separate_from_full_texts() -> None:
+    from pipeline import fulltext, promote
+
+    assert fulltext.MAX_PAGES == 20, "the kept stories' cap is unchanged"
+    assert getattr(promote, "MAX_RESERVE_PAGES", None) == 20, "promote.MAX_RESERVE_PAGES = 20 (README, The page cap)"
+
+
+def test_o7_11_reserves_past_their_page_cap_use_rss_after_kept_stories_used_20_pages(tmp_path: Path) -> None:
+    # 20 kept stories, each with a page file (20 pages read for kept stories); the first 5 pages are thin.
+    kept = [Story(f"p{i}", topic=NON_SPORTS[i % 6], score=9, rss_words=30 if i < 5 else 60, published=at(100 - i),
+                  page_text=" ".join(f"keptword{i}x{j}" for j in range(30 if i < 5 else 80))) for i in range(20)]
+    # 5 reserves, RSS text thin (30 words) but a full page (80 words): only a reserve that gets its page passes.
+    res = [Story(f"r{k}", topic="Tech", score=8 - k, rss_words=30, published=at(300 - k),
+                 page_text=" ".join(f"pageword{k}x{j}" for j in range(80))) for k in range(5)]
+    sc = Scenario(tmp_path, [*kept, *res]).write()
+    cwd = sc.tmp / "cwd"
+    cwd.mkdir(parents=True, exist_ok=True)
+    (cwd / "o7_capped_reserve_pages.py").write_text(CAPPED_LAUNCHER, encoding="utf-8")
+
+    r = run_module("o7_capped_reserve_pages", sc.args(), cwd=cwd)
+
+    # Kept stories' 20 pages don't use up the reserves' cap: r0 and r1 get their pages, r2 to r4 don't.
+    assert r.returncode == 0, r.describe()
+    assert sc.summary_line() == "ok 17 stories", sc.summary_line()
+    rows = promote_rows(sc)
+    assert [rows[s.id]["decision"] for s in res] == ["promoted", "promoted"] + ["reserve_unused"] * 3, rows
+    assert {rows[s.id]["reason"] for s in res[2:]} == {"thin_source"}, rows
+    bodies = json.loads((artifacts(sc) / "reserve_full_text.json").read_text(encoding="utf-8"))["bodies"]
+    from_rss = {b["story_id"]: b["from_rss"] for b in bodies}
+    assert [from_rss.get(s.id) for s in res] == [False, False, True, True, True], from_rss
+    assert edition_ids(sc) == [s.id for s in kept[5:]] + [res[0].id, res[1].id]
