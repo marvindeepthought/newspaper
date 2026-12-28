@@ -1,0 +1,56 @@
+# Thresholds for the weekly Health section (issue O9; ops/README.md says what each means).
+# First guesses from nine editions; reviewed on 11 Jan 2027. "recovered" is reported once,
+# "action" stays in the report until it is fixed.
+
+[on_time]
+live_by = "07:00"
+recovered = 1
+action = 2
+
+[worker_start]
+at = "05:07"
+within_minutes = 10
+recovered = 1
+action = 2
+
+[stories]
+bar = 15  # the working number from 27 Dec, not a locked one
+recovered = 1
+action = 3
+
+[lost]
+recovered_pct = 10
+action_pct = 20
+
+[cost]
+day_usd = 0.50
+month_usd = 7.00  # 70% of the $10 Console limit
+
+[punctual]
+at = "06:57"
+within_minutes = 15
+recovered = 1
+action = 2
+
+[flaky]
+action = 2
+
+[tokens]
+recovered_days = 30
+action_days = 14
+
+# YYYY-MM-DD, or "" while the date isn't known. Dates only, never a token.
+[tokens.dates]
+"newspaper-cron GitHub token (Cloudflare Worker)" = ""
+"Cloudflare Pages token (CLOUDFLARE_API_TOKEN)" = ""
+
+[report]
+first = "2027-01-04"
+
+# Bug stream (issue O10).
+[bugs]
+lookback_days = 21
+max_drafts = 3
+doubled_min = 3
+decide_days = 21
+ignore = ["exited 6"]  # a thin edition: the "Stories per edition" check covers it
