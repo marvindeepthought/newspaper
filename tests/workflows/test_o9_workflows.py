@@ -163,6 +163,13 @@ def test_o9_2_digest_checks_out_the_data_branch_read_only_before_it_builds() -> 
         "issues": "write"}, "checks: the failed jobs' annotations (issue O10)"
 
 
+def test_o9_2_digests_run_one_at_a_time_and_none_is_cancelled() -> None:
+    top = digest.w.top_level()
+    assert "concurrency" in top, "two at once could both post"
+    assert digest.w.mapping(top["concurrency"][1]) == {"group": "digest", "cancel-in-progress": "false"}
+    assert "concurrency" not in digest.w.job("digest").blocks
+
+
 # ================================================================ morning.yml (O9-2)
 
 
