@@ -130,16 +130,19 @@ class GitHub:
             "updated_at": created, "html_url": f"https://github.com/o/r/actions/runs/{id}",
             "head_repository": {"full_name": "o/r"}, **more})
 
-    def daily(self, id: int, created: str, deploy: str, ended: str, *, publish: str = "success", **more: Any) -> None:
+    def daily(self, id: int, created: str, deploy: str, ended: str, *, build: str = "success", publish: str = "success",
+              **more: Any) -> None:
         """A `daily` run; replaces an earlier one with this id. `deploy`: how the step ended, at `ended`. The run
-        itself ends 30 seconds later, as its `publish` job did."""
+        itself ends 30 seconds later, as its `publish` job did. `build` and `publish`: how each job ended; daily.yml
+        skips both in a dry run and while DAILY_LIVE is off, and `publish` when `build` failed."""
         self.runs = [r for r in self.runs if r["id"] != id]
         after = f"{parse(ended) + timedelta(seconds=30):%Y-%m-%dT%H:%M:%SZ}"
-        self.run(id, "daily", created, "success" if publish == "skipped" else publish,
-                 **{"event": "workflow_dispatch", "updated_at": after, **more})
+        ran = build if build != "success" else publish
+        self.run(id, "daily", created, **{"conclusion": "success" if ran == "skipped" else ran,
+                                          "event": "workflow_dispatch", "updated_at": after, **more})
         steps = [("Run the pipeline", "success"), ("Commit the run to the data branch", "success"),
                  (DEPLOY, deploy), ("Summary", "success")]
-        self.jobs[id] = [ci_job(id * 10, "build", "success"), {
+        self.jobs[id] = [ci_job(id * 10, "build", build), {
             **ci_job(id * 10 + 1, "publish", publish), "steps": [] if publish == "skipped" else [
                 {"number": n, "name": name, "status": "completed", "conclusion": how, "started_at": created,
                  "completed_at": ended} for n, (name, how) in enumerate(steps, 1)]}]
@@ -453,12 +456,28 @@ def test_o9_1_gather_the_backup_run_that_skips_its_deploy_changes_nothing(gh: Gi
 
 
 def test_o9_1_gather_a_dry_run_and_a_branch_run_are_ignored(gh: GitHub, data: Path) -> None:
-    gh.daily(118, "2026-12-31T22:00:00Z", "skipped", "2026-12-31T22:10:00Z", publish="skipped")  # a dry run on main
+    gh.daily(118, "2026-12-31T22:00:00Z", "skipped", "2026-12-31T22:10:00Z", build="skipped", publish="skipped")  # dry run
     gh.jobs[118].append(ci_job(1182, "dry-run", "success"))
     gh.daily(119, "2026-12-31T22:30:00Z", "success", "2026-12-31T22:40:00Z", head_branch="claude/x")
     day = day_of(gather(gh, data), NEW_YEAR)
     assert (day.event, day.started) == ("workflow_dispatch", STARTED)
     assert day.live_at == datetime(2027, 1, 1, 0, 9, tzinfo=UTC)
+
+
+@pytest.mark.parametrize("off", ["dry run", "DAILY_LIVE off"])
+def test_o9_1_gather_a_run_that_failed_in_build_is_the_days_start(gh: GitHub, data: Path, off: str) -> None:
+    dry = off == "dry run"
+    # Neither job ran in this one, so it is no start, though it is the oldest.
+    gh.daily(118, "2026-12-31T22:00:00Z", "skipped", "2026-12-31T22:10:00Z", build="skipped", publish="skipped",
+             event="workflow_dispatch" if dry else "schedule", conclusion="success" if dry else "skipped")
+    gh.jobs[118].append(ci_job(1182, "dry-run", "success" if dry else "skipped"))
+    gh.daily(104, FIRST, "skipped", "2026-12-31T23:45:00Z", build="failure", publish="skipped")  # 05:07 IST
+    gh.daily(120, "2027-01-01T00:37:05Z", "success", "2027-01-01T01:05:00Z", event="schedule")  # 06:07 IST
+    got = gather(gh, data)
+    day = day_of(got, NEW_YEAR)
+    assert (day.event, day.started) == ("workflow_dispatch", STARTED)
+    assert day.live_at == datetime(2027, 1, 1, 1, 5, tzinfo=UTC)
+    assert result(got, "worker_start").status == result(got, "on_time").status == "ok"
 
 
 @pytest.mark.parametrize("unread", [104, 119])
@@ -564,6 +583,17 @@ def test_o9_1_gather_flaky_runs_from_forks_are_ignored(gh: GitHub, data: Path) -
     gh.jobs[34].append(ci_job(341, "python", "success", 2))
     got = gather(gh, data)
     assert got.flaky is not None and dict(got.flaky) == {"ops/tests/test_a.py::test_of_34": 1}
+
+
+def test_o9_1_gather_flaky_runs_from_a_deleted_fork_are_ignored(gh: GitHub, data: Path) -> None:
+    pr: Json = {"head_branch": "claude/x", "event": "pull_request", "run_attempt": 2}
+    gh.run(31, "ci", "2026-12-30T05:00:00Z", head_repository=None, **pr)
+    gh.run(32, "ci", "2026-12-31T05:00:00Z", **pr)
+    for run_id in (31, 32):
+        gh.jobs[run_id] = [ci_job(run_id * 10, "python", "failure"), ci_job(run_id * 10 + 1, "python", "success", 2)]
+        gh.logs[run_id * 10] = f"2026-12-31T05:00:01Z FAILED ops/tests/test_a.py::test_of_{run_id} - no\n"
+    got = gather(gh, data)
+    assert got.flaky is not None and dict(got.flaky) == {"ops/tests/test_a.py::test_of_32": 1}
 
 
 def test_o9_1_gather_a_log_that_names_no_test(gh: GitHub, data: Path) -> None:
