@@ -483,3 +483,12 @@
 - 🆕 **`HEALTHCHECK_URL` is a repo secret,** so a workflow on any branch could read it. Someone holding it could only send false "it ran" pings.
 - 🆕 **The digest's once-a-day rule has a race:** two runs starting in the same few seconds could both post. The Worker and GitHub's schedule are hours apart in practice.
 - 🆕 **A missed 06:57 digest can hide a few hours of merges.** The digest lists the 24 hours before it starts. If one day's posts at 06:57 and the next day only GitHub's late run posts (11:00, say), merges made between 06:57 and 11:00 on the first day are never listed. The PRs themselves are unaffected.
+
+## Phone errors and "Report a problem" (`app/src/report.ts`, `app/src/ReportLink.tsx`), added by A8 🆕
+
+- **The tap itself hands the pre-filled lines to GitHub.** They sit in the address GitHub is asked to open, so GitHub receives them before the issue is submitted. Nothing is public until he submits. No way to pre-fill a GitHub issue avoids this.
+- **The pre-filled issue hasn't been tried on the iPhone.** Signed out, GitHub asks for a login first; if the GitHub app is installed, iOS may open the link there, and whether it keeps the pre-filled text isn't known. One try on the phone settles it.
+- **Some text in an error message can stay in its signature.** `http` and `www.` links, ids, numbers and quoted text are removed. Text without quotes, in quote marks such as guillemets, or in double quotes nested inside double quotes stays. No code path is known to log story text: a bad edition file logs fixed words or a field name. He sees the whole text before he submits.
+- **A merge to `main` can reload the app once.** The commit is part of the app's files, so after any merge the next morning's deploy is a new version; the phone fetches it on opening and `autoUpdate` reloads the page, probably adding an `app_open` row (read in the plugin's code, not run). Opened mornings and finished editions don't count `app_open`. Stamping only commits that touch `app/` would avoid it but needs more history in the deploy checkouts, which are protected files.
+- **Agents see phone errors only when he reports or exports them.** Nothing is sent by itself (the usage-events lock, 4 Dec).
+- **The new event isn't in the acceptance tests' list** (`tests/acceptance/app/t2c-support.ts`, `EVENT_FIELDS`). No acceptance test taps the link, so none fails; adding `report_problem_tap` there needs his `approved-by-owner` label.

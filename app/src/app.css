@@ -288,6 +288,44 @@ main {
 .export-button {
   align-self: flex-start;
 }
+/* Errors and "Report a problem" (A8). */
+.stats-problems h2 {
+  font-size: 1rem;
+  margin: 12px 0 4px;
+}
+.stats-problems p {
+  margin: 0;
+}
+.stats-errors {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.stats-errors li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 0;
+  overflow-wrap: anywhere;
+}
+.stats-error-count {
+  font-weight: 600;
+}
+.report-link {
+  display: inline-block;
+  padding: 10px 14px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  color: inherit;
+  text-decoration: none;
+}
+.report-note {
+  margin: 6px 0 0;
+  font-size: 0.8rem;
+}
+.state-screen .report {
+  text-align: center;
+}
 .visually-hidden {
   position: absolute;
   width: 1px;

@@ -1,12 +1,23 @@
 import preact from "@preact/preset-vite";
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { VitePWA } from "vite-plugin-pwa";
 import { defineConfig } from "vitest/config";
+import { buildVersion } from "./build-version";
 
 const pkg = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")) as { version: string };
 
+/** The commit being built (A8), so an error on the phone can be tied to a release. */
+const readHead = () =>
+  execFileSync("git", ["rev-parse", "HEAD"], {
+    cwd: fileURLToPath(new URL(".", import.meta.url)),
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "ignore"],
+  });
+
 export default defineConfig({
-  define: { __APP_VERSION__: JSON.stringify(pkg.version) },
+  define: { __APP_VERSION__: JSON.stringify(buildVersion(pkg.version, readHead, process.env)) },
   plugins: [
     preact(),
     // TDD section 8: the service worker precaches the app shell only, never editions.

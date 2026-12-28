@@ -221,7 +221,7 @@ The IST date is computed with `Intl.DateTimeFormat` in the `Asia/Kolkata` zone, 
 
 ## 9. Auth, privacy and security
 
-The app has no login because nothing private sits on a server: the edition is public news, and your data leaves the phone only when you tap Export. The harder problem is keeping agents, who write the code, away from the live key and the protected tests.
+The app has no login because nothing private sits on a server: the edition is public news, and your data leaves the phone only when you tap Export, 🆕 or when you tap "Report a problem", which hands GitHub the app version, edition date, screen, online state and error kinds with counts (issue A8). The harder problem is keeping agents, who write the code, away from the live key and the protected tests.
 
 **What GitHub Free offers \[verified\].** In a private repo on GitHub Free there are no protected branches, no code-owner reviews, no environment secrets and no deployment-branch rules; they need GitHub Pro or a public repo ([plans](https://docs.github.com/en/get-started/learning-about-github/githubs-plans), [environments](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments)). Any workflow on any branch can read a plain repo secret. So the guards below hold whatever you choose in section 15, and the GitHub protections are added on top if the repo is public or on Pro.
 

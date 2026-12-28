@@ -75,6 +75,11 @@ export async function clearSaved(): Promise<number> {
   return count;
 }
 
+/** Every stored client_error, for the Stats list and "Report a problem" (A8). */
+export async function getErrorEvents(): Promise<EventRecord[]> {
+  return (await openDb()).getAllFromIndex(STORES.events, "name", "client_error");
+}
+
 /** Every stored event, oldest first by ts. Read-only. */
 export async function getEvents(): Promise<EventRecord[]> {
   const db = await openDb();
