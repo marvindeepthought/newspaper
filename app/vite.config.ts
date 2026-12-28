@@ -35,6 +35,11 @@ export default defineConfig({
         icons: [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml" }],
       },
       workbox: {
+        // A new version takes over at once, and the plugin then reloads the open page (issue A9). The
+        // plugin sets this itself only when it also injects the registration, which main.tsx does here.
+        // No clientsClaim: pages the old worker controls move to the new one anyway, and a first visit
+        // has nothing to replace.
+        skipWaiting: true,
         globPatterns: ["**/*.{js,css,html,svg,webmanifest}"],
         navigateFallback: "/index.html",
         navigateFallbackDenylist: [/^\/editions\//],
