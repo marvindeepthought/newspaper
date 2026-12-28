@@ -1,15 +1,18 @@
-# TDD sections 6 and 12, issue H2. Lint, types and tests on every pull
-# request. No secrets, no network for Python tests (pytest-socket blocks it at
+# TDD sections 6 and 12, issues H2 and O9. Lint, types and tests on every pull
+# request, and everything on every push to main (two green PRs can still break main together). No secrets, no network for Python tests (pytest-socket blocks it at
 # session start), never a paid API. Runs the PR's own code with a read-only
 # token, so it must never gain secrets or write permissions.
 name: ci
 on:
   pull_request:
+  push:
+    branches: [main]
 permissions:
   contents: read
 concurrency:
-  group: ci-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  # One group per pull request; each push to main has its own, so none is cancelled.
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   changes:
     runs-on: ubuntu-latest
@@ -17,6 +20,7 @@ jobs:
     outputs:
       python: ${{ steps.diff.outputs.python }}
       app: ${{ steps.diff.outputs.app }}
+      worker: ${{ steps.diff.outputs.worker }}
     steps:
       - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
         with:
@@ -24,15 +28,22 @@ jobs:
           persist-credentials: false
       - id: diff
         env:
+          EVENT: ${{ github.event_name }}
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
+          if [ "$EVENT" = "push" ]; then
+            for job in python app worker; do echo "$job=true" >> "$GITHUB_OUTPUT"; done
+            exit 0
+          fi
           files=$(git diff --name-only "$BASE" "$HEAD")
-          py=false; app=false
+          py=false; app=false; worker=false
           echo "$files" | grep -qE '^(pipeline/|ops/|tests/|config/|pyproject\.toml|requirements-ci\.(in|txt)|\.github/workflows/ci\.yml)' && py=true
           echo "$files" | grep -qE '^(app/|pipeline/schemas/|tests/acceptance/app/|tests/acceptance-pending/|\.github/workflows/ci\.yml)' && app=true
+          echo "$files" | grep -qE '^(scheduler/|\.github/workflows/ci\.yml)' && worker=true
           echo "python=$py" >> "$GITHUB_OUTPUT"
           echo "app=$app" >> "$GITHUB_OUTPUT"
+          echo "worker=$worker" >> "$GITHUB_OUTPUT"
 
   python:
     needs: changes
@@ -76,3 +87,18 @@ jobs:
       - run: npm test
       - run: npx playwright install --with-deps webkit
       - run: npm run e2e
+
+  # The Cloudflare Worker's tests: Node's own runner, no packages.
+  worker:
+    needs: changes
+    if: needs.changes.outputs.worker == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+      - run: node --test 'scheduler/*.test.mjs'

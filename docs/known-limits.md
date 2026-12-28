@@ -462,7 +462,6 @@
 ## Cron Worker (`scheduler/worker.js`, `scheduler/wrangler.toml`), added by O6 🆕
 
 - 🆕 **The Worker's token can start any workflow in this repo** (Kirushanth's card, 19 Dec, "Cloudflare Worker cron (free)"). A fine-grained token with Actions read and write cannot be limited to one workflow, so whoever holds it (anyone with access to his Cloudflare account) could start `dev-run.yml`, which spends the dev key; the dev-run run and month caps still apply. The Worker itself only ever dispatches `daily.yml` with `mode: run`. Revoking the token on GitHub stops it at once.
-- 🆕 **The Worker tests are not in CI yet.** `node --test 'scheduler/*.test.mjs'` runs locally only; adding it to CI needs a `.github/` change and his `approved-by-owner` label.
 - 🆕 **A failed cron shows only in the Cloudflare dashboard.** A 401 (expired token) or other non-204 fails the Worker's cron invocation, which nobody is emailed about; the watchdog at 6:11 IST still emails him when the edition is missing, and GitHub's own (late) schedule stays as a backup.
 
 ## Backup stories (`pipeline/promote.py`), added by O7 🆕
@@ -492,3 +491,14 @@
 - **A merge to `main` can reload the app once.** The commit is part of the app's files, so after any merge the next morning's deploy is a new version; the phone fetches it on opening and `autoUpdate` reloads the page, probably adding an `app_open` row (read in the plugin's code, not run). Opened mornings and finished editions don't count `app_open`. Stamping only commits that touch `app/` would avoid it but needs more history in the deploy checkouts, which are protected files.
 - **Agents see phone errors only when he reports or exports them.** Nothing is sent by itself (the usage-events lock, 4 Dec).
 - **The new event isn't in the acceptance tests' list** (`tests/acceptance/app/t2c-support.ts`, `EVENT_FIELDS`). No acceptance test taps the link, so none fails; adding `report_problem_tap` there needs his `approved-by-owner` label.
+
+## Weekly Health section (`ops/health.py`, `ops/health_cli.py`), added by O9 🆕
+
+- **It reports; it doesn't page.** A problem that starts on a Tuesday is listed the next Monday. Only a late or missing edition, a broken app and lost data email at once (O8).
+- **"Edition live" is the end of `daily.yml`'s first successful deploy step that day,** not a visit to the site. An edition that only reached the site through `deploy-app.yml`, after a failed deploy, shows as "couldn't check".
+- **Re-running a `daily` run that had already deployed hides that deploy.** Only a run's latest attempt is read, so the day shows as "couldn't check", never as fine.
+- **A thin source is reported with the other lost stories.** It isn't a bug, but a feed that turns thin costs editions the same way.
+- **Flaky tests are named from job logs,** read by pattern for pytest, Vitest and Playwright. A new runner, or a log GitHub no longer holds, counts as "test not named". A failure fixed by a later commit isn't flaky and isn't listed.
+- **Token dates are typed in by hand** in `config/health.toml`, because the tokens' own settings can't be read from here. An empty date shows under "Couldn't check" every week.
+- **A Tuesday without a morning check doesn't look for Monday's report.** Healthchecks.io emails about that morning instead.
+- **The weekly report needs the digest's own permissions only.** If GitHub's API fails, each unread fact shows under "Couldn't check" and the rest still goes out.

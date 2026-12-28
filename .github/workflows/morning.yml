@@ -129,6 +129,31 @@ jobs:
             exit 1
           fi
 
+  # Issue O9: on Tuesdays, was yesterday's Health section posted? Alone, so it can't hold up the ping.
+  report:
+    if: github.ref == 'refs/heads/main' && vars.DAILY_LIVE == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        with:
+          persist-credentials: false
+      - name: Was Monday's Health section posted?
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          code=0
+          python3 -m ops.health_cli posted > "$RUNNER_TEMP/report.out" || code=$?
+          line=$(head -n 1 "$RUNNER_TEMP/report.out")
+          echo "weekly report: ${line:-no result}" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$code" != "0" ]; then
+            echo "::error::${line:-the weekly report check did not run}"
+            exit 1
+          fi
+
   ping:
     needs: [check, browser]
     if: always() && github.ref == 'refs/heads/main'
