@@ -34,11 +34,11 @@ FAILED_TEST = (
 )
 
 
-def _time(value: object) -> datetime:
+def time_of(value: object) -> datetime:
     return datetime.fromisoformat(str(value).replace("Z", "+00:00"))
 
 
-def _rows(path: Path) -> Iterator[dict[str, object]]:
+def rows_of(path: Path) -> Iterator[dict[str, object]]:
     if path.is_file():
         for line in path.read_text(encoding="utf-8").splitlines():
             if line.strip():
@@ -47,7 +47,7 @@ def _rows(path: Path) -> Iterator[dict[str, object]]:
                     yield row
 
 
-def _versions(folder: Path) -> list[Path]:
+def versions_of(folder: Path) -> list[Path]:
     """`v1`, `v2`, ... inside a day's run folder, in order."""
     if not folder.is_dir():
         return []
@@ -66,8 +66,8 @@ def _stories(data: Path, day: date) -> int | None:
 
 
 def _day_usd(data: Path, day: date) -> float:
-    folders = _versions(data / "runs" / day.isoformat())
-    return sum(float(str(row.get("usd", 0))) for v in folders for row in _rows(v / "cost.jsonl"))
+    folders = versions_of(data / "runs" / day.isoformat())
+    return sum(float(str(row.get("usd", 0))) for v in folders for row in rows_of(v / "cost.jsonl"))
 
 
 def day_from_disk(data: Path, day: date) -> Day:
@@ -75,8 +75,8 @@ def day_from_disk(data: Path, day: date) -> Day:
     count: Counter[str] = Counter()
     seen: set[str] = set()
     new: set[str] = set()
-    for folder in _versions(data / "runs" / day.isoformat()):
-        for row in _rows(folder / "log.jsonl"):
+    for folder in versions_of(data / "runs" / day.isoformat()):
+        for row in rows_of(folder / "log.jsonl"):
             stage, decision, reason = row.get("stage"), row.get("decision"), str(row.get("reason"))
             if stage == "fetch" and ": " in reason:
                 feed = reason.split(": ", 1)[0]
@@ -152,12 +152,12 @@ def _with_run(day: Day, publishers: dict[date, tuple[str, str]] | None) -> Day:
     try:
         run = guard_cli.api(f"actions/runs/{run_id}")
         assert isinstance(run, dict)
-        return replace(day, event=event, started=_time(run["created_at"]), live_at=_time(run["updated_at"]))
+        return replace(day, event=event, started=time_of(run["created_at"]), live_at=time_of(run["updated_at"]))
     except Exception:
         return replace(day, event=event)
 
 
-def _publishers(since: datetime) -> dict[date, tuple[str, str]]:
+def publishers_since(since: datetime) -> dict[date, tuple[str, str]]:
     """Each day's first run commit on the data branch: (event, run id)."""
     out: dict[date, tuple[str, str]] = {}
     for item in guard_cli.pages(f"commits?sha=data&since={since.astimezone(UTC):%Y-%m-%dT%H:%M:%SZ}", limit=3):
@@ -173,27 +173,27 @@ def _days(data: Path, today: date) -> tuple[Day, ...]:
         raise FileNotFoundError(data / "runs")
     week = [today - timedelta(days=n) for n in range(7, 0, -1)]
     try:
-        publishers = _publishers(datetime.combine(week[0], datetime.min.time(), IST))
+        publishers = publishers_since(datetime.combine(week[0], datetime.min.time(), IST))
     except Exception:
         publishers = None
     return tuple(_with_run(day_from_disk(data, d), publishers) for d in week)
 
 
-def _week_runs(path: str, today: date) -> list[dict[str, object]]:
-    """The runs created in the 7 IST days before `today`."""
-    start = datetime.combine(today - timedelta(days=7), datetime.min.time(), IST)
+def runs_before(path: str, today: date, days: int = 7) -> list[dict[str, object]]:
+    """The runs created in the `days` IST days before `today`."""
+    start = datetime.combine(today - timedelta(days=days), datetime.min.time(), IST)
     end = datetime.combine(today, datetime.min.time(), IST)
     # GitHub filters by UTC date here; the exact IST edges are cut below.
     sep = "&" if "?" in path else "?"
     span = f"{start.astimezone(UTC):%Y-%m-%d}..{end.astimezone(UTC):%Y-%m-%d}"
     runs = guard_cli.pages(f"{path}{sep}created={span}", key="workflow_runs", limit=10)
-    return [r for r in runs if start <= _time(r.get("created_at")) < end]
+    return [r for r in runs if start <= time_of(r.get("created_at")) < end]
 
 
 def _main_runs(today: date) -> tuple[Run, ...]:
     return tuple(
-        Run(str(r.get("name")), _time(r["created_at"]), str(r["conclusion"]), str(r.get("html_url")))
-        for r in _week_runs("actions/runs?branch=main", today)
+        Run(str(r.get("name")), time_of(r["created_at"]), str(r["conclusion"]), str(r.get("html_url")))
+        for r in runs_before("actions/runs?branch=main", today)
         if r.get("status") == "completed" and r.get("conclusion")
     )
 
@@ -202,37 +202,40 @@ def _starts(workflow: str) -> tuple[datetime, ...]:
     runs = guard_cli.pages(
         f"actions/workflows/{workflow}/runs?event=workflow_dispatch", key="workflow_runs", limit=10
     )
-    return tuple(_time(r["created_at"]) for r in runs if r.get("event", "workflow_dispatch") == "workflow_dispatch")
+    return tuple(time_of(r["created_at"]) for r in runs if r.get("event", "workflow_dispatch") == "workflow_dispatch")
 
 
-def _names_from(jobs_path: str) -> list[str]:
-    """The failed tests of one failed `ci` attempt, or its failed jobs when a log names none."""
-    out: list[str] = []
-    for job in guard_cli.pages(jobs_path, key="jobs", limit=2):
-        if job.get("conclusion") not in BAD:
-            continue
-        try:
-            names = failed_tests(job_log(int(str(job["id"]))))
-        except Exception:
-            names = []
-        out += names or [f"{job.get('name')} (test not named)"]
+def failed_jobs(jobs_path: str) -> list[dict[str, object]]:
+    return [j for j in guard_cli.pages(jobs_path, key="jobs", limit=2) if j.get("conclusion") in BAD]
+
+
+def tests_of(job: dict[str, object]) -> list[str]:
+    """The failed tests a `ci` job's log names; none when the log can't be read."""
+    try:
+        return failed_tests(job_log(int(str(job["id"]))))
+    except Exception:
+        return []
+
+
+def flaky_tests(today: date, days: int = 7) -> list[tuple[str, dict[str, object]]]:
+    """Each time a test failed and then passed on the same commit: its name and the `ci` run."""
+    runs = runs_before("actions/workflows/ci.yml/runs", today, days)
+    passed = {(r.get("head_sha"), r.get("event")) for r in runs if r.get("conclusion") == "success"}
+    out: list[tuple[str, dict[str, object]]] = []
+    for run in runs:
+        paths = []
+        if run.get("conclusion") == "success":
+            last = int(str(run.get("run_attempt") or 1))
+            paths = [f"actions/runs/{run['id']}/attempts/{n}/jobs" for n in range(1, last)]
+        elif run.get("conclusion") in BAD and (run.get("head_sha"), run.get("event")) in passed:
+            paths = [f"actions/runs/{run['id']}/jobs"]
+        for path in paths:
+            for job in failed_jobs(path):
+                out += [(name, run) for name in tests_of(job) or [f"{job.get('name')} (test not named)"]]
     return out
 
 
-def _flaky(today: date) -> dict[str, int]:
-    runs = _week_runs("actions/workflows/ci.yml/runs", today)
-    passed = {(r.get("head_sha"), r.get("event")) for r in runs if r.get("conclusion") == "success"}
-    count: Counter[str] = Counter()
-    for run in runs:
-        if run.get("conclusion") == "success":
-            for attempt in range(1, int(str(run.get("run_attempt") or 1))):
-                count.update(_names_from(f"actions/runs/{run['id']}/attempts/{attempt}/jobs"))
-        elif run.get("conclusion") in BAD and (run.get("head_sha"), run.get("event")) in passed:
-            count.update(_names_from(f"actions/runs/{run['id']}/jobs"))
-    return dict(count)
-
-
-def _read[T](what: str, read: Callable[[], T]) -> T | None:
+def read_or_none[T](what: str, read: Callable[[], T]) -> T | None:
     try:
         return read()
     except Exception as e:
@@ -243,20 +246,21 @@ def _read[T](what: str, read: Callable[[], T]) -> T | None:
 def gather(now: datetime, data: Path) -> Facts:
     """Every fact, each read on its own: one that fails is None."""
     today = now.astimezone(IST).date()
+    has_data = (data / "runs").is_dir()
     return Facts(
         today=today,
-        days=_read("the week's editions", lambda: _days(data, today)),
-        month_usd=_read("the month's cost", lambda: month_usd(data, today)) if (data / "runs").is_dir() else None,
-        feeds=_read("the feed list", _feeds),
-        runs=_read("runs on main", lambda: _main_runs(today)),
-        morning_starts=_read("morning runs", lambda: _starts("morning.yml")),
-        digest_starts=_read("digest runs", lambda: _starts("digest.yml")),
-        workflows=_read(
+        days=read_or_none("the week's editions", lambda: _days(data, today)),
+        month_usd=read_or_none("the month's cost", lambda: month_usd(data, today)) if has_data else None,
+        feeds=read_or_none("the feed list", _feeds),
+        runs=read_or_none("runs on main", lambda: _main_runs(today)),
+        morning_starts=read_or_none("morning runs", lambda: _starts("morning.yml")),
+        digest_starts=read_or_none("digest runs", lambda: _starts("digest.yml")),
+        workflows=read_or_none(
             "workflow states",
             lambda: {str(w["name"]): str(w["state"])
                      for w in guard_cli.pages("actions/workflows", key="workflows", limit=2)},
         ),
-        flaky=_read("flaky tests", lambda: _flaky(today)),
+        flaky=read_or_none("flaky tests", lambda: dict(Counter(name for name, _ in flaky_tests(today)))),
     )
 
 

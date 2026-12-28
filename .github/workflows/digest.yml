@@ -2,7 +2,8 @@
 # the schedule is the late backup, and ops/digest_cli.py posts at most once per IST day.
 # Comments on the "Merge digest" issue (ops/digest-issue.txt) at 07:00 IST: what merged,
 # and the open PRs waiting on the owner (high risk; every PR while auto-merge is off). On Mondays it also
-# carries the Health section (issue O9; contract: ops/README.md), read from the data branch and run history.
+# carries the Health section (issue O9; contract: ops/README.md), read from the data branch and run history,
+# and the Bugs section, for which it opens at most 3 draft `bug` issues a week (issue O10).
 name: digest
 on:
   schedule:
@@ -14,11 +15,12 @@ permissions:
   pull-requests: read
   statuses: read
   issues: write
+  checks: read
 jobs:
   digest:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
         with:

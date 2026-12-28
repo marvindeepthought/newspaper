@@ -501,3 +501,12 @@
 - **Token dates are typed in by hand** in `config/health.toml`, because the tokens' own settings can't be read from here. An empty date shows under "Couldn't check" every week.
 - **A Tuesday without a morning check doesn't look for Monday's report.** Healthchecks.io emails about that morning instead.
 - **The weekly report needs the digest's own permissions only.** If GitHub's API fails, each unread fact shows under "Couldn't check" and the rest still goes out.
+
+## Bug stream (`ops/bugs.py`, `ops/bugs_cli.py`), added by O10 🆕
+
+- **A phone's errors aren't in it** until he taps "Report a problem"; then the report counts as an open bug, but isn't grouped with others.
+- **"After a merge" is timing, not proof.** Two merges close together can't be told apart, and the later one is named when they tie. A docs-only merge can be named.
+- **A regression is judged early.** For a merge from last week, fewer than 7 days have passed, so a slow one shows up a week later.
+- **Signatures can merge or split wrongly.** Two different errors with the same words are one bug; a reworded message is a new one. Text without quote marks in an error stays in the public issue; the pipeline's errors are not known to hold any story text.
+- **Anything with write access could forge a marker** by editing an issue the bot opened. The worst case is a bug that isn't filed.
+- **The first report (4 Jan) will file bugs that are already known,** such as headlines over the length limit, because no issue exists for them yet.

@@ -3,7 +3,8 @@ dispatched at 06:57 IST, with a late schedule as backup).
 
 Lists PRs merged into main in the last 24 hours and comments on the "Merge
 digest" issue named in ops/digest-issue.txt. On Mondays it adds the weekly pick
-of 2 low-risk merges from last ISO week and the Health section (issue O9), so a Monday
+of 2 low-risk merges from last ISO week the Health section (issue O9) and the Bugs section (issue O10,
+which also files the draft bug issues), so a Monday
 always posts. On other days it posts nothing when there is nothing.
 """
 from __future__ import annotations
@@ -13,7 +14,7 @@ import sys
 from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 
-from ops import guard_cli, health_cli, merge_cli
+from ops import bugs_cli, guard_cli, health_cli, merge_cli
 from ops.digest import Merge, Waiting, line, message, waiting_section, weekly_pick
 
 ISSUE_FILE = "ops/digest-issue.txt"
@@ -135,6 +136,10 @@ def build(now: datetime, data: Path) -> str | None:
             parts.append(health_cli.report(now, data))
         except Exception as e:
             parts.append(health_cli.not_built(now, e))
+        try:
+            parts.append(bugs_cli.run(now, data))
+        except Exception as e:
+            parts.append(f"Bugs: couldn't be built ({type(e).__name__}). Check the digest run.")
     if now.isoweekday() == 1:
         monday = (now - timedelta(days=7)).replace(hour=0, minute=0, second=0, microsecond=0)
         year, week, _ = monday.isocalendar()
