@@ -188,15 +188,21 @@ def _days(data: Path, today: date) -> tuple[Day, ...]:
     return tuple(_with_runs(day_from_disk(data, d), runs) for d in week)
 
 
+def _ours(run: dict[str, object]) -> bool:
+    head = run.get("head_repository")  # null once a fork is deleted
+    return isinstance(head, dict) and head.get("full_name") == guard_cli.repo()
+
+
 def _week_runs(path: str, today: date) -> list[dict[str, object]]:
-    """The runs created in the 7 IST days before `today`."""
+    """The runs created in the 7 IST days before `today`, never a fork's: its log is a stranger's text, and
+    GitHub's `branch=main` also returns pull request runs from a fork's own `main`."""
     start = datetime.combine(today - timedelta(days=7), datetime.min.time(), IST)
     end = datetime.combine(today, datetime.min.time(), IST)
     # GitHub filters by UTC date here; the exact IST edges are cut below.
     sep = "&" if "?" in path else "?"
     span = f"{start.astimezone(UTC):%Y-%m-%d}..{end.astimezone(UTC):%Y-%m-%d}"
     runs = guard_cli.pages(f"{path}{sep}created={span}", key="workflow_runs", limit=10)
-    return [r for r in runs if start <= _time(r.get("created_at")) < end]
+    return [r for r in runs if _ours(r) and start <= _time(r.get("created_at")) < end]
 
 
 def _main_runs(today: date) -> tuple[Run, ...]:
@@ -228,14 +234,8 @@ def _names_from(jobs_path: str) -> list[str]:
     return out
 
 
-def _ours(run: dict[str, object]) -> bool:
-    head = run.get("head_repository")  # null once a fork is deleted
-    return isinstance(head, dict) and head.get("full_name") == guard_cli.repo()
-
-
 def _flaky(today: date) -> dict[str, int]:
-    # A fork's log is a stranger's text; its flaky tests show up on our own branches anyway.
-    runs = [r for r in _week_runs("actions/workflows/ci.yml/runs", today) if _ours(r)]
+    runs = _week_runs("actions/workflows/ci.yml/runs", today)
     passed = {(r.get("head_sha"), r.get("event")) for r in runs if r.get("conclusion") == "success"}
     count: Counter[str] = Counter()
     for run in runs:
