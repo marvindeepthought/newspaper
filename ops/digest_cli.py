@@ -18,6 +18,7 @@ from ops import bugs_cli, guard_cli, health_cli, merge_cli
 from ops.digest import Merge, Waiting, line, message, waiting_section, weekly_pick
 
 ISSUE_FILE = "ops/digest-issue.txt"
+MAX_COMMENT = 60_000
 IST = timezone(timedelta(hours=5, minutes=30))
 
 
@@ -172,6 +173,13 @@ def posted_today(now: datetime) -> bool:
     return False
 
 
+def fit(text: str) -> str:
+    """GitHub refuses a comment over 65,536 characters, and a refused digest is no digest."""
+    if len(text) <= MAX_COMMENT:
+        return text
+    return text[:MAX_COMMENT].rpartition("\n")[0] + "\n\nCut: this digest was too long for one comment."
+
+
 def main() -> int:
     now = datetime.now(UTC)
     if posted_today(now):
@@ -181,7 +189,7 @@ def main() -> int:
     if text is None:
         print("No merges in the last 24 hours; nothing posted.")
         return 0
-    guard_cli.api(f"issues/{issue_number()}/comments", "POST", {"body": text})
+    guard_cli.api(f"issues/{issue_number()}/comments", "POST", {"body": fit(text)})
     print(text)
     return 0
 

@@ -142,7 +142,7 @@ The daily job is one workflow with two schedules. Every model result is saved as
 | `daily.yml` | cron `7 5 * * *` and `7 6 * * *`, `timezone: Asia/Kolkata` \[verified syntax\]; also by hand with `--rerun` | `data` branch, production deploy | runs the pipeline and publishes |
 | `watchdog.yml` | cron `11 6 * * *` and `11 7 * * *` IST | nothing | fails, so you get an email, if today's run hasn't started by 6:11 or today's edition isn't live by 7:11 |
 | 🆕 `morning.yml` | the Cloudflare Worker, 6:57 IST | nothing | checks that today's edition is live, opens the app in a browser, pings Healthchecks.io; on Tuesdays checks that Monday's Health section was posted (ops/README.md) |
-| 🆕 `digest.yml` | the Cloudflare Worker, 6:57 IST; GitHub's schedule as the late backup | a comment on the digest issue | merges and what waits on Kirushanth; on Mondays the Health section (ops/README.md) |
+| 🆕 `digest.yml` | the Cloudflare Worker, 6:57 IST; GitHub's schedule as the late backup | a comment on the digest issue | merges and what waits on Kirushanth; on Mondays the Health and Bugs sections, and at most 3 draft `bug` issues (ops/README.md) |
 | `ci.yml` | every pull request, 🆕 every push to `main` | nothing | tests, lint, types, 🆕 the Worker's tests; never a paid API (section 12) |
 | `deploy-app.yml` | merge to `main` that touches `app/` | production deploy | rebuilds the app with every published edition |
 | `dev-run.yml` | by hand, from a branch | a build artifact | the pipeline with the test key; uploads its `cost.jsonl`; never deploys |

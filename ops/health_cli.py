@@ -24,7 +24,7 @@ ISSUE_FILE = Path("ops/digest-issue.txt")
 BOT = "github-actions[bot]"
 PROMOTE_TRIED = ("promoted", "thin_source", "summary_failed")
 FEED_NAME = re.compile(r"""^\s*-\s*\{\s*name:\s*(?:"([^"]*)"|'([^']*)'|([^,}]*))""", re.M)
-COMMIT = re.compile(r"^run (\d{4}-\d{2}-\d{2}) data/runs/\1/v\d+/ \((\w+), run (\d+)/\d+\)")
+DEPLOY_STEP = "Deploy to production"  # in daily.yml's publish job
 ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 STAMP = re.compile(r"^\d{4}-\d{2}-\d{2}T[\d:.]+Z ?")
 FAILED_TEST = (
@@ -145,38 +145,48 @@ def _feeds() -> tuple[str, ...]:
     return tuple(re.sub(r"[^a-z0-9]+", "-", n.lower()).strip("-") for n in names)
 
 
-def _with_run(day: Day, publishers: dict[date, tuple[str, str]] | None) -> Day:
-    if publishers is None or day.day not in publishers:
-        return day
-    event, run_id = publishers[day.day]
-    try:
-        run = guard_cli.api(f"actions/runs/{run_id}")
-        assert isinstance(run, dict)
-        return replace(day, event=event, started=time_of(run["created_at"]), live_at=time_of(run["updated_at"]))
-    except Exception:
-        return replace(day, event=event)
+def _publish_job(run: dict[str, object]) -> dict[str, object] | None:
+    """The run's `publish` job, or None when it didn't run (a dry run)."""
+    for job in guard_cli.pages(f"actions/runs/{run['id']}/jobs", key="jobs", limit=1):
+        if job.get("name") == "publish" and job.get("conclusion") != "skipped":
+            return job
+    return None
 
 
-def publishers_since(since: datetime) -> dict[date, tuple[str, str]]:
-    """Each day's first run commit on the data branch: (event, run id)."""
-    out: dict[date, tuple[str, str]] = {}
-    for item in guard_cli.pages(f"commits?sha=data&since={since.astimezone(UTC):%Y-%m-%dT%H:%M:%SZ}", limit=3):
-        commit = item.get("commit")
-        m = COMMIT.match(str(commit.get("message"))) if isinstance(commit, dict) else None
-        if m:  # newest first, so the last one written is the day's first
-            out[date.fromisoformat(m.group(1))] = (m.group(2), m.group(3))
-    return out
+def _deployed_at(job: dict[str, object]) -> datetime | None:
+    steps = job.get("steps")
+    for step in steps if isinstance(steps, list) else []:
+        if step.get("name") == DEPLOY_STEP and step.get("conclusion") == "success":
+            return time_of(step["completed_at"])
+    return None
+
+
+def _with_runs(day: Day, runs: list[dict[str, object]]) -> Day:
+    """`day` with its first run's start and its first successful deploy. `runs`: `daily` on main, oldest first."""
+    for run in runs:
+        created = time_of(run["created_at"])
+        if created.astimezone(IST).date() != day.day:
+            continue
+        try:
+            job = _publish_job(run)
+        except Exception:  # it may have been the one that deployed
+            return day
+        if job is None:
+            continue
+        if day.started is None:
+            day = replace(day, event=str(run.get("event")), started=created)
+        if live := _deployed_at(job):
+            return replace(day, live_at=live)
+    return day
 
 
 def _days(data: Path, today: date) -> tuple[Day, ...]:
     if not (data / "runs").is_dir():
         raise FileNotFoundError(data / "runs")
     week = [today - timedelta(days=n) for n in range(7, 0, -1)]
-    try:
-        publishers = publishers_since(datetime.combine(week[0], datetime.min.time(), IST))
-    except Exception:
-        publishers = None
-    return tuple(_with_run(day_from_disk(data, d), publishers) for d in week)
+    runs = read_or_none("daily runs", lambda: runs_before("actions/workflows/daily.yml/runs?branch=main", today)) or []
+    runs.sort(key=lambda r: str(r["created_at"]))
+    return tuple(_with_runs(day_from_disk(data, d), runs) for d in week)
 
 
 def runs_before(path: str, today: date, days: int = 7) -> list[dict[str, object]]:
@@ -219,7 +229,8 @@ def tests_of(job: dict[str, object]) -> list[str]:
 
 def flaky_tests(today: date, days: int = 7) -> list[tuple[str, dict[str, object]]]:
     """Each time a test failed and then passed on the same commit: its name and the `ci` run."""
-    runs = runs_before("actions/workflows/ci.yml/runs", today, days)
+    # A fork's log is a stranger's text; its flaky tests show up on our own branches anyway.
+    runs = [r for r in runs_before("actions/workflows/ci.yml/runs", today, days) if _ours(r)]
     passed = {(r.get("head_sha"), r.get("event")) for r in runs if r.get("conclusion") == "success"}
     out: list[tuple[str, dict[str, object]]] = []
     for run in runs:
@@ -233,6 +244,11 @@ def flaky_tests(today: date, days: int = 7) -> list[tuple[str, dict[str, object]
             for job in failed_jobs(path):
                 out += [(name, run) for name in tests_of(job) or [f"{job.get('name')} (test not named)"]]
     return out
+
+
+def _ours(run: dict[str, object]) -> bool:
+    head = run.get("head_repository")
+    return not isinstance(head, dict) or head.get("full_name") in (None, guard_cli.repo())
 
 
 def read_or_none[T](what: str, read: Callable[[], T]) -> T | None:

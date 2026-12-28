@@ -78,7 +78,7 @@ What to do when a check in Monday's Health section (issue O9, ops/README.md) or 
 ## Bugs
 
 - **Means:** a kind of failure not seen before, one that grew after a merge, or a bug open for more than 21 days. The job files at most 3 draft issues a week, labelled `bug`.
-- **New:** open the issue and its newest run. Worth fixing: Kirushanth adds `ready` and a thread takes it. Not worth it: close it; it is listed again only if it comes back.
+- **New:** open the issue and its newest run. Worth fixing: Kirushanth adds `ready` and a thread takes it. Not worth it: close it; it is listed again only if it comes back. Keep the `bug` label either way: without it the job files the same bug again.
 - **After a merge:** the merge named is the likeliest one, not a proven cause. If the app or the edition is broken, revert it (docs/rollback.md); otherwise ask a thread.
 - **Back after closing:** reopen the issue. Nothing opens a second one.
 - **Decide:** label it `ready` or close it. An open bug nobody will fix hides the others.

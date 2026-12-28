@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from collections import Counter
 from collections.abc import Iterator
-from datetime import date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 
 from ops import bugs, guard_cli, health_cli
@@ -17,10 +17,22 @@ BOT = "github-actions[bot]"
 MARKER = re.compile(r"<!-- bug:([0-9a-f]{16}) -->")
 JUST_EXITED = re.compile(r"Process completed with exit code \d+\.?")
 RUN_STARTS = time(5, 7)
+COMMIT = re.compile(r"^run (\d{4}-\d{2}-\d{2}) data/runs/\1/v\d+/ \(\w+, run (\d+)/\d+\)")
 
 
 def _days(today: date, days: int) -> Iterator[date]:
     return (today - timedelta(days=n) for n in range(days, 0, -1))
+
+
+def _first_runs(since: datetime) -> dict[date, str]:
+    """The id of each day's first run that committed to the data branch."""
+    out: dict[date, str] = {}
+    for item in guard_cli.pages(f"commits?sha=data&since={since.astimezone(UTC):%Y-%m-%dT%H:%M:%SZ}", limit=3):
+        commit = item.get("commit")
+        m = COMMIT.match(str(commit.get("message"))) if isinstance(commit, dict) else None
+        if m:  # newest first, so the last one written is the day's first
+            out[date.fromisoformat(m[1])] = m[2]
+    return out
 
 
 def summary_cases(data: Path, today: date, days: int) -> list[Case]:
@@ -28,14 +40,14 @@ def summary_cases(data: Path, today: date, days: int) -> list[Case]:
     if not (data / "runs").is_dir():
         raise FileNotFoundError(data / "runs")
     since = datetime.combine(today - timedelta(days=days), time(), IST)
-    publishers = health_cli.read_or_none("the runs behind the editions", lambda: health_cli.publishers_since(since))
+    first_runs = health_cli.read_or_none("the runs behind the editions", lambda: _first_runs(since)) or {}
     home = f"https://github.com/{guard_cli.repo()}"
     out: list[Case] = []
     for day in _days(today, days):
         folder = f"runs/{day.isoformat()}"
         url = f"{home}/tree/data/{folder}"
-        if publishers and day in publishers:
-            url = f"{home}/actions/runs/{publishers[day][1]}"
+        if day in first_runs:
+            url = f"{home}/actions/runs/{first_runs[day]}"
         for version in health_cli.versions_of(data / folder):
             for row in health_cli.rows_of(version / "log.jsonl"):
                 if row.get("stage") == "summarise" and row.get("decision") == "summary_failed":
@@ -57,7 +69,9 @@ def _job_signature(run: dict[str, object], job: dict[str, object]) -> str:
 def run_cases(today: date, days: int) -> list[Case]:
     """Failed runs on main."""
     out: list[Case] = []
-    for run in health_cli.runs_before("actions/runs?branch=main", today, days):
+    # Asked for by conclusion: every run on main in 21 days is more than GitHub lists (1,000).
+    failed = [r for bad in BAD for r in health_cli.runs_before(f"actions/runs?branch=main&status={bad}", today, days)]
+    for run in failed:
         if run.get("conclusion") not in BAD or run.get("name") == "guard":
             continue
         signatures: list[str] = []
