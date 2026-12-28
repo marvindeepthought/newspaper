@@ -7,14 +7,14 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta, tzinfo
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
-from ops import bugs, bugs_cli, digest_cli
+from ops import bugs, bugs_cli, digest_cli, guard_cli
 from ops.bugs import Bug, Case, Merged
 from ops.health import IST
 from ops.tests.test_health_cli import BOT, NOW, TODAY, GitHub, Json, commit_all, log, parse, row
@@ -273,6 +273,14 @@ def test_o10_1_failed_runs_are_read_between_ist_midnights(gh: Repo) -> None:
     assert sorted(c.url for c in bugs_cli.run_cases(TODAY, 21)) == [f"{RUNS}/2", f"{RUNS}/3"]
 
 
+def test_o10_1_a_failed_run_is_found_behind_more_runs_than_github_lists(gh: Repo) -> None:
+    for id, conclusion in enumerate(("failure", "timed_out", "startup_failure"), 1):
+        gh.fail(id, "daily", ago(20), "no space left", conclusion=conclusion)
+    for n in range(1100):
+        gh.run(1000 + n, "merger", ago(1 + n % 15))
+    assert sorted(c.url for c in bugs_cli.run_cases(TODAY, 21)) == [f"{RUNS}/{n}" for n in (1, 2, 3)]
+
+
 def test_o10_1_ci_on_main_gives_one_case_per_failed_test(gh: Repo) -> None:
     gh.fail(1, "ci", ago(3), "Process completed with exit code 1.", job="python", step="Run pytest")
     gh.logs[10] = ("2027-01-01T05:00:01Z FAILED ops/tests/test_a.py::test_one[3] - assert 1 == 2\n"
@@ -300,6 +308,22 @@ def test_o10_1_flaky_tests_are_cases_as_in_the_health_section(gh: Repo) -> None:
     name = "flaky test ops/tests/test_a.py::test_wobbly"
     assert sorted(bugs_cli.flaky_cases(TODAY, 21), key=lambda c: c.at) == [
         Case(name, parse(ago(15)), f"{RUNS}/1"), Case(name, parse(ago(2)), f"{RUNS}/3")]
+
+
+def test_o10_2_a_flaky_run_from_a_fork_files_nothing(gh: Repo, data: Path) -> None:
+    fork: Json = {"event": "pull_request", "head_repository": {"full_name": "stranger/r"}, "run_attempt": 2}
+    line = "2027-01-01T05:00:01Z FAILED ops/tests/test_a.py::test_{} - no\n"
+    for id, branch in ((1, "claude/x"), (2, "main")):  # a fork's branch may be called main too
+        gh.run(id, "ci", ago(2), head_branch=branch, **fork)
+        gh.job(id, id * 10, "python", ago(2))
+        gh.logs[id * 10] = line.format("buy_this")
+    text = run(data, gh)
+    assert gh.sent == [] and text.strip() == "Bugs: 0 new, 0 regressions, 0 open"
+    gh.run(3, "ci", ago(2), **{**fork, "head_repository": {"full_name": "o/r"}, "head_branch": "claude/y"})
+    gh.job(3, 30, "python", ago(2))
+    gh.logs[30] = line.format("ours")
+    run(data, gh)
+    assert titles(gh) == ["B1 flaky test ops/tests/test_a.py::test_ours"]
 
 
 # ================================================================ known bugs and merges
@@ -605,6 +629,37 @@ def test_o10_4_a_section_that_cannot_be_built_leaves_the_rest(
     text = digest_cli.build(NOW, data)
     assert text is not None and MARKER in text and "Health, 28 Dec to 3 Jan: " in text
     assert "Bugs: couldn't be built (KeyError). Check the digest run." in text
+
+
+def test_o10_4_a_merge_that_breaks_200_tests_still_gives_a_whole_digest(
+    gh: Repo, data: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz: tzinfo | None = None) -> datetime:  # type: ignore[override]
+            return NOW.astimezone(tz)
+
+    gh.pull(31, ago(2, 9), "Swap the cache for one that is shared by every page")
+    gh.fail(1, "ci", ago(2), "Process completed with exit code 1.", job="python", step="Run pytest")
+    name = "tests/acceptance/test_edition.py::test_e2_a_story_without_a_source_is_left_out_of_the_edition"
+    gh.logs[10] = "".join(f"2027-01-02T06:30:01Z FAILED {name}[case-{n}] - no\n" for n in range(200))
+    real = gh.api
+
+    def api(path: str, *a: Any, **k: Any) -> object:
+        if path == "pulls/31":
+            return {**gh.pulls[0], "head": {"sha": "a" * 40}}
+        return {"statuses": []} if path.startswith(f"commits/{'a' * 40}") else real(path, *a, **k)
+
+    monkeypatch.setattr(guard_cli, "api", api)
+    monkeypatch.setattr(digest_cli, "datetime", Clock)
+    monkeypatch.setenv("DATA_DIR", str(data))
+    assert digest_cli.main() == 0
+    assert len(gh.posted) == 1 and len(gh.sent) == 3
+    body = clean(gh.posted[0])
+    assert len(gh.posted[0]) < 60_000, len(gh.posted[0])
+    assert MARKER in body and "Health, 28 Dec to 3 Jan: " in body
+    assert "\nBugs: 200 new, 200 regressions, 3 open" in body
+    assert "Cut: " not in body, "short enough without cutting"
 
 
 def test_o10_2_mondays_digest_files_the_draft(gh: Repo, data: Path) -> None:
