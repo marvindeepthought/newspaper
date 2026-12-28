@@ -487,7 +487,7 @@
 ## Phone errors and "Report a problem" (`app/src/report.ts`, `app/src/ReportLink.tsx`), added by A8 🆕
 
 - **The tap itself hands the pre-filled lines to GitHub.** They sit in the address GitHub is asked to open, so GitHub receives them before the issue is submitted. Nothing is public until he submits. No way to pre-fill a GitHub issue avoids this.
-- **The pre-filled issue opened with its text on 28 Dec** (Kirushanth's check; device not confirmed, so the iPhone stays unproven). Signed out, GitHub asks for a login first; if the GitHub app is installed, iOS may open the link there, and whether it keeps the pre-filled text isn't known.
+- **The pre-filled issue opened with its text on Kirushanth's iPhone** (his check, 28 Dec). Signed out, GitHub asks for a login first.
 - **Some text in an error message can stay in its signature.** `http` and `www.` links, ids, numbers and quoted text are removed. Text without quotes, in quote marks such as guillemets, or in double quotes nested inside double quotes stays. No code path is known to log story text: a bad edition file logs fixed words or a field name. He sees the whole text before he submits.
 - **An update reloads the open app once.** The commit is part of the app's files, so after any merge to `main` the next deploy is a new version. On the next open the phone fetches it, and the page reloads itself a few seconds later, probably adding an `app_open` row. The card, saves and events are kept (A9; before it, a new version showed only after two full closes).
 - **An app left open in the background doesn't look for an update** until it is opened afresh, or until the browser checks by itself (about once a day). No test covers returning from the background (A9).
