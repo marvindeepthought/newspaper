@@ -472,7 +472,7 @@ Criterion 35's run-missing part is built in P9 as a script; O3 only wires it to 
 **Acceptance criteria:**
 - Unit: A8-1 `app_version` is the commit the app was built from, not `0.0.0`.
 - Unit: A8-2 the Stats screen lists `client_error` events of the last 7 days grouped by signature, with counts.
-- Playwright: A8-3 "Report a problem" on the Stats, error and delayed screens opens a pre-filled GitHub issue holding only app version, edition date, screen, online state and error signatures with counts; never the install id, saves, stats or reading events; nothing is sent before he submits it on GitHub.
+- Playwright: A8-3 "Report a problem" on the Stats, error and delayed screens opens a pre-filled GitHub issue holding only app version, edition date, screen, online state and error signatures with counts; never the install id, saves, stats or reading events; the app sends nothing itself, the tap hands GitHub only those lines, and nothing is public before he submits the issue (wording corrected by his card, 28 Dec).
 - Unit: A8-4 the tap logs its event (PRD §8.1).
 **Depends on:** A5. **Eval type:** code. **Needs you:** the merge; one try on the iPhone. If the 21-day trial restarts, this ships before its day 1 or after the verdict.
 
