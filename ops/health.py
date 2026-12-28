@@ -22,17 +22,18 @@ IST = timezone(timedelta(hours=5, minutes=30))
 RUNBOOK = "https://github.com/marvindeepthought/newspaper/blob/main/docs/runbook.md"
 BAD = ("failure", "timed_out", "startup_failure")
 IGNORED = ("cancelled", "skipped")
+MAX_LISTED = 5  # names on one line; the digest is one GitHub comment
 
 
 @dataclass(frozen=True)
 class Day:
-    """One IST day, from the data branch and the daily run that first published it."""
+    """One IST day, from the data branch and that day's `daily` runs."""
 
     day: date
     stories: int | None = None  # in the day's latest edition; None: no edition
-    event: str | None = None  # that run's trigger: "workflow_dispatch" or "schedule"
-    started: datetime | None = None  # when that run was created
-    live_at: datetime | None = None  # when it finished, deploy included
+    event: str | None = None  # the first run's trigger: "workflow_dispatch" or "schedule"
+    started: datetime | None = None  # when the first run was created
+    live_at: datetime | None = None  # when the first successful deploy finished
     selected: int = 0  # stories selected, promoted reserves that were tried included
     thin: int = 0  # of those, dropped for a thin source
     summary_failed: int = 0  # of those, dropped because the summary failed
@@ -245,7 +246,10 @@ def flaky(facts: Facts, config: Config) -> Verdict:
     seen = {name: n for name, n in need(facts.flaky).items() if n > 0}
     if not seen:
         return "ok", "none"
-    listed = ", ".join(f"{safe(name)} ({n})" for name, n in sorted(seen.items(), key=lambda t: (-t[1], t[0])))
+    ranked = sorted(seen.items(), key=lambda t: (-t[1], t[0]))
+    listed = ", ".join(f"{safe(name)} ({n})" for name, n in ranked[:MAX_LISTED])
+    if len(ranked) > MAX_LISTED:
+        listed += f" and {len(ranked) - MAX_LISTED} more"
     status: Status = "action" if max(seen.values()) >= config["flaky"]["action"] else "recovered"
     return status, f"failed, then passed on the same commit: {listed}."
 

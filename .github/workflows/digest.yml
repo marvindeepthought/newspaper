@@ -16,6 +16,10 @@ permissions:
   statuses: read
   issues: write
   checks: read
+# Two at once could both post.
+concurrency:
+  group: digest
+  cancel-in-progress: false
 jobs:
   digest:
     if: github.ref == 'refs/heads/main'

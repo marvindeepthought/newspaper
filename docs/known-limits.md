@@ -496,7 +496,8 @@
 ## Weekly Health section (`ops/health.py`, `ops/health_cli.py`), added by O9 🆕
 
 - **It reports; it doesn't page.** A problem that starts on a Tuesday is listed the next Monday. Only a late or missing edition, a broken app and lost data email at once (O8).
-- **"Edition live" is the end of the publishing run,** deploy included, not a visit to the site. A later rerun of the same day's edition doesn't change the day's time.
+- **"Edition live" is the end of `daily.yml`'s first successful deploy step that day,** not a visit to the site. An edition that only reached the site through `deploy-app.yml`, after a failed deploy, shows as "couldn't check".
+- **Re-running a `daily` run that had already deployed hides that deploy.** Only a run's latest attempt is read, so the day shows as "couldn't check", never as fine.
 - **A thin source is reported with the other lost stories.** It isn't a bug, but a feed that turns thin costs editions the same way.
 - **Flaky tests are named from job logs,** read by pattern for pytest, Vitest and Playwright. A new runner, or a log GitHub no longer holds, counts as "test not named". A failure fixed by a later commit isn't flaky and isn't listed.
 - **Token dates are typed in by hand** in `config/health.toml`, because the tokens' own settings can't be read from here. An empty date shows under "Couldn't check" every week.

@@ -421,6 +421,37 @@ def test_o10_4_the_section_names_what_could_not_be_read() -> None:
     assert "- Couldn't read: failed runs, merges" in lines
 
 
+@pytest.mark.parametrize(("count", "more"), [(5, 0), (6, 1), (300, 295)])
+def test_o10_4_the_section_lists_at_most_five_lines_of_each_kind(count: int, more: int) -> None:
+    ns = range(count)
+    m = merge(132, ago(5))
+    shut = tuple(bug(n, f"back {n}", open=False, closed=ago(3)) for n in ns)
+    found = Findings(to_file=tuple(New(f"refused {n}", 1) for n in ns), held=tuple(New(f"held {n}", 1) for n in ns),
+                     regressions=tuple(Regression(f"rise {n}", 0, 2, m) for n in ns), back=shut, open_count=count,
+                     oldest_days=30, decide=tuple((bug(n, title=f"old {n}"), 30) for n in ns))
+    text = bugs.section(found, [(bug(n, title=f"filed {n}", created=ago(0)), 1) for n in ns], [], TODAY)
+    head, *lines = [ln for ln in text.splitlines() if ln]
+    assert head == f"Bugs: {3 * count} new, {count} regressions, {count} open, oldest 30 days", "the full numbers"
+    for word in ("filed", "refused", "held", "rise", "back", "old"):
+        at = [i for i, ln in enumerate(lines) if re.search(rf"\b{word} \d+\b", ln)]
+        assert len(at) == 5 and at[4] - at[0] == 4, (word, lines)
+        kind = lines[at[0]].split(": ")[0]
+        rest = [ln for ln in lines if ln.startswith(f"{kind}: and ")]
+        assert rest == ([f"{kind}: and {more} more"] if more else []), (word, rest)
+        assert not more or lines[at[4] + 1] == rest[0], "right after its own kind"
+    assert len(lines) == 6 * (6 if more else 5)
+
+
+def test_o10_4_the_biggest_rises_are_the_ones_listed() -> None:
+    m = merge(132, ago(5))
+    counts = {"one": (0, 1), "big": (2, 9), "two": (1, 3), "most after": (9, 12), "four": (0, 4), "huge": (0, 20),
+              "five": (1, 6)}
+    found = Findings(regressions=tuple(Regression(s, b, a, m) for s, (b, a) in counts.items()))
+    lines = [ln for ln in bugs.section(found, [], [], TODAY).splitlines() if ln.startswith("- After a merge: ")]
+    assert [ln.split(": ")[1].split(",")[0] for ln in lines] == [
+        "huge", "big", "five", "four", "most after", "and 2 more"]
+
+
 def test_o10_4_names_in_the_section_cannot_link_hide_or_ping() -> None:
     bad = "x](https://evil.example) <!-- @someone\n#12"
     b, m = bug(1, None, title=bad, created=ago(30)), merge(5, ago(3), bad)

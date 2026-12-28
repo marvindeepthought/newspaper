@@ -2,7 +2,7 @@
 
 Contract: ops/README.md, "Weekly Health section (issue O9)". GitHub is a fake behind `guard_cli.api` and
 `guard_cli.pages`; job logs come from a replaced `health_cli.job_log`. The `data` branch is a small made-up folder.
-The folder is also a git repository with the same commits the fake serves, so either way of reading them works.
+As in daily.yml, every run commits to the data branch, whether it published or not: commits prove nothing.
 """
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 
 from ops import digest_cli, guard_cli, health_cli
-from ops.health import Day, Facts
+from ops.health import Day, Facts, Result, checks, load_config
 from pipeline.sources import load_sources
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -28,6 +28,7 @@ TODAY = date(2027, 1, 4)
 NOW = datetime(2027, 1, 4, 1, 27, tzinfo=UTC)  # Monday 06:57 IST
 WEEK = [TODAY - timedelta(days=n) for n in range(7, 0, -1)]  # 28 Dec to 3 Jan
 MARKER = "<!-- health:2027-W01 -->"
+DEPLOY = "Deploy to production"  # the step in daily.yml's publish job
 Json = dict[str, Any]
 # The contract adds `data` to digest_cli.build; Any, so mypy accepts this file before and after the build.
 build: Any = digest_cli.build
@@ -97,6 +98,10 @@ def inside(stamp: str, spec: str) -> bool:
     return low(spec) <= t <= high(spec)
 
 
+def ci_job(id: int, name: str, conclusion: str, attempt: int = 1) -> Json:
+    return {"id": id, "name": name, "conclusion": conclusion, "status": "completed", "run_attempt": attempt}
+
+
 class GitHub:
     """Serves the paths the contract names, with GitHub's filters and paging. Other paths raise and are noted."""
 
@@ -111,6 +116,7 @@ class GitHub:
         self.broken: list[str] = []  # path prefixes that fail
         self.unknown: list[str] = []
         self.posted: list[str] = []
+        monkeypatch.setenv("GITHUB_REPOSITORY", "o/r")
         real_pages = guard_cli.pages  # it calls guard_cli.api, which is this fake
         monkeypatch.setattr(guard_cli, "api", self.api)
         monkeypatch.setattr(guard_cli, "pages", real_pages)
@@ -121,7 +127,25 @@ class GitHub:
             "id": id, "name": name, "path": f".github/workflows/{name}.yml", "event": "push", "head_branch": "main",
             "head_sha": f"{id:040x}", "status": "completed" if conclusion else "in_progress",
             "conclusion": conclusion, "run_attempt": 1, "created_at": created, "run_started_at": created,
-            "updated_at": created, "html_url": f"https://github.com/o/r/actions/runs/{id}", **more})
+            "updated_at": created, "html_url": f"https://github.com/o/r/actions/runs/{id}",
+            "head_repository": {"full_name": "o/r"}, **more})
+
+    def daily(self, id: int, created: str, deploy: str, ended: str, *, build: str = "success", publish: str = "success",
+              **more: Any) -> None:
+        """A `daily` run; replaces an earlier one with this id. `deploy`: how the step ended, at `ended`. The run
+        itself ends 30 seconds later, as its `publish` job did. `build` and `publish`: how each job ended; daily.yml
+        skips both in a dry run and while DAILY_LIVE is off, and `publish` when `build` failed."""
+        self.runs = [r for r in self.runs if r["id"] != id]
+        after = f"{parse(ended) + timedelta(seconds=30):%Y-%m-%dT%H:%M:%SZ}"
+        ran = build if build != "success" else publish
+        self.run(id, "daily", created, **{"conclusion": "success" if ran == "skipped" else ran,
+                                          "event": "workflow_dispatch", "updated_at": after, **more})
+        steps = [("Run the pipeline", "success"), ("Commit the run to the data branch", "success"),
+                 (DEPLOY, deploy), ("Summary", "success")]
+        self.jobs[id] = [ci_job(id * 10, "build", build), {
+            **ci_job(id * 10 + 1, "publish", publish), "steps": [] if publish == "skipped" else [
+                {"number": n, "name": name, "status": "completed", "conclusion": how, "started_at": created,
+                 "completed_at": ended} for n, (name, how) in enumerate(steps, 1)]}]
 
     def job_log(self, job_id: Any) -> str:
         return self.logs[int(job_id)]
@@ -143,7 +167,8 @@ class GitHub:
 
         if m := re.fullmatch(r"actions/(?:workflows/([\w-]+)\.yml/)?runs", where):
             hits = [r for r in self.runs if m[1] in (None, r["name"]) and self.matches(r, q)]
-            return page(sorted(hits, key=lambda r: str(r["created_at"]), reverse=True), "workflow_runs")
+            hits.sort(key=lambda r: str(r["created_at"]), reverse=True)
+            return page(hits[:1000], "workflow_runs")  # GitHub lists no more than 1,000
         if m := re.fullmatch(r"actions/runs/(\d+)(?:/attempts/(\d+))?", where):
             return next(r for r in self.runs if r["id"] == int(m[1]))
         if m := re.fullmatch(r"actions/runs/(\d+)(?:/attempts/(\d+))?/jobs", where):
@@ -206,7 +231,7 @@ def data(tmp_path: Path, gh: GitHub) -> Path:
     for n, day in enumerate(WEEK):
         small_day(folder, day)
         utc = day - timedelta(days=1)  # 05:07 IST is 23:37 UTC the day before
-        gh.run(100 + n, "daily", f"{utc}T23:37:05Z", event="workflow_dispatch", updated_at=f"{day}T00:09:00Z")
+        gh.daily(100 + n, f"{utc}T23:37:05Z", "success", f"{day}T00:09:00Z")
         gh.run(200 + n, "morning", f"{day}T01:27:04Z", event="workflow_dispatch")
         gh.run(300 + n, "digest", f"{day}T01:27:06Z", event="workflow_dispatch")
         commits.append((f"run {day} data/runs/{day}/v1/ (workflow_dispatch, run {100 + n}/1)", f"{day}T00:05:00Z",
@@ -372,33 +397,119 @@ def test_o9_1_gather_today_is_the_ist_date(gh: GitHub, data: Path, now: datetime
     assert got.days[-1].day == today - timedelta(days=1)
 
 
-def test_o9_1_gather_the_first_commit_names_the_run_that_published(gh: GitHub, tmp_path: Path) -> None:
-    folder = tmp_path / "two"
-    folder.mkdir()
-    day = date(2027, 1, 1)  # its run started on 31 Dec in UTC
-    small_day(folder, day)
-    edition(folder, day, 2, 20)
-    gh.run(11, "daily", "2026-12-31T23:37:05Z", event="workflow_dispatch", updated_at="2027-01-01T00:20:00Z")
-    gh.run(12, "daily", "2027-01-01T04:00:00Z", event="schedule", updated_at="2027-01-01T04:30:00Z")
-    commit_all(folder, gh, [
-        ("something else", "2026-12-31T23:50:00Z", "README.md"),
-        (f"run {day} data/runs/{day}/v1/ (workflow_dispatch, run 11/1)", "2027-01-01T00:15:00Z",
-         f"runs/{day}/v1/log.jsonl"),
-        (f"run {day} data/runs/{day}/v2/ (schedule, run 12/1)", "2027-01-01T04:25:00Z", f"runs/{day}/v2/log.jsonl"),
-    ])
-    got = day_of(gather(gh, folder), day)
-    assert got.stories == 20
-    assert got.event == "workflow_dispatch"
-    assert got.started == datetime(2026, 12, 31, 23, 37, 5, tzinfo=UTC)
-    assert got.live_at == datetime(2027, 1, 1, 0, 20, tzinfo=UTC)
+# 1 Jan: run 104 started at 05:07 IST, 23:37:05 UTC on 31 Dec. Its commit is on the data branch whatever it did.
+NEW_YEAR = date(2027, 1, 1)
+FIRST = "2026-12-31T23:37:05Z"
+STARTED = datetime(2026, 12, 31, 23, 37, 5, tzinfo=UTC)
 
 
-def test_o9_2_gather_a_run_that_cannot_be_read_leaves_its_times_none(gh: GitHub, data: Path) -> None:
-    gh.broken = ["actions/runs/103"]
+def result(f: Facts, id: str) -> Result:
+    return next(r for r in checks(f, load_config(ROOT / "config" / "health.toml")) if r.id == id)
+
+
+def test_o9_1_gather_a_day_is_live_when_its_deploy_step_ends(gh: GitHub, data: Path) -> None:
     got = gather(gh, data)
-    lost, fine = day_of(got, WEEK[3]), day_of(got, WEEK[4])
-    assert (lost.stories, lost.started, lost.live_at) == (18, None, None)
-    assert fine.started is not None and fine.live_at is not None
+    for day in WEEK:
+        d = day_of(got, day)
+        before = day - timedelta(days=1)
+        assert d.event == "workflow_dispatch"
+        assert d.started == datetime(before.year, before.month, before.day, 23, 37, 5, tzinfo=UTC)
+        assert d.live_at == datetime(day.year, day.month, day.day, 0, 9, tzinfo=UTC), "the step's end, not the run's"
+    assert result(got, "on_time").status == result(got, "worker_start").status == "ok"
+
+
+def test_o9_1_gather_a_failed_first_run_makes_the_day_late_though_it_started_on_time(gh: GitHub, data: Path) -> None:
+    gh.daily(104, FIRST, "skipped", "2026-12-31T23:52:00Z", publish="failure")
+    gh.daily(120, "2027-01-01T03:30:00Z", "success", "2027-01-01T03:55:00Z")  # 09:00 IST
+    got = gather(gh, data)
+    day = day_of(got, NEW_YEAR)
+    assert (day.event, day.started) == ("workflow_dispatch", STARTED)
+    assert day.live_at == datetime(2027, 1, 1, 3, 55, tzinfo=UTC)
+    late = result(got, "on_time")
+    assert late.status == "recovered" and "1 Jan" in late.text, late
+    assert result(got, "worker_start").status == "ok"
+
+
+def test_o9_1_gather_a_failed_deploy_does_not_make_the_day_live(gh: GitHub, data: Path) -> None:
+    gh.daily(104, FIRST, "failure", "2027-01-01T00:09:00Z", publish="failure")
+    gh.daily(120, "2027-01-01T00:37:05Z", "success", "2027-01-01T01:45:00Z", event="schedule")  # live at 07:15 IST
+    got = gather(gh, data)
+    day = day_of(got, NEW_YEAR)
+    assert (day.event, day.started) == ("workflow_dispatch", STARTED), "the first run's, not the one that deployed"
+    assert day.live_at == datetime(2027, 1, 1, 1, 45, tzinfo=UTC)
+    assert result(got, "on_time").status == "recovered"
+
+
+def test_o9_1_gather_a_run_that_ended_red_after_a_good_deploy_is_live(gh: GitHub, data: Path) -> None:
+    gh.daily(104, FIRST, "success", "2027-01-01T00:12:00Z", publish="failure")  # a thin edition
+    gh.daily(120, "2027-01-01T03:30:00Z", "success", "2027-01-01T03:55:00Z")
+    got = gather(gh, data)
+    assert day_of(got, NEW_YEAR).live_at == datetime(2027, 1, 1, 0, 12, tzinfo=UTC)
+    assert result(got, "on_time").status == "ok"
+
+
+def test_o9_1_gather_the_backup_run_that_skips_its_deploy_changes_nothing(gh: GitHub, data: Path) -> None:
+    gh.daily(120, "2027-01-01T00:37:05Z", "skipped", "2027-01-01T00:38:00Z", event="schedule")  # 06:07 IST
+    day = day_of(gather(gh, data), NEW_YEAR)
+    assert (day.event, day.started) == ("workflow_dispatch", STARTED)
+    assert day.live_at == datetime(2027, 1, 1, 0, 9, tzinfo=UTC)
+
+
+def test_o9_1_gather_a_dry_run_and_a_branch_run_are_ignored(gh: GitHub, data: Path) -> None:
+    # A dry run on main: daily.yml skips both jobs.
+    gh.daily(118, "2026-12-31T22:00:00Z", "skipped", "2026-12-31T22:10:00Z", build="skipped", publish="skipped")
+    gh.jobs[118].append(ci_job(1182, "dry-run", "success"))
+    gh.daily(119, "2026-12-31T22:30:00Z", "success", "2026-12-31T22:40:00Z", head_branch="claude/x")
+    day = day_of(gather(gh, data), NEW_YEAR)
+    assert (day.event, day.started) == ("workflow_dispatch", STARTED)
+    assert day.live_at == datetime(2027, 1, 1, 0, 9, tzinfo=UTC)
+
+
+@pytest.mark.parametrize("off", ["dry run", "DAILY_LIVE off"])
+def test_o9_1_gather_a_run_that_failed_in_build_is_the_days_start(gh: GitHub, data: Path, off: str) -> None:
+    dry = off == "dry run"
+    # Neither job ran in this one, so it is no start, though it is the oldest.
+    gh.daily(118, "2026-12-31T22:00:00Z", "skipped", "2026-12-31T22:10:00Z", build="skipped", publish="skipped",
+             event="workflow_dispatch" if dry else "schedule", conclusion="success" if dry else "skipped")
+    gh.jobs[118].append(ci_job(1182, "dry-run", "success" if dry else "skipped"))
+    gh.daily(104, FIRST, "skipped", "2026-12-31T23:45:00Z", build="failure", publish="skipped")  # 05:07 IST
+    gh.daily(120, "2027-01-01T00:37:05Z", "success", "2027-01-01T01:05:00Z", event="schedule")  # 06:07 IST
+    got = gather(gh, data)
+    day = day_of(got, NEW_YEAR)
+    assert (day.event, day.started) == ("workflow_dispatch", STARTED)
+    assert day.live_at == datetime(2027, 1, 1, 1, 5, tzinfo=UTC)
+    assert result(got, "worker_start").status == result(got, "on_time").status == "ok"
+
+
+@pytest.mark.parametrize("unread", [104, 119])
+def test_o9_2_gather_a_run_that_cannot_be_read_before_a_deploy_leaves_the_day_unknown(
+    gh: GitHub, data: Path, unread: int
+) -> None:
+    gh.daily(104, FIRST, "skipped", "2026-12-31T23:52:00Z", publish="failure")
+    gh.daily(119, "2027-01-01T00:37:05Z", "skipped", "2027-01-01T00:50:00Z", publish="failure", event="schedule")
+    gh.daily(120, "2027-01-01T03:30:00Z", "success", "2027-01-01T03:55:00Z")
+    gh.broken = [f"actions/runs/{unread}/jobs"]  # it may have been the one that deployed
+    got = gather(gh, data)
+    assert (day_of(got, NEW_YEAR).stories, day_of(got, NEW_YEAR).live_at) == (18, None)
+    assert day_of(got, WEEK[5]).live_at is not None, "the other days are read"
+    assert result(got, "on_time").status == "unknown"
+
+
+def test_o9_2_gather_a_run_that_cannot_be_read_after_the_deploy_is_ignored(gh: GitHub, data: Path) -> None:
+    gh.daily(120, "2027-01-01T00:37:05Z", "skipped", "2027-01-01T00:38:00Z", event="schedule")
+    gh.broken = ["actions/runs/120/jobs"]
+    got = gather(gh, data)
+    assert day_of(got, NEW_YEAR).live_at == datetime(2027, 1, 1, 0, 9, tzinfo=UTC)
+    assert result(got, "on_time").status == "ok"
+
+
+def test_o9_2_gather_an_edition_no_deploy_was_found_for_is_unknown(gh: GitHub, data: Path) -> None:
+    gh.daily(104, FIRST, "failure", "2027-01-01T00:09:00Z", publish="failure")
+    got = gather(gh, data)
+    day = day_of(got, NEW_YEAR)
+    assert (day.stories, day.started, day.live_at) == (18, STARTED, None)
+    assert result(got, "on_time").status == "unknown"
+    assert result(got, "worker_start").status == "ok"
 
 
 def test_o9_1_gather_finished_runs_on_main_of_the_week(gh: GitHub, data: Path) -> None:
@@ -435,10 +546,6 @@ def test_o9_1_gather_workflow_states_and_configured_feeds(gh: GitHub, data: Path
     assert sorted(got.feeds) == sorted(f.id for f in load_sources(ROOT / "config" / "sources.yaml"))
 
 
-def ci_job(id: int, name: str, conclusion: str, attempt: int = 1) -> Json:
-    return {"id": id, "name": name, "conclusion": conclusion, "status": "completed", "run_attempt": attempt}
-
-
 def test_o9_1_gather_counts_tests_that_failed_then_passed_on_one_commit(gh: GitHub, data: Path) -> None:
     pr: Json = {"head_branch": "claude/x", "event": "pull_request"}
     one = "2026-12-30T05:00:01Z FAILED ops/tests/test_a.py::test_wobbly - assert 1 == 2\n"
@@ -463,6 +570,31 @@ def test_o9_1_gather_counts_tests_that_failed_then_passed_on_one_commit(gh: GitH
     got = gather(gh, data)
     assert got.flaky is not None
     assert dict(got.flaky) == {"ops/tests/test_a.py::test_wobbly": 2, "app (test not named)": 1}
+
+
+def test_o9_1_gather_flaky_runs_from_forks_are_ignored(gh: GitHub, data: Path) -> None:
+    fork: Json = {"head_branch": "main", "event": "pull_request", "head_repository": {"full_name": "stranger/r"}}
+    gh.run(31, "ci", "2026-12-30T05:00:00Z", run_attempt=2, **fork)
+    gh.run(32, "ci", "2026-12-31T05:00:00Z", "failure", head_sha="b" * 40, **fork)
+    gh.run(33, "ci", "2026-12-31T06:00:00Z", head_sha="b" * 40, **fork)
+    gh.run(34, "ci", "2027-01-01T05:00:00Z", run_attempt=2, event="pull_request", head_branch="claude/x")
+    for run_id in (31, 32, 34):
+        gh.jobs[run_id] = [ci_job(run_id * 10, "python", "failure")]
+        gh.logs[run_id * 10] = f"2027-01-01T05:00:01Z FAILED ops/tests/test_a.py::test_of_{run_id} - no\n"
+    gh.jobs[34].append(ci_job(341, "python", "success", 2))
+    got = gather(gh, data)
+    assert got.flaky is not None and dict(got.flaky) == {"ops/tests/test_a.py::test_of_34": 1}
+
+
+def test_o9_1_gather_flaky_runs_from_a_deleted_fork_are_ignored(gh: GitHub, data: Path) -> None:
+    pr: Json = {"head_branch": "claude/x", "event": "pull_request", "run_attempt": 2}
+    gh.run(31, "ci", "2026-12-30T05:00:00Z", head_repository=None, **pr)
+    gh.run(32, "ci", "2026-12-31T05:00:00Z", **pr)
+    for run_id in (31, 32):
+        gh.jobs[run_id] = [ci_job(run_id * 10, "python", "failure"), ci_job(run_id * 10 + 1, "python", "success", 2)]
+        gh.logs[run_id * 10] = f"2026-12-31T05:00:01Z FAILED ops/tests/test_a.py::test_of_{run_id} - no\n"
+    got = gather(gh, data)
+    assert got.flaky is not None and dict(got.flaky) == {"ops/tests/test_a.py::test_of_32": 1}
 
 
 def test_o9_1_gather_a_log_that_names_no_test(gh: GitHub, data: Path) -> None:

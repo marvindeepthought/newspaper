@@ -17,6 +17,7 @@ MAX_SIGNATURE = 120
 MAX_TITLE = 100
 MAX_RUNS = 5
 MAX_MERGES = 10
+MAX_LISTED = 5  # lines of one kind in the section; the digest is one GitHub comment
 WEEK = timedelta(days=7)
 
 URL_TEXT = re.compile(r"""(?:https?://|www\.)[^\s"'`“”‘’)\]<>]*""", re.I)
@@ -253,15 +254,21 @@ def section(findings: Findings, filed: Sequence[tuple[Bug, int]], unread: Sequen
     head = f"Bugs: {len(filed) + len(not_filed)} new, {_count(len(f.regressions), 'regression')}, {opened} open"
     if f.oldest_days is not None:
         head += f", oldest {_count(f.oldest_days, 'day')}"
-    lines = [f"- New: {_bug_link(b)}, {_count(n, 'case')}" for b, n in filed]
-    lines += [f"- New, not filed (3 a week): {safe(n.signature)}, {_count(n.count, 'case')}" for n in f.held]
-    lines += [f"- New, not filed (the issue couldn't be opened): {safe(n.signature)}, {_count(n.count, 'case')}"
-              for n in f.to_file]
-    lines += [f"- After a merge: {safe(r.signature)}, {r.before} before and {r.after} after {_merge_link(r.merge)}"
-              for r in f.regressions]
-    lines += [f"- Back after closing: {_bug_link(b)}" for b in f.back]
-    lines += [f"- Decide: {_bug_link(b)} has been open {age} days. Label it `ready` or close it."
-              for b, age in f.decide]
+    kinds = [
+        [f"- New: {_bug_link(b)}, {_count(n, 'case')}" for b, n in filed],
+        [f"- New, not filed (the issue couldn't be opened): {safe(n.signature)}, {_count(n.count, 'case')}"
+         for n in f.to_file],
+        [f"- New, not filed (3 a week): {safe(n.signature)}, {_count(n.count, 'case')}" for n in f.held],
+        [f"- After a merge: {safe(r.signature)}, {r.before} before and {r.after} after {_merge_link(r.merge)}"
+         for r in sorted(f.regressions, key=lambda r: r.before - r.after)],
+        [f"- Back after closing: {_bug_link(b)}" for b in f.back],
+        [f"- Decide: {_bug_link(b)} has been open {age} days. Label it `ready` or close it." for b, age in f.decide],
+    ]
+    lines = []
+    for kind in kinds:
+        lines += kind[:MAX_LISTED]
+        if len(kind) > MAX_LISTED:
+            lines.append(f"{kind[0].split(': ')[0]}: and {len(kind) - MAX_LISTED} more")
     if unread:
         lines.append(f"- Couldn't read: {', '.join(unread)}")
     return "\n".join([head, "", *lines] if lines else [head])
