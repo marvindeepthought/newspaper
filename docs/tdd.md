@@ -141,7 +141,9 @@ The daily job is one workflow with two schedules. Every model result is saved as
 | --- | --- | --- | --- |
 | `daily.yml` | cron `7 5 * * *` and `7 6 * * *`, `timezone: Asia/Kolkata` \[verified syntax\]; also by hand with `--rerun` | `data` branch, production deploy | runs the pipeline and publishes |
 | `watchdog.yml` | cron `11 6 * * *` and `11 7 * * *` IST | nothing | fails, so you get an email, if today's run hasn't started by 6:11 or today's edition isn't live by 7:11 |
-| `ci.yml` | every pull request | nothing | tests, lint, types; never a paid API (section 12) |
+| 🆕 `morning.yml` | the Cloudflare Worker, 6:57 IST | nothing | checks that today's edition is live, opens the app in a browser, pings Healthchecks.io; on Tuesdays checks that Monday's Health section was posted (ops/README.md) |
+| 🆕 `digest.yml` | the Cloudflare Worker, 6:57 IST; GitHub's schedule as the late backup | a comment on the digest issue | merges and what waits on Kirushanth; on Mondays the Health section (ops/README.md) |
+| `ci.yml` | every pull request, 🆕 every push to `main` | nothing | tests, lint, types, 🆕 the Worker's tests; never a paid API (section 12) |
 | `deploy-app.yml` | merge to `main` that touches `app/` | production deploy | rebuilds the app with every published edition |
 | `dev-run.yml` | by hand, from a branch | a build artifact | the pipeline with the test key; uploads its `cost.jsonl`; never deploys |
 | `preview.yml` | app pull requests | preview deploy | a sample edition on a Cloudflare preview branch, never production |
@@ -270,7 +272,7 @@ Alerts are GitHub's own failure emails, so no mail service or new account is nee
 
 Each failure writes a one-line reason to the run's summary page, which the email links to. The health step records sent alerts in the run log, so each problem emails once. The watchdog has its own test, a simulated missing run.
 
-**Blind spot:** the watchdog is a scheduled workflow too. If GitHub's scheduler stalls for hours, neither runs, and no email comes; the app shows Delayed. An outside dead-man service would close this gap at the cost of an account and a host (section 15). 🆕 In a public repo, a schedule pauses after 60 days without activity \[verified\]; the daily commits to the data branch should count \[guess\], and the watchdog emails if they don't.
+**Blind spot:** the watchdog is a scheduled workflow too. If GitHub's scheduler stalls for hours, neither runs, and no email comes; the app shows Delayed. 🆕 Since O8 and O9 the Cloudflare Worker starts the edition and the 6:57 morning check on time, and Healthchecks.io, outside both, emails when that check never ran. 🆕 In a public repo, a schedule pauses after 60 days without activity \[verified\]; the daily commits to the data branch should count \[guess\], and the watchdog emails if they don't.
 
 **Backups:** GitHub holds the code, specs, editions, run logs and test labels. Usage events live only on the phone until exported; the end-card reminder after 7 days limits any loss to a week \[PRD §11: export reminder\]. Saved items have no backup, by your 3 Dec choice. The analysis script merges several export files, so there is no import into the app.
 
@@ -340,7 +342,7 @@ What it asks of you: about 80 more labels, roughly 3 sittings, and 20 summary gr
 
 ## 13. Secrets and hosts (for your approval)
 
-Approving this page approves four secrets, one access rule and the hosts below; the feed hosts come back to you as one list after the spike.
+Approving this page approves four secrets (🆕 a fifth, `HEALTHCHECK_URL`, came with O8 on his 27 Dec card), one access rule and the hosts below; the feed hosts come back to you as one list after the spike.
 
 **Secrets** (GitHub Actions secrets only; never in the repo, the app or a chat):
 
@@ -367,7 +369,7 @@ Approving this page approves four secrets, one access rule and the hosts below; 
 | `github.com` | checkout and commits |
 | 🆕 `hc-ping.com` | the outside heartbeat, one ping a morning with no content (O8, his card 27 Dec) |
 | 🆕 `api.github.com` | O5, approved by the owner's card (11 Dec): `python -m pipeline.devcost fetch` lists `dev-run.yml` runs and their `dev-cost-*` artifacts and asks for each artifact's zip, read only, with the job's own `GITHUB_TOKEN` (`actions: read`), in `dev-run.yml` and (once O2 wires it) `daily.yml` |
-| 🆕 GitHub's artifact storage (the signed `Location` GitHub answers a zip download with; today Azure Blob Storage, `*.blob.core.windows.net`) | O5, approved by the same card: the one redirect `devcost` follows to download a cost artifact, https only and without the token |
+| 🆕 GitHub's artifact storage (the signed `Location` GitHub answers a zip download with; today Azure Blob Storage, `*.blob.core.windows.net`) | O5, approved by the same card: the one redirect `devcost` follows to download a cost artifact, https only and without the token. 🆕 O9 reads failed `ci` job logs from the same storage, the same way, in `digest.yml` |
 | `pypi.org`, `files.pythonhosted.org`, `registry.npmjs.org` | installing locked packages at build time; 🆕 the deploy also fetches the pinned wrangler (`npx wrangler@<version>`) from `registry.npmjs.org` at deploy time |
 | The Hindu, Indian Express, Livemint; one of BBC World, Guardian World or Al Jazeera | feeds and article pages, per the 3 Dec decision |
 | Cricket, football, tech and science feeds | chosen in the spike; their domains come to you as one list before the first real run |

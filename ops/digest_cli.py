@@ -3,14 +3,17 @@ dispatched at 06:57 IST, with a late schedule as backup).
 
 Lists PRs merged into main in the last 24 hours and comments on the "Merge
 digest" issue named in ops/digest-issue.txt. On Mondays it adds the weekly pick
-of 2 low-risk merges from last ISO week. Posts nothing when there is nothing.
+of 2 low-risk merges from last ISO week and the Health section (issue O9), so a Monday
+always posts. On other days it posts nothing when there is nothing.
 """
 from __future__ import annotations
 
+import os
 import sys
 from datetime import UTC, datetime, timedelta, timezone
+from pathlib import Path
 
-from ops import guard_cli, merge_cli
+from ops import guard_cli, health_cli, merge_cli
 from ops.digest import Merge, Waiting, line, message, waiting_section, weekly_pick
 
 ISSUE_FILE = "ops/digest-issue.txt"
@@ -110,21 +113,36 @@ def waiting_prs() -> list[Waiting]:
     return out
 
 
-def build(now: datetime) -> str | None:
+def build(now: datetime, data: Path) -> str | None:
     parts: list[str] = []
+    report_day = now.astimezone(IST).isoweekday() == 1
     try:
         waiting = waiting_section(waiting_prs())
     except Exception as e:  # the merge list still goes out
         waiting = f"Waiting on you: couldn't list open PRs ({type(e).__name__}); check the PR list."
     if waiting:
         parts.append(waiting)
-    daily = message(merged_between(now - timedelta(hours=24), now), now.date().isoformat())
+    try:
+        daily = message(merged_between(now - timedelta(hours=24), now), now.date().isoformat())
+    except Exception as e:
+        if not report_day:
+            raise
+        daily = f"Merges to main: couldn't list them ({type(e).__name__}); check the PR list."
     if daily:
         parts.append(daily)
+    if report_day:
+        try:
+            parts.append(health_cli.report(now, data))
+        except Exception as e:
+            parts.append(health_cli.not_built(now, e))
     if now.isoweekday() == 1:
         monday = (now - timedelta(days=7)).replace(hour=0, minute=0, second=0, microsecond=0)
         year, week, _ = monday.isocalendar()
-        picks = weekly_pick(merged_between(monday, monday + timedelta(days=7)), year, week)
+        try:
+            picks = weekly_pick(merged_between(monday, monday + timedelta(days=7)), year, week)
+        except Exception as e:  # the Health section still goes out
+            picks = []
+            parts.append(f"Weekly spot check: couldn't list last week's merges ({type(e).__name__}).")
         if picks:
             parts.append(f"Weekly spot check, {year}-W{week:02d}: read these low-risk merges in full.\n\n"
                          + "\n".join(line(m) for m in picks))
@@ -154,7 +172,7 @@ def main() -> int:
     if posted_today(now):
         print("Digest already posted today; nothing posted.")
         return 0
-    text = build(now)
+    text = build(now, Path(os.environ.get("DATA_DIR", "data")))
     if text is None:
         print("No merges in the last 24 hours; nothing posted.")
         return 0
