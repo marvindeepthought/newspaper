@@ -366,11 +366,22 @@ def test_o10_2_the_draft_lists_the_merges_from_the_day_before_the_first_case() -
 def test_o10_2_the_title_is_safe_and_at_most_100_characters() -> None:
     sig = "ci test a[x] <!-- @someone #12"
     title, _ = bugs.draft(3, sig, [case(sig, ago(1))], [])
-    assert title == f"B3 {safe(sig)}"
-    for char in "x@<":
+    assert title == "B3 ci test a[x] <!-- @\u200bsomeone #\u200b12", "GitHub shows titles as plain text"
+    for char, shown in {"x": "x", "@": "@\u200b", "#": "#\u200b", "<": "<"}.items():
         title, _ = bugs.draft(12, char * 120, [case(char * 120, ago(1))], [])
-        assert len(title) <= 100 and title.startswith("B12 " + safe(char)), title
-    assert bugs.draft(12, "x" * 120, [case("x" * 120, ago(1))], [])[0] == "B12 " + "x" * 96
+        assert len(title) <= 100 and title.startswith("B12 " + shown), title
+    for char in "x<":
+        assert bugs.draft(12, char * 120, [case(char * 120, ago(1))], [])[0] == "B12 " + char * 96
+
+
+def test_o10_2_a_number_mark_is_literal_in_the_title_and_escaped_in_the_section() -> None:
+    sig = "daily / run / Run it: got <n> rows"
+    title, _ = bugs.draft(3, sig, [case(sig, ago(1))], [])
+    assert title == "B3 daily / run / Run it: got <n> rows"
+    filed = bug(3, sig, title=title, created=ago(0))
+    lines = bugs.section(Findings(open_count=1, oldest_days=0), [(filed, 1)], [], TODAY).splitlines()
+    new = [ln for ln in lines if ln.startswith("- New: ")]
+    assert len(new) == 1 and "got &lt;n> rows" in new[0] and "<n>" not in new[0], lines
 
 
 # ================================================================ O10-4: the section
