@@ -431,6 +431,51 @@ Criterion 35's run-missing part is built in P9 as a script; O3 only wires it to 
 - Unit (CLI): O7-11 reserves have their own 20-page cap (`promote.MAX_RESERVE_PAGES`), separate from full_text's 20, so a run fetches at most 40 pages; a reserve past it uses its RSS text with no request.
 **Depends on:** P4 to P8 (merged). **Eval type:** code only (no prompt or model change). **Needs you:** merge (high risk: `pipeline/`); `approved-by-owner` on the `daily.yml` change for O7-10 (`.github/`, G4). The page cap (20 primary pages plus up to 20 reserve pages) was approved on his card, 27 Dec.
 
+## After launch: monitoring 🆕
+
+### O8 On-time morning check and outside heartbeat 🆕
+(Kirushanth's card, 27 Dec, "Yes, all five items" on the monitoring plan.)
+**Goal:** a check that runs before 7:00 IST, not hours later, and one alarm outside GitHub and Cloudflare when that check doesn't run. From 19 to 27 Dec all 9 editions were late while all 18 watchdog runs were green, because GitHub started them after 11 AM. Contract: pipeline/README.md, "Morning check (issue O8)".
+**Acceptance criteria:**
+- Unit: O8-1 `python -m pipeline.morning` exits 1 with `edition-not-live <date>` when today's edition isn't live, and 0 with `ok <date>` when it is, at any clock time.
+- Unit: O8-2 it exits 1 with `data-lost <dates>` when an edition file or run folder is missing from `data` for any date from 2026-12-19 to yesterday that isn't in `config/known-gaps.txt`; both problems are reported on one line.
+- Unit: O8-3 the Worker's `27 1 * * *` cron (06:57 IST) starts `morning.yml` and `digest.yml` on `main`, each tried even if the other fails, and never `daily.yml`; the 05:07 and 06:07 crons behave as before.
+- Unit: O8-4 `morning.yml` runs only by dispatch on `main`; with `DAILY_LIVE` not `true` it checks nothing but still pings; the ping job runs whatever the checks' result, holds the only secret (`HEALTHCHECK_URL`), and runs no repo or npm code.
+- Unit: O8-5 the browser check opens the live app with its clock at 07:01 IST, passes when a card with a headline shows, fails only after two failed tries, and runs only when the edition is live.
+- Unit: O8-6 `digest.yml` can also be dispatched, and posts at most once per IST day.
+- Check (post-merge): the Worker is redeployed; one forced failure emails Kirushanth; one skipped ping makes Healthchecks.io email him.
+**Depends on:** O3, O6, M3; the Worker is redeployed only after the 28 and 29 Dec editions are both on time. **Eval type:** code + live. **Needs you:** the Healthchecks.io account and secret, `approved-by-owner`, the merge, an OK for the redeploy.
+
+### O9 Weekly Health section 🆕
+(Same card.)
+**Goal:** a Health section in the Merge digest issue every Monday, posted even when all is well, recomputed from GitHub's run history and the `data` branch; no new store.
+**Acceptance criteria:**
+- Unit: O9-1 each check has a "recovered" and a "needs action" threshold, read from one config file: edition live by 07:00, start on time, stories per edition, stories lost to one cause, run cost and month projection, feeds down or stale, failed runs on `main` without guard refusals, morning check and digest on time, workflows switched off, flaky tests, token expiry dates.
+- Unit: O9-2 the section always posts on Monday; a check that can't be computed says so and doesn't stop the rest; a missing Monday report is flagged by the next morning check.
+- Unit: O9-3 each finding names its first action, and docs/runbook.md has a line for it.
+- CI: O9-4 `ci.yml` also runs on every push to `main`, and runs the Worker's tests.
+**Depends on:** O8. **Eval type:** code. **Needs you:** token expiry dates; `approved-by-owner`; the merge. Thresholds are reviewed on 11 Jan 2027.
+
+### O10 Bug stream 🆕
+(Same card.)
+**Goal:** every new kind of failure becomes one tracked draft issue.
+**Acceptance criteria:**
+- Unit: O10-1 failures are grouped by signature (step, error type, message without numbers and ids); editorial drops (caps, threshold, excluded, out of window) are never bugs.
+- Unit: O10-2 the weekly job opens one draft issue per new signature, titled `B<n> ...`, labelled `bug` and never `ready`, with first and last seen, count, run links and the merges since it was last absent, and no article text; at most 3 a week, the rest listed; a known signature opens nothing.
+- Unit: O10-3 a regression is a signature that is new, or has doubled with at least 3 cases, in the 7 days after a merge against the 7 days before; the report names the merge.
+- Unit: O10-4 the weekly section lists new bugs, regressions, the open bug count and the oldest open bug's age, and asks for a decision past 21 days.
+**Depends on:** O9. **Eval type:** code. **Needs you:** `approved-by-owner`; the merge; `ready` on bugs worth fixing.
+
+### A8 Phone errors and Report a problem 🆕
+(Same card.)
+**Goal:** errors on the phone can be tied to a release, seen, and reported.
+**Acceptance criteria:**
+- Unit: A8-1 `app_version` is the commit the app was built from, not `0.0.0`.
+- Unit: A8-2 the Stats screen lists `client_error` events of the last 7 days grouped by signature, with counts.
+- Playwright: A8-3 "Report a problem" on the Stats, error and delayed screens opens a pre-filled GitHub issue holding only app version, edition date, screen, online state and error signatures with counts; never the install id, saves, stats or reading events; nothing is sent before he submits it on GitHub.
+- Unit: A8-4 the tap logs its event (PRD §8.1).
+**Depends on:** A5. **Eval type:** code. **Needs you:** the merge; one try on the iPhone. If the 21-day trial restarts, this ships before its day 1 or after the verdict.
+
 ## Wave 4: launch
 
 ### L1 Go-live
