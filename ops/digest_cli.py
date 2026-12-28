@@ -1,4 +1,5 @@
-"""Posts the daily merge digest (issue M3). Runs only from main (digest.yml, on a schedule).
+"""Posts the daily merge digest (issue M3). Runs only from main (digest.yml:
+dispatched at 06:57 IST, with a late schedule as backup).
 
 Lists PRs merged into main in the last 24 hours and comments on the "Merge
 digest" issue named in ops/digest-issue.txt. On Mondays it adds the weekly pick
@@ -7,12 +8,13 @@ of 2 low-risk merges from last ISO week. Posts nothing when there is nothing.
 from __future__ import annotations
 
 import sys
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, timezone
 
 from ops import guard_cli, merge_cli
 from ops.digest import Merge, Waiting, line, message, waiting_section, weekly_pick
 
 ISSUE_FILE = "ops/digest-issue.txt"
+IST = timezone(timedelta(hours=5, minutes=30))
 
 
 def issue_number(path: str = ISSUE_FILE) -> int:
@@ -129,8 +131,30 @@ def build(now: datetime) -> str | None:
     return "\n\n---\n\n".join(parts) if parts else None
 
 
+def posted_today(now: datetime) -> bool:
+    """Whether the digest bot already commented since 00:00 IST today (issue O8). False when the
+    comments can't be read: a second digest is better than none."""
+    start = now.astimezone(IST).replace(hour=0, minute=0, second=0, microsecond=0)
+    since = start.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    try:
+        comments = guard_cli.pages(f"issues/{issue_number()}/comments?since={since}")
+    except Exception as e:
+        print(f"Couldn't read today's comments ({type(e).__name__}); posting anyway.")
+        return False
+    for c in comments:  # `since` filters on updated_at, so the creation time is checked here
+        user = c.get("user")
+        created = datetime.fromisoformat(str(c.get("created_at")).replace("Z", "+00:00"))
+        if isinstance(user, dict) and user.get("login") == "github-actions[bot]" and created >= start:
+            return True
+    return False
+
+
 def main() -> int:
-    text = build(datetime.now(UTC))
+    now = datetime.now(UTC)
+    if posted_today(now):
+        print("Digest already posted today; nothing posted.")
+        return 0
+    text = build(now)
     if text is None:
         print("No merges in the last 24 hours; nothing posted.")
         return 0

@@ -6,7 +6,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const TOML = fileURLToPath(new URL('./wrangler.toml', import.meta.url));
-const CRONS = ['37 23 * * *', '37 0 * * *'];
+const CRONS = ['37 23 * * *', '37 0 * * *', '27 1 * * *']; // the third: O8-3 (README, "Morning start")
 
 function readToml() {
   assert.ok(existsSync(TOML), 'scheduler/wrangler.toml is missing (O6 not built yet)');
@@ -64,20 +64,20 @@ test('O6 wrangler: name is newspaper-cron, main is worker.js, compatibility_date
   assert.match(top.compatibility_date ?? '', /^\d{4}-\d{2}-\d{2}$/);
 });
 
-// Criterion: crons are exactly the two UTC strings and map to 05:07 and 06:07 IST.
+// Criterion: crons are exactly the three UTC strings and map to 05:07, 06:07 and (O8-3) 06:57 IST.
 
-test('O6 wrangler: [triggers] crons are exactly "37 23 * * *" and "37 0 * * *"', () => {
+test('O6 wrangler: [triggers] crons are exactly "37 23 * * *", "37 0 * * *" and "27 1 * * *" (O8-3)', () => {
   assert.deepEqual(triggersCrons(readToml()), CRONS);
 });
 
-test('O6 wrangler: the crons fire at 05:07 and 06:07 Asia/Kolkata', () => {
+test('O6 wrangler: the crons fire at 05:07, 06:07 and 06:57 Asia/Kolkata (O8-3)', () => {
   const times = triggersCrons(readToml()).map(istTime).sort();
-  assert.deepEqual(times, ['05:07', '06:07']);
+  assert.deepEqual(times, ['05:07', '06:07', '06:57']);
 });
 
-test('O6 wrangler: the expected UTC crons themselves map to 05:07 and 06:07 IST (helper check)', () => {
+test('O6 wrangler: the expected UTC crons themselves map to 05:07, 06:07 and 06:57 IST (helper check)', () => {
   // Guards the helper above against a wrong zone; independent of wrangler.toml.
-  assert.deepEqual(CRONS.map(istTime), ['05:07', '06:07']);
+  assert.deepEqual(CRONS.map(istTime), ['05:07', '06:07', '06:57']);
   readToml();
 });
 

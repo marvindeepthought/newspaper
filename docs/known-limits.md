@@ -473,6 +473,17 @@
 - 🆕 **The datawriter now allows `state/reserves.json` and reads `reserve_full_text.json`** (builder change, not in the O7 README section): without it the daily commit to `data` would refuse the new state file (exit 3). `state/reserves.json` is new-only like the other state files; a promoted reserve's fetched page is searched for copied windows like a kept story's (layer 2, and R1's recording guard). A run with no `full_text.json` but a `reserve_full_text.json` still counts as having no artifact (layer 3).
 - 🆕 **A failed reserve is tried again on a restart.** Like a kept story whose summary failed, a reserve with no `summary.jsonl` line is sent again when a run resumes, so a resume after a `summary_failed` reserve can make a model call. A restart after a clean publish makes none.
 
+## Morning check (`morning.yml`, `pipeline/morning.py`, `app/scripts/live-check.mjs`), added by O8 🆕
+
+- 🆕 **Nothing starts it until the Worker is redeployed.** `morning.yml` has no schedule of its own, on purpose: a run GitHub started hours late would ping and hide a missed morning. Until the redeploy (after the 28 and 29 Dec editions both arrive on time), the third cron doesn't exist and Healthchecks.io must stay paused or unpinged.
+- 🆕 **A bad morning can send several emails:** the 05:07 and 06:07 failures, this check, and later the late `watchdog.yml` runs. Accepted: they are different runs, and GitHub can't merge them.
+- 🆕 **The heartbeat proves the check ran, not that GitHub's emails arrive.** If GitHub Actions works and its email doesn't, a bad edition is silent. A Healthchecks.io outage can also look like a miss, or hide one.
+- 🆕 **"Data lost" compares against the calendar, not against yesterday's files.** It sees a missing date, not a changed or emptied file. A day the pipeline truly published nothing is reported every morning until its date is added to `config/known-gaps.txt`.
+- 🆕 **The browser check is WebKit on Linux with an iPhone profile,** not Safari on his phone, and always a first visit: a fault only in an installed app's stored data or old service worker isn't seen. It uses the site's real edition and logs events only in its own throwaway browser.
+- 🆕 **`HEALTHCHECK_URL` is a repo secret,** so a workflow on any branch could read it. Someone holding it could only send false "it ran" pings.
+- 🆕 **The digest's once-a-day rule has a race:** two runs starting in the same few seconds could both post. The Worker and GitHub's schedule are hours apart in practice.
+- 🆕 **A missed 06:57 digest can hide a few hours of merges.** The digest lists the 24 hours before it starts. If one day's posts at 06:57 and the next day only GitHub's late run posts (11:00, say), merges made between 06:57 and 11:00 on the first day are never listed. The PRs themselves are unaffected.
+
 ## Phone errors and "Report a problem" (`app/src/report.ts`, `app/src/ReportLink.tsx`), added by A8 🆕
 
 - **The tap itself hands the pre-filled lines to GitHub.** They sit in the address GitHub is asked to open, so GitHub receives them before the issue is submitted. Nothing is public until he submits. No way to pre-fill a GitHub issue avoids this.
