@@ -257,9 +257,22 @@ def test_o9_1_day_from_disk_counts_the_latest_edition_and_every_versions_log(tmp
     cost(tmp_path, day, 2, 0.5)
     got = health_cli.day_from_disk(tmp_path, day)
     assert got == Day(
-        day=day, stories=16, selected=5 + 4 + 1, thin=2 + 2 + 1, summary_failed=1 + 1, usd=0.875,
+        day=day, stories=16, selected=5 + 4 + 1, thin=2 + 1, summary_failed=1, usd=0.875,
         feeds_seen=frozenset({"bbc-world", "ars-technica", "livemint-news"}),
         feeds_new=frozenset({"bbc-world", "livemint-news"}))
+
+
+@pytest.mark.parametrize(
+    ("stage", "decision", "thin", "failed"),
+    [("thin_check", "thin_source", 1, 0), ("summarise", "summary_failed", 0, 1)],
+)
+def test_o9_1_a_backup_story_that_was_dropped_counts_once(
+    tmp_path: Path, stage: str, decision: str, thin: int, failed: int
+) -> None:
+    day = date(2027, 1, 3)
+    log(tmp_path, day, 1, [row(stage, decision, "why"), row("promote", "reserve_unused", decision)])
+    got = health_cli.day_from_disk(tmp_path, day)
+    assert (got.selected, got.thin, got.summary_failed) == (1, thin, failed)
 
 
 def test_o9_1_day_from_disk_without_an_edition_or_a_run(tmp_path: Path) -> None:

@@ -159,7 +159,8 @@ def test_o9_2_digest_checks_out_the_data_branch_read_only_before_it_builds() -> 
     assert own.index < data[0].index < main.index, "the repo's own checkout would wipe the folder"
     assert data[0].uses == own.uses, "the same pin"
     assert digest.w.mapping(digest.w.top_level()["permissions"][1]) == {
-        "contents": "read", "actions": "read", "pull-requests": "read", "statuses": "read", "issues": "write"}
+        "contents": "read", "actions": "read", "checks": "read", "pull-requests": "read", "statuses": "read",
+        "issues": "write"}, "checks: the failed jobs' annotations (issue O10)"
 
 
 # ================================================================ morning.yml (O9-2)

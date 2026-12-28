@@ -151,7 +151,7 @@ FINDINGS = [pytest.param(name, *case, id=f"{name}-{kind}")
 
 def test_o9_1_the_config_file_holds_every_threshold() -> None:
     got = health.load_config(ROOT / "config" / "health.toml")
-    assert set(got) == set(CONFIG)
+    assert set(got) == set(CONFIG) | {"bugs"}, "[bugs] is issue O10's"
     for section, values in CONFIG.items():
         assert set(got[section]) == set(values), section
     assert got["tokens"]["dates"], "the tokens are named, dated or not"
