@@ -35,6 +35,10 @@ export default defineConfig({
         icons: [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml" }],
       },
       workbox: {
+        // A new version takes over at once, and the plugin then reloads the open page (issue A9). The
+        // plugin sets these itself only when it also injects the registration, which main.tsx does here.
+        skipWaiting: true,
+        clientsClaim: true,
         globPatterns: ["**/*.{js,css,html,svg,webmanifest}"],
         navigateFallback: "/index.html",
         navigateFallbackDenylist: [/^\/editions\//],
