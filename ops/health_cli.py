@@ -145,12 +145,11 @@ def _feeds() -> tuple[str, ...]:
     return tuple(re.sub(r"[^a-z0-9]+", "-", n.lower()).strip("-") for n in names)
 
 
-def _publish_job(run: dict[str, object]) -> dict[str, object] | None:
-    """The run's `publish` job, or None when it didn't run (a dry run)."""
-    for job in guard_cli.pages(f"actions/runs/{run['id']}/jobs", key="jobs", limit=1):
-        if job.get("name") == "publish" and job.get("conclusion") != "skipped":
-            return job
-    return None
+def _live_jobs(run: dict[str, object]) -> dict[str, dict[str, object]]:
+    """The run's `build` and `publish` jobs that ran, by name; none in a dry run or while DAILY_LIVE is off."""
+    jobs = guard_cli.pages(f"actions/runs/{run['id']}/jobs", key="jobs", limit=1)
+    return {str(j["name"]): j for j in jobs
+            if j.get("name") in ("build", "publish") and j.get("conclusion") != "skipped"}
 
 
 def _deployed_at(job: dict[str, object]) -> datetime | None:
@@ -168,14 +167,14 @@ def _with_runs(day: Day, runs: list[dict[str, object]]) -> Day:
         if created.astimezone(IST).date() != day.day:
             continue
         try:
-            job = _publish_job(run)
+            jobs = _live_jobs(run)
         except Exception:  # it may have been the one that deployed
             return day
-        if job is None:
+        if not jobs:
             continue
         if day.started is None:
             day = replace(day, event=str(run.get("event")), started=created)
-        if live := _deployed_at(job):
+        if live := _deployed_at(jobs.get("publish", {})):
             return replace(day, live_at=live)
     return day
 
@@ -247,8 +246,8 @@ def flaky_tests(today: date, days: int = 7) -> list[tuple[str, dict[str, object]
 
 
 def _ours(run: dict[str, object]) -> bool:
-    head = run.get("head_repository")
-    return not isinstance(head, dict) or head.get("full_name") in (None, guard_cli.repo())
+    head = run.get("head_repository")  # null once a fork is deleted
+    return isinstance(head, dict) and head.get("full_name") == guard_cli.repo()
 
 
 def read_or_none[T](what: str, read: Callable[[], T]) -> T | None:
