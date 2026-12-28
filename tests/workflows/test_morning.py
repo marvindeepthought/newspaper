@@ -153,7 +153,7 @@ def test_o8_4_the_only_trigger_is_a_dispatch_without_inputs() -> None:
 
 
 def test_o8_4_jobs_needs_runners_and_timeouts() -> None:
-    assert set(w.jobs()) == {"check", "browser", "ping"}
+    assert set(w.jobs()) == {"check", "browser", "ping", "report"}  # O9 adds report
     assert needs("check") == set()
     assert needs("browser") == {"check"}
     assert needs("ping") == {"check", "browser"}
@@ -166,7 +166,7 @@ def test_o8_4_permissions_are_contents_read_with_no_environment_or_concurrency()
     inline, body = w.top_level().get("permissions", ("missing", []))
     assert not w.strip_comment(inline).strip() and w.mapping(body) == {"contents": "read"}
     for name, j in w.jobs().items():
-        assert "permissions" not in j.keys, name
+        assert "permissions" not in j.keys or name == "report", name  # O9: report's are in test_o9_workflows.py
     assert not re.search(r"^\s*(environment|concurrency)\s*:", w.code(), re.M)
 
 
@@ -404,7 +404,9 @@ def assert_nothing_leaked(ran: Any) -> None:
 def test_o8_4_the_only_secret_is_healthcheck_url_in_the_ping_steps_env() -> None:
     assert re.findall(r"\bsecrets\b[^\s}]*", w.code()) == ["secrets.HEALTHCHECK_URL"]
     assert "secrets.HEALTHCHECK_URL" in ping_step().env.get("HEALTHCHECK_URL", "")
-    assert not re.search(r"GITHUB_TOKEN|github\.token|\btoken\s*:", w.code())
+    for name, j in w.jobs().items():
+        if name != "report":  # O9: report reads issue comments with the run's own token
+            assert not re.search(r"GITHUB_TOKEN|github\.token|\btoken\s*:", j.code), name
     assert not LIVE_KEY.search(raw())
 
 

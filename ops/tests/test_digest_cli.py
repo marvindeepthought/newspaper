@@ -12,6 +12,7 @@ import pytest
 from ops import digest_cli, guard_cli, merge_cli
 
 NOW = datetime(2026, 12, 14, 1, 30, tzinfo=UTC)  # a Monday
+NO_DATA = Path("no-data")  # O9: build() takes the data folder; none here
 
 
 def test_risk_of_reads_first_word() -> None:
@@ -54,7 +55,7 @@ def pr(n: int, merged: str | None, sha: str = "a" * 40) -> dict[str, object]:
 def test_build_lists_last_24h_in_merge_order(monkeypatch: Any) -> None:
     _fake(monkeypatch, [pr(3, "2026-12-14T01:00:00Z"), pr(2, "2026-12-13T05:00:00Z", "b" * 40),
                         pr(1, "2026-12-12T00:00:00Z"), pr(4, None)])
-    text = digest_cli.build(NOW)
+    text = digest_cli.build(NOW, NO_DATA)
     assert text is not None
     lines = [ln for ln in text.split("---")[0].splitlines() if ln.startswith("- ")]
     assert [ln.split()[1] for ln in lines] == ["[#2", "[#3"]
@@ -63,20 +64,20 @@ def test_build_lists_last_24h_in_merge_order(monkeypatch: Any) -> None:
 
 def test_build_none_on_quiet_tuesday(monkeypatch: Any) -> None:
     _fake(monkeypatch, [pr(1, "2026-12-01T00:00:00Z")])
-    assert digest_cli.build(datetime(2026, 12, 15, 1, 30, tzinfo=UTC)) is None
+    assert digest_cli.build(datetime(2026, 12, 15, 1, 30, tzinfo=UTC), NO_DATA) is None
 
 
 def test_monday_adds_weekly_pick_from_last_iso_week(monkeypatch: Any) -> None:
     _fake(monkeypatch, [pr(5, "2026-12-08T10:00:00Z"), pr(6, "2026-12-09T10:00:00Z"),
                         pr(7, "2026-12-01T10:00:00Z")])
-    text = digest_cli.build(NOW)
+    text = digest_cli.build(NOW, NO_DATA)
     assert text is not None and "2026-W50" in text
     assert "#5" in text and "#6" in text and "#7" not in text
 
 
 def test_quiet_monday_still_posts_the_pick(monkeypatch: Any) -> None:
     _fake(monkeypatch, [pr(5, "2026-12-08T10:00:00Z")])
-    text = digest_cli.build(NOW)
+    text = digest_cli.build(NOW, NO_DATA)
     assert text is not None and "spot check" in text and "Merges to main" not in text
 
 
@@ -110,11 +111,11 @@ def test_waiting_lists_only_high_risk_open_prs(monkeypatch: Any) -> None:
     monkeypatch.setattr(guard_cli, "pages", pages)
     monkeypatch.setattr(guard_cli, "rate_pr", lambda n, pr: ("low" if n == 9 else "high", []))
     monkeypatch.setattr(merge_cli, "enabled", lambda: True)
-    text = digest_cli.build(datetime(2026, 12, 15, 1, 30, tzinfo=UTC))
+    text = digest_cli.build(datetime(2026, 12, 15, 1, 30, tzinfo=UTC), NO_DATA)
     assert text is not None and "Waiting on you" in text
     assert "#8" in text and ": merge" in text and "#9" not in text and "#10" not in text
     monkeypatch.setattr(merge_cli, "enabled", lambda: False)  # until the switch, low risk is his too
-    text = digest_cli.build(datetime(2026, 12, 15, 1, 30, tzinfo=UTC))
+    text = digest_cli.build(datetime(2026, 12, 15, 1, 30, tzinfo=UTC), NO_DATA)
     assert text is not None and "#8" in text and "#9" in text and "#10" not in text
     nine = next(ln for ln in text.splitlines() if "#9 " in ln)
     assert "low risk" in nine and "label" not in nine
@@ -155,7 +156,7 @@ class Issue:
             def now(cls, tz: tzinfo | None = None) -> datetime:  # type: ignore[override]
                 return now.astimezone(tz)
 
-        def build(when: datetime) -> str:
+        def build(when: datetime, data: Path) -> str:
             self.built += 1
             return "the digest"
 
