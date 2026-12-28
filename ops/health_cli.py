@@ -86,8 +86,7 @@ def day_from_disk(data: Path, day: date) -> Day:
             elif stage == "select" and row.get("kept") is True:
                 count["selected"] += 1
             elif stage == "promote" and reason in PROMOTE_TRIED:
-                count["selected"] += 1
-                count[reason] += 1
+                count["selected"] += 1  # its drop, if any, has its own row below
             elif (stage, decision) in (("thin_check", "thin_source"), ("summarise", "summary_failed")):
                 count[str(decision)] += 1
     return Day(
