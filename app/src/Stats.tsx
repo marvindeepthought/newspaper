@@ -4,6 +4,8 @@
 // computeStats over the raw events each time the screen opens or exports.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { exportEvents } from "./export";
+import { ReportLink, useErrorEvents } from "./ReportLink";
+import { recentErrors } from "./report";
 import { computeStats, type DotState, type Stats } from "./stats";
 import { getEvents } from "./storage";
 import { istDate } from "./time";
@@ -42,8 +44,19 @@ export function statsDisplay(stats: Stats): StatsDisplay {
   };
 }
 
-export function StatsScreen({ onBack, onExported }: { onBack: () => void; onExported: () => void }) {
+interface StatsScreenProps {
+  /** The deck's loaded edition date, for "Report a problem"; null when none is loaded. */
+  editionDate: string | null;
+  onBack: () => void;
+  onExported: () => void;
+}
+
+export function StatsScreen({ editionDate, onBack, onExported }: StatsScreenProps) {
+  const errorEvents = useErrorEvents();
+  const errors = errorEvents && recentErrors(errorEvents, new Date());
   const [shown, setShown] = useState<StatsDisplay | null>(null);
+  /** The events could not be read: no numbers to show, but "Report a problem" still does. */
+  const [unreadable, setUnreadable] = useState(false);
   const [busy, setBusy] = useState(false);
   const exporting = useRef(false);
   const live = useRef(true);
@@ -55,7 +68,9 @@ export function StatsScreen({ onBack, onExported }: { onBack: () => void; onExpo
 
   useEffect(() => {
     live.current = true;
-    void refresh();
+    refresh().catch(() => {
+      if (live.current) setUnreadable(true);
+    });
     return () => {
       live.current = false;
     };
@@ -126,6 +141,28 @@ export function StatsScreen({ onBack, onExported }: { onBack: () => void; onExpo
           <button type="button" class="export-button" onClick={() => void onExport()} disabled={busy}>
             Export
           </button>
+        </>
+      )}
+      {(shown || unreadable) && (
+        <>
+          <section class="stats-problems" aria-labelledby="stats-errors-title">
+            <h2 id="stats-errors-title">Errors in the last 7 days</h2>
+            {errors === null ? null : errors.length === 0 ? (
+              <p data-testid="stats-errors-empty">None.</p>
+            ) : (
+              <ul class="stats-errors" data-testid="stats-errors">
+                {errors.map((e) => (
+                  <li key={e.signature} data-testid="stats-error">
+                    <span data-testid="stats-error-signature">{e.signature}</span>
+                    <span class="stats-error-count" data-testid="stats-error-count">
+                      {e.count}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+          <ReportLink screen="stats" editionDate={editionDate} errorEvents={errorEvents} />
         </>
       )}
     </section>

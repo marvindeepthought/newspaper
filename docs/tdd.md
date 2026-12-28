@@ -221,7 +221,7 @@ The IST date is computed with `Intl.DateTimeFormat` in the `Asia/Kolkata` zone, 
 
 ## 9. Auth, privacy and security
 
-The app has no login because nothing private sits on a server: the edition is public news, and your data leaves the phone only when you tap Export. The harder problem is keeping agents, who write the code, away from the live key and the protected tests.
+The app has no login because nothing private sits on a server: the edition is public news, and your data leaves the phone only when you tap Export, 🆕 or when you tap "Report a problem", which hands GitHub the app version, edition date, screen, online state and error kinds with counts (issue A8). The harder problem is keeping agents, who write the code, away from the live key and the protected tests.
 
 **What GitHub Free offers \[verified\].** In a private repo on GitHub Free there are no protected branches, no code-owner reviews, no environment secrets and no deployment-branch rules; they need GitHub Pro or a public repo ([plans](https://docs.github.com/en/get-started/learning-about-github/githubs-plans), [environments](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments)). Any workflow on any branch can read a plain repo secret. So the guards below hold whatever you choose in section 15, and the GitHub protections are added on top if the repo is public or on Pro.
 
@@ -350,6 +350,7 @@ Approving this page approves four secrets, one access rule and the hosts below; 
 | `ANTHROPIC_API_KEY_DEV` | the test key, workspace `newspaper-dev`, $5 a month limit | `dev-run.yml` only | you, guided |
 | `CLOUDFLARE_API_TOKEN` | Pages Edit only | `daily.yml`, `deploy-app.yml`, `preview.yml` (non-production branch only) | you, guided |
 | `CLOUDFLARE_ACCOUNT_ID` | not secret, kept with the token | same | you |
+| 🆕 `HEALTHCHECK_URL` | the ping address of the outside heartbeat (O8, his card 27 Dec) | the `ping` job of `morning.yml` only | you, guided |
 
 **Access rule:** the GitHub access agents use must not include the Workflows permission, so only you can change workflow files \[guess that the agents' GitHub app can be set this way; checked at repo setup, with a fallback of a CI check that fails on any workflow change you haven't labelled\].
 
@@ -364,6 +365,7 @@ Approving this page approves four secrets, one access rule and the hosts below; 
 | `api.anthropic.com` | model calls |
 | `api.cloudflare.com` | deploys |
 | `github.com` | checkout and commits |
+| 🆕 `hc-ping.com` | the outside heartbeat, one ping a morning with no content (O8, his card 27 Dec) |
 | 🆕 `api.github.com` | O5, approved by the owner's card (11 Dec): `python -m pipeline.devcost fetch` lists `dev-run.yml` runs and their `dev-cost-*` artifacts and asks for each artifact's zip, read only, with the job's own `GITHUB_TOKEN` (`actions: read`), in `dev-run.yml` and (once O2 wires it) `daily.yml` |
 | 🆕 GitHub's artifact storage (the signed `Location` GitHub answers a zip download with; today Azure Blob Storage, `*.blob.core.windows.net`) | O5, approved by the same card: the one redirect `devcost` follows to download a cost artifact, https only and without the token |
 | `pypi.org`, `files.pythonhosted.org`, `registry.npmjs.org` | installing locked packages at build time; 🆕 the deploy also fetches the pinned wrangler (`npx wrangler@<version>`) from `registry.npmjs.org` at deploy time |

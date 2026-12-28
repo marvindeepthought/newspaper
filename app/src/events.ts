@@ -60,6 +60,8 @@ export interface EventFields {
   /** The navigator.storage.persist() answer, logged once on first run (TDD 5; Locked 9 Dec). */
   storage_persist: { granted: boolean };
   client_error: { where: string; message: string };
+  /** A tap on "Report a problem" (A8); error_count sums the counts over all signatures, null when the errors could not be read. */
+  report_problem_tap: { screen: "stats" | "error" | "delayed"; error_count: number | null };
 }
 
 export type EventName = keyof EventFields;
@@ -70,7 +72,7 @@ export interface EventContext {
   event_id: string;
   /** Random UUID made once per install and kept (see getInstallId). */
   install_id: string;
-  /** package.json version at build time. */
+  /** `<package.json version>+<commit>` at build time (app/tests/README.md, "App version"). */
   app_version: string;
   /** The edition date of the deck in view (setEventEditionDate), else null. Never recomputed from the clock. */
   edition_date: string | null;
@@ -128,6 +130,15 @@ function readContext(): Pick<EventContext, "online" | "standalone" | "theme"> {
   };
 }
 
+type StoredListener = (name: EventName) => void;
+const storedListeners = new Set<StoredListener>();
+
+/** Calls `listener` after each event is stored; returns the unsubscribe. */
+export function onEventStored(listener: StoredListener): () => void {
+  storedListeners.add(listener);
+  return () => void storedListeners.delete(listener);
+}
+
 /** Adds the PRD 8.2 context and appends one row to the events store. Resolves with the stored row. */
 export async function logEvent<N extends EventName>(name: N, fields: EventFields[N]): Promise<EventRecord<N>> {
   const now = new Date();
@@ -152,6 +163,7 @@ export async function logEvent<N extends EventName>(name: N, fields: EventFields
   await tx.store.add(row as EventRecord);
   await tx.done;
   pendingInstallId = null;
+  for (const listener of storedListeners) listener(name);
   return row;
 }
 

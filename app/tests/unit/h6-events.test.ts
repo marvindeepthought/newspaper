@@ -6,6 +6,7 @@
 // A "restart" is a new module copy over the same IDBFactory.
 import "fake-indexeddb/auto";
 import { IDBFactory } from "fake-indexeddb";
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { canonicalZone, type EventFields, type EventName } from "../../src/events";
@@ -21,6 +22,8 @@ const NOW = new Date("2026-12-11T02:00:00.000Z");
 const PKG_VERSION = (
   JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as { version: string }
 ).version;
+/** A8-1: the build stamps the checked-out commit after the version. */
+const HEAD_12 = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim().slice(0, 12);
 
 /** The PRD 8.2 context keys plus the row's own name, ts and fields. */
 const ROW_KEYS = [
@@ -107,10 +110,10 @@ describe("H6 logEvent adds every PRD 8.2 field", () => {
     expect(ids.sort()).toEqual([a.event_id, b.event_id].sort());
   });
 
-  it("logEvent adds every PRD 8.2 field: app_version is the package.json version", async () => {
+  it("logEvent adds every PRD 8.2 field: app_version is the package.json version, +, and the commit", async () => {
     const { logEvent } = await freshEvents();
     const row = await logEvent("card_shown", CARD_SHOWN);
-    expect(row.app_version).toBe(PKG_VERSION);
+    expect(row.app_version).toBe(`${PKG_VERSION}+${HEAD_12}`);
   });
 
   it("logEvent adds every PRD 8.2 field: device_time and ts come from the clock, time_zone from Intl", async () => {
