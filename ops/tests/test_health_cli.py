@@ -456,7 +456,8 @@ def test_o9_1_gather_the_backup_run_that_skips_its_deploy_changes_nothing(gh: Gi
 
 
 def test_o9_1_gather_a_dry_run_and_a_branch_run_are_ignored(gh: GitHub, data: Path) -> None:
-    gh.daily(118, "2026-12-31T22:00:00Z", "skipped", "2026-12-31T22:10:00Z", build="skipped", publish="skipped")  # dry run
+    # A dry run on main: daily.yml skips both jobs.
+    gh.daily(118, "2026-12-31T22:00:00Z", "skipped", "2026-12-31T22:10:00Z", build="skipped", publish="skipped")
     gh.jobs[118].append(ci_job(1182, "dry-run", "success"))
     gh.daily(119, "2026-12-31T22:30:00Z", "success", "2026-12-31T22:40:00Z", head_branch="claude/x")
     day = day_of(gather(gh, data), NEW_YEAR)
