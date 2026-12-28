@@ -527,6 +527,53 @@ def test_o9_1_gather_finished_runs_on_main_of_the_week(gh: GitHub, data: Path) -
     assert {"daily", "morning", "digest"} <= {r.workflow for r in got.runs}
 
 
+# GitHub's `branch=main` also lists pull request runs from a fork's own `main`; a deleted fork's run names no repository.
+FORKS = pytest.mark.parametrize("head", [{"full_name": "stranger/r"}, None], ids=["fork", "deleted fork"])
+
+
+@FORKS
+def test_o9_1_gather_a_forks_failed_run_on_its_main_is_not_a_failed_run(
+    gh: GitHub, data: Path, head: Json | None
+) -> None:
+    gh.run(1, "ci", "2027-01-01T05:00:00Z")
+    gh.run(2, "ci", "2027-01-02T05:00:00Z", "failure", event="pull_request", head_repository=head)
+    got = gather(gh, data)
+    assert result(got, "failed_runs").status == "ok", result(got, "failed_runs")
+    assert got.runs is not None
+    assert [r.url for r in got.runs if r.workflow == "ci"] == ["https://github.com/o/r/actions/runs/1"]
+
+
+@FORKS
+def test_o9_1_gather_a_forks_passing_run_does_not_recover_a_failure(
+    gh: GitHub, data: Path, head: Json | None
+) -> None:
+    gh.run(1, "ci", "2027-01-01T05:00:00Z", "failure")
+    gh.run(2, "ci", "2027-01-02T05:00:00Z", event="pull_request", head_repository=head)
+    got = result(gather(gh, data), "failed_runs")
+    assert got.status == "action" and "ci" in got.text, got
+
+
+@FORKS
+def test_o9_1_gather_a_forks_daily_run_is_not_the_days_start(gh: GitHub, data: Path, head: Json | None) -> None:
+    gh.daily(118, "2026-12-31T22:00:00Z", "skipped", "2026-12-31T22:10:00Z", publish="failure", event="pull_request",
+             head_repository=head)
+    got = gather(gh, data)
+    day = day_of(got, NEW_YEAR)
+    assert (day.event, day.started) == ("workflow_dispatch", STARTED)
+    assert result(got, "worker_start").status == "ok"
+
+
+@FORKS
+def test_o9_1_gather_a_forks_daily_run_does_not_make_the_day_live(gh: GitHub, data: Path, head: Json | None) -> None:
+    gh.daily(104, FIRST, "failure", "2027-01-01T00:09:00Z", publish="failure")
+    gh.daily(119, "2027-01-01T00:20:00Z", "success", "2027-01-01T00:40:00Z", event="pull_request",
+             head_repository=head)
+    gh.daily(120, "2027-01-01T03:30:00Z", "success", "2027-01-01T03:55:00Z")  # 09:00 IST
+    got = gather(gh, data)
+    assert day_of(got, NEW_YEAR).live_at == datetime(2027, 1, 1, 3, 55, tzinfo=UTC)
+    assert result(got, "on_time").status == "recovered", "one late day"
+
+
 def test_o9_1_gather_every_dispatched_morning_and_digest_run_ever(gh: GitHub, data: Path) -> None:
     gh.run(20, "morning", "2026-11-02T01:27:00Z", "failure", event="workflow_dispatch")
     gh.run(21, "digest", "2026-11-02T01:27:01Z", event="workflow_dispatch")
