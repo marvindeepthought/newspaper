@@ -437,6 +437,14 @@ def test_o9_1_flaky_edges_and_threshold() -> None:
     assert status("flaky", twice, config("flaky", action=3)) == "recovered"
 
 
+@pytest.mark.parametrize(("tests", "more"), [(5, 0), (6, 1), (600, 595)])
+def test_o9_2_the_flaky_line_names_at_most_five_tests(tests: int, more: int) -> None:
+    names = [f"test_n{n:03d}" for n in range(tests)]
+    text = results(facts(flaky=dict.fromkeys(names, 1)))["flaky"].text
+    assert sum(name in text for name in names) == 5, text[:500]
+    assert re.findall(r" and (\d+) more", text) == ([str(more)] if more else [])
+
+
 @pytest.mark.parametrize(
     ("days", "want"),
     [(31, "ok"), (30, "recovered"), (15, "recovered"), (14, "action"), (0, "action"), (-1, "action")],
