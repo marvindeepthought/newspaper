@@ -476,6 +476,16 @@ Criterion 35's run-missing part is built in P9 as a script; O3 only wires it to 
 - Unit: A8-4 the tap logs its event (PRD §8.1).
 **Depends on:** A5. **Eval type:** code. **Needs you:** the merge; one try on the iPhone. If the 21-day trial restarts, this ships before its day 1 or after the verdict.
 
+### A9 A new version shows on the first open 🆕
+(Kirushanth's card, 28 Dec, "Yes, file and fix it (A9)". Found when the A8 link didn't show on his phone: a new version waited until the app had been fully closed twice.)
+**Goal:** after a deploy, opening the app once is enough to get the new version.
+**Acceptance criteria:**
+- Playwright: A9-1 with an older version installed and controlling the page, opening the app while the site serves a newer version ends, without closing it, on the newer version: the page reloads itself exactly once and is then controlled by the new service worker.
+- Playwright: A9-2 that reload loses nothing: the reader is back on the card they were on, and saved stories and logged events are still there.
+- Playwright: A9-3 a first-ever visit, and opening the app when nothing changed, never reload the page.
+- Playwright: A9-4 the app still opens offline after the update.
+**Depends on:** A8. **Eval type:** code. **Needs you:** the merge.
+
 ## Wave 4: launch
 
 ### L1 Go-live
