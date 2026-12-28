@@ -46,3 +46,11 @@ action_days = 14
 
 [report]
 first = "2027-01-04"
+
+# Bug stream (issue O10).
+[bugs]
+lookback_days = 21
+max_drafts = 3
+doubled_min = 3
+decide_days = 21
+ignore = ["exited 6"]  # a thin edition: the "Stories per edition" check covers it

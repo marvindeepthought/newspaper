@@ -38,3 +38,37 @@ Every Monday (IST) the merge digest carries a Health section for the 7 IST days 
 **Runbook.** docs/runbook.md has one `## <title>` heading per check.
 
 **CI on main.** `ci.yml` also runs on every push to `main`, with every job on. Its new job `worker` runs `node --test` on `scheduler/*.test.mjs`: on a push to `main`, and on a pull request that changes `scheduler/` or `ci.yml`. A run for a push to `main` is never cancelled by a later one.
+
+## Bug stream (issue O10) 🆕
+
+On the same Monday, right after the Health section, the digest carries a Bugs section, and the job files a draft issue for each new kind of failure. `ops/bugs.py` is pure; `ops/bugs_cli.py` reads and writes through `guard_cli.api`, `guard_cli.pages` and `health_cli.job_log`. Nothing is stored outside the issues themselves. "The week" is the 7 IST days before today; cases are read for 21 days, `[bugs] lookback_days`.
+
+**Signature.** `signature(step, message)` returns `<step>: <cleaned message>`, or `step` alone when the message is empty, cut to 120 characters. The step is kept as it is. In the message, addresses become `<url>`, ids (UUIDs, and runs of 8 or more hex characters holding both a digit and a letter) `<id>`, quoted text `<text>` (double quotes, backticks and curly quotes; also single quotes, unless they hold one plain identifier of up to 40 letters, digits, `_`, `$` or `.`), numbers `<n>`, and runs of white space one space. A quote that never closes hides the rest. The number in `exit code N` and `exited N` stays: it is the error type.
+
+**Cases.** `Case(signature, at, url)`: when it was seen and the run's page.
+
+| From | Step | Message |
+| --- | --- | --- |
+| `summarise` rows with decision `summary_failed` in a day's run logs (`data` branch); `at` is 05:07 IST that day; the link is the run that first published the day, else the folder on GitHub | `summarise` | the reason, from the last `failed twice: ` on when it has one |
+| finished runs on `main` that failed (`failure`, `timed_out`, `startup_failure`), except `guard` and `ci`: one case per failed job; one per run when no job failed | `<workflow> / <job> / <first failed step>` | the job's first `failure` annotation that isn't `Process completed with exit code N.`, else that one, else the conclusion |
+| failed `ci` runs on `main`: one case per failed test, from the job's log | `ci test <test name>` | empty; a job whose log names no test is read like the row above |
+| flaky tests, as in O9 | `flaky test <test name>` | empty |
+
+Every other decision in the run log is editorial and never a case: `cap`, `topic_cap`, `sports_cap`, `threshold`, `excluded`, `no_new_fact`, `out_of_window`, `thin_source`, `reserve_unused`. A signature that contains a text in `[bugs] ignore` is dropped: a thin edition (`daily` exits 6) is already in the Health section. `promote` rows are never a case, because the reserve's own `summarise` row is.
+
+**Known bugs.** `Bug(number, id, title, url, open, created, closed, key)`. Issues labelled `bug`, plus issues by the repo's owner whose title starts `App problem:` (A8's reports); never pull requests. `key` comes from the marker `<!-- bug:<key> -->` in the body of an issue labelled `bug` and written by `github-actions[bot]`, else `None`. `key(signature)` is the first 16 characters of its SHA-256. `id` is the `B<n>` its title starts with, else `None`.
+
+**Findings.** `find(cases, bugs, merges, today, config)` returns `Findings`:
+
+- `new`: signatures with a case in the week and no bug with that key, most cases in the week first, then by signature. The first `max_drafts` (3), less those already filed today, are `to_file`; the rest are `held`.
+- `regressions`: for each merge of the 14 days before today, the cases in the 7 days from it (cut at the start of today) against the 7 days before it. A signature regresses when it had none before the merge at all (in the cases read) and at least one after, or at least twice as many after with at least `doubled_min` (3) after. It must have a case in the week. One regression per signature, naming one merge: the biggest rise, then the latest merge. A case at the merge's own instant counts as after.
+- `back`: closed bugs with a case in the week that came after the closing.
+- `open_count`, `oldest_days` (whole IST days since the oldest open bug was opened, or `None`), and `decide`: open bugs older than `decide_days` (21).
+
+**Draft issue.** `draft(number, signature, cases, merges)` gives title and body. Title: `B<n> <signature>` through `digest.safe`, at most 100 characters. `<n>` is one more than the highest `B<n>` in any bug title, open or closed, and rises within a run. Body, in this order: the marker; "Drafted by the weekly Health job. Not `ready`: Kirushanth decides whether it is worth fixing."; the signature as code; first seen and last seen (IST dates); the number of cases in the 21 days; links to at most 5 runs, newest first; and the merges between the start of the IST day before the first case and the first case, at most 10, or "none". Labels: exactly `bug`. No message text beyond the signature, so no article text.
+
+**Section.** `section(findings, filed, unread, today)` returns Markdown. First line: `Bugs: <n> new, <r> regressions, <o> open` and, when any is open, `, oldest <d> days`. Then one list line each: filed bugs (`- New: [B3 ...](url), 4 cases`), bugs over the limit (`- New, not filed (3 a week): ...`), regressions (`- After a merge: <signature>, 1 before and 3 after [#132 title](url)`), bugs back after closing, and bugs to decide (`- Decide: [B1 ...](url) has been open 25 days. Label it \`ready\` or close it.`). A source that couldn't be read adds `- Couldn't read: <names>`. Names go through `digest.safe`.
+
+**Running it.** `bugs_cli.run(now, data)` reads each source on its own; one that fails is named in the section and the rest go on. When the known bugs can't be read, nothing is filed, because every signature would look new. An issue that can't be opened is listed as not filed. A second run on the same Monday files nothing twice: issues this job opened today are listed as new again, and count towards the limit. `digest_cli.build` calls it on Mondays only, after the Health section; if it raises, the digest carries `Bugs: couldn't be built (<error type>). Check the digest run.` `digest.yml` gains `checks: read` for the annotations.
+
+**Runbook.** docs/runbook.md has a `## Bugs` heading.
