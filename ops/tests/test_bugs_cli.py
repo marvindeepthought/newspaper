@@ -326,6 +326,19 @@ def test_o10_2_a_flaky_run_from_a_fork_files_nothing(gh: Repo, data: Path) -> No
     assert titles(gh) == ["B1 flaky test ops/tests/test_a.py::test_ours"]
 
 
+@pytest.mark.parametrize("head", [{"full_name": "stranger/r"}, None], ids=["fork", "deleted fork"])
+def test_o10_2_a_failed_ci_run_on_a_forks_main_files_nothing(gh: Repo, data: Path, head: Json | None) -> None:
+    gh.fail(1, "ci", ago(2), "buy this", job="python", step="Run pytest", event="pull_request", head_repository=head)
+    gh.logs[10] = "2027-01-01T05:00:01Z FAILED ops/tests/test_a.py::test_buy_this - no\n"
+    gh.fail(2, "ci", ago(1), "no", job="python", step="Run pytest")
+    gh.logs[20] = "2027-01-02T05:00:01Z FAILED ops/tests/test_a.py::test_ours - no\n"
+    text = run(data, gh)
+    assert titles(gh) == ["B1 ci test ops/tests/test_a.py::test_ours"]
+    assert text.startswith("Bugs: 1 new, 0 regressions, ")
+    assert len(lines(text, "- New")) == 1 and "test_ours" in lines(text, "- New")[0], text
+    assert "buy" not in text and f"{RUNS}/1" not in text + str(gh.sent[0]["body"])
+
+
 # ================================================================ known bugs and merges
 
 
