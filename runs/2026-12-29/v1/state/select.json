@@ -1,0 +1,332 @@
+{
+  "stories": [
+    {
+      "cluster_id": "196af07c31d90c1b",
+      "story_id": "196af07c31d90c1b",
+      "topic": "World",
+      "score": 9,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/us-democrats-some-republicans-warn-against-trump-attack-on-cuba/article71863798.ece"
+        },
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/us-news/our-strike-on-cuba-was-completely-successful-trump-announces-us-attack-on-havana-military-facilities-11798444035624.html"
+        },
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/videos/cm0llzyw4p6wo?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "31f2162446d17224",
+      "story_id": "31f2162446d17224",
+      "topic": "World",
+      "score": 8,
+      "is_update": true,
+      "new_fact": "Hasina was turned back at the Bangladesh border and says she will attempt to return again next month.",
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/former-bangladesh-pm-sheikh-hasina-homecoming-updates/article71863834.ece"
+        },
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/world/sheikh-hasina-fails-to-enter-bangladesh-will-there-be-a-second-attempt-here-s-what-ex-pm-s-son-said-11798449253456.html"
+        },
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/cm755z9y31plo?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "78b4d70b4205d6a0",
+      "story_id": "78b4d70b4205d6a0",
+      "topic": "World",
+      "score": 8,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/donald-trump-wont-sign-china-ai-chip-bill-but-will-let-it-become-law/article71863136.ece"
+        },
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/cr4ggw79p2qvo?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "9b8592cd81b95a33",
+      "story_id": "9b8592cd81b95a33",
+      "topic": "World",
+      "score": 8,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/putin-confirms-russian-missile-crossed-into-finland-last-week-in-unintentional-incident/article71866471.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "d496bcd2639b6c6e",
+      "story_id": "d496bcd2639b6c6e",
+      "topic": "World",
+      "score": 8,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/iran-says-it-received-message-from-us-on-direct-talks/article71864544.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "0ed02dc38de96ae6",
+      "story_id": "0ed02dc38de96ae6",
+      "topic": "Business",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/spicejet-staff-continue-to-protest-cmd-singh-offers-to-step-down-11798447177511.html"
+        },
+        {
+          "name": "The Hindu (business)",
+          "url": "https://www.thehindu.com/business/Industry/spicejet-cmd-rules-out-shutdown/article71865806.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "72fa4aa738d5025b",
+      "story_id": "72fa4aa738d5025b",
+      "topic": "Economy",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/india/parliament-clears-gst-bills-raises-prosecution-threshold-fivefold-gst-council-working-model-cooperative-federalism-11798470159382.html"
+        },
+        {
+          "name": "The Hindu (national)",
+          "url": "https://www.thehindu.com/news/national/parliament-approves-3-gst-amendment-bills/article71865179.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "9958971e72b01716",
+      "story_id": "9958971e72b01716",
+      "topic": "India",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/rajya-sabha-passes-railways-amendment-bill-11798476115898.html"
+        },
+        {
+          "name": "The Hindu (national)",
+          "url": "https://www.thehindu.com/news/national/rajya-sabha-clears-railways-amendment-bill/article71866286.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "d0047768c41ea443",
+      "story_id": "d0047768c41ea443",
+      "topic": "Economy",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (economy)",
+          "url": "https://www.livemint.com/economy/indias-industrial-output-growth-slows-to-2-8-in-november-11798438781181.html"
+        },
+        {
+          "name": "The Hindu (business)",
+          "url": "https://www.thehindu.com/business/markets/iip-growth-slows-to-13-month-low-of-28-in-november-2026-due-to-unfavourable-base-effect/article71865593.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "11d72a7cc7f9b588",
+      "story_id": "11d72a7cc7f9b588",
+      "topic": "Business",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (business)",
+          "url": "https://www.thehindu.com/business/Industry/axis-bank-says-it-detected-cybersecurity-incident-but-no-impact-on-operations/article71862963.ece"
+        },
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/cyber-incidents-puts-indias-banking-defences-to-the-test-11798461211954.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "6a01f58908504070",
+      "story_id": "6a01f58908504070",
+      "topic": "Business",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/c6wyy9080x2mo?at_medium=RSS&at_campaign=rss"
+        },
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/sci-tech/technology/megaspeed-charged-by-singapore-prosecutors-in-case-linked-to-nvidia/article71864125.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "6d6f0a180ce58a63",
+      "story_id": "6d6f0a180ce58a63",
+      "topic": "World",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/radomir-saicic-from-chemistry-professor-to-serbias-president/article71863789.ece"
+        },
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/cw2447qzr0vro?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "73f34d3a45913893",
+      "story_id": "73f34d3a45913893",
+      "topic": "Economy",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/india/old-pension-scheme-wont-return-for-central-staff-says-govt-what-happens-to-nps-corpus-of-states-that-reverted-11798466503873.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "c3dfba820a5158ed",
+      "story_id": "c3dfba820a5158ed",
+      "topic": "Business",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (business)",
+          "url": "https://www.thehindu.com/business/Industry/lt-nvidia-join-hands-to-build-gigawatt-scale-ai-factory-in-india/article71865398.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "fd003425d82c7226",
+      "story_id": "fd003425d82c7226",
+      "topic": "Economy",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/india/centre-moves-to-fast-track-highway-projects-tighten-road-transport-rules-11798448595086.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "de6a9ea68ae768ce",
+      "story_id": "de6a9ea68ae768ce",
+      "topic": "India",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (national)",
+          "url": "https://www.thehindu.com/news/national/adivasis-are-angry-throughout-the-country-say-jmm-and-bharat-adivasi-party-in-lok-sabha/article71866309.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "3b483c9d0e744e98",
+      "story_id": "3b483c9d0e744e98",
+      "topic": "Science",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Ars Technica",
+          "url": "https://arstechnica.com/science/2026/12/scientists-turned-fish-cells-into-lasers/"
+        }
+      ]
+    },
+    {
+      "cluster_id": "85554f45a2353c8d",
+      "story_id": "85554f45a2353c8d",
+      "topic": "Business",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (business)",
+          "url": "https://www.thehindu.com/business/kandla-port-signs-30-year-pact-with-essar-for-2276-crore-cargo-terminal/article71865771.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "a677e679c707deb4",
+      "story_id": "a677e679c707deb4",
+      "topic": "Science",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Ars Technica",
+          "url": "https://arstechnica.com/science/2026/12/why-zombie-ant-corpses-linger-longer/"
+        }
+      ]
+    },
+    {
+      "cluster_id": "95f3b29cfc9229d9",
+      "story_id": "95f3b29cfc9229d9",
+      "topic": "Business",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/tata-trustees-tata-sons-regulator-legal-action-ipo-chandrasekaran-noel-tata-11798468071765.html"
+        }
+      ]
+    }
+  ]
+}

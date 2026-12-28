@@ -1,0 +1,284 @@
+{
+  "reserves": [
+    {
+      "cluster_id": "5e0f5098ba4c2622",
+      "story_id": "5e0f5098ba4c2622",
+      "topic": "World",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/sudan-declares-ethiopia-aggressor-state-as-thousands-flee-border-fighting/article71866234.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "f9835324ea305004",
+      "story_id": "f9835324ea305004",
+      "topic": "World",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/us-news/trump-plans-to-ban-money-transfers-from-us-to-somalia-says-cash-is-reaching-terrorists-and-criminals-11798477444082.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "b0e2cbdcd3c60b88",
+      "story_id": "b0e2cbdcd3c60b88",
+      "topic": "World",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/palestinian-death-toll-from-the-israel-hamas-war-has-reached-75000-says-gazas-health-ministry/article71866242.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "2e125ccb62e6ad86",
+      "story_id": "2e125ccb62e6ad86",
+      "topic": "Science",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Ars Technica",
+          "url": "https://arstechnica.com/science/2026/12/pigeons-in-mo-cap-gear-show-how-attention-spreads-predator-alerts/"
+        }
+      ]
+    },
+    {
+      "cluster_id": "18bbbc28095c7aab",
+      "story_id": "18bbbc28095c7aab",
+      "topic": "World",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/russian-strikes-on-ukraine-kill-4-and-bring-new-blackouts-in-kyiv/article71864909.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "ef40aad7aa6de591",
+      "story_id": "ef40aad7aa6de591",
+      "topic": "World",
+      "score": 6,
+      "is_update": true,
+      "new_fact": "Bangladesh has called Hasina's planned entry illegal, with her return set for December 28.",
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/sheikh-hasina-exile-timeline-from-resignation-and-exile-to-december-28-return-to-bangladesh/article71858442.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "70295d8dc5a32254",
+      "story_id": "70295d8dc5a32254",
+      "topic": "Economy",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (business)",
+          "url": "https://www.thehindu.com/business/Industry/rupee-falls-9-paise-to-9310-against-us-dollar-in-early-trade/article71864022.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "12c897c4b7396296",
+      "story_id": "12c897c4b7396296",
+      "topic": "India",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/india/delhi-bulldozer-action-president-droupadi-murmu-approves-new-law-extends-protection-for-four-more-years-11798449890208.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "7a5c3306cd7939c7",
+      "story_id": "7a5c3306cd7939c7",
+      "topic": "World",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/13-dead-in-bolivia-in-el-nino-linked-heat-wave/article71864318.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "4a21c45105c11bc0",
+      "story_id": "4a21c45105c11bc0",
+      "topic": "Economy",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/donald-trump-calls-fed-the-biggest-us-enemy-over-china-or-russia/article71863778.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "3cdc2f0827924390",
+      "story_id": "3cdc2f0827924390",
+      "topic": "World",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/eisenkot-creates-task-force-to-tackle-violence-after-100-arrested-during-riots/article71863951.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "f98c01eded8fc27f",
+      "story_id": "f98c01eded8fc27f",
+      "topic": "Business",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/oil-falls-as-us-push-for-direct-talks-with-iran-reduces-west-asia-tensions/article71863847.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "7c028b50d3cfb3f0",
+      "story_id": "7c028b50d3cfb3f0",
+      "topic": "World",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/japanese-education-minister-resigns-over-fundraising-scandal/article71863827.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "0b070d49ef48e6a5",
+      "story_id": "0b070d49ef48e6a5",
+      "topic": "Economy",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (economy)",
+          "url": "https://www.livemint.com/economy/union-budget-fy28-poverty-reduction-ministries-welfare-schemes-india-11798353519347.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "cfe79e429469526d",
+      "story_id": "cfe79e429469526d",
+      "topic": "India",
+      "score": 5,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (national)",
+          "url": "https://www.thehindu.com/news/national/jammu-and-kashmir/soldiers-feared-dead-in-kashmir-avalanches/article71866177.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "11c38574bff8e5e0",
+      "story_id": "11c38574bff8e5e0",
+      "topic": "India",
+      "score": 5,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (national)",
+          "url": "https://www.thehindu.com/news/national/kerala/45-deaths-243-heart-attacks-this-season-why-sabarimalas-steep-climbs-and-long-queues-are-raising-cardiac-risks/article71864493.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "acf1f94cd2da1a29",
+      "story_id": "acf1f94cd2da1a29",
+      "topic": "India",
+      "score": 5,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (national)",
+          "url": "https://www.thehindu.com/news/national/congress-writes-to-cji-flags-madras-hc-judges-remarks-on-reservation/article71862608.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "c15aed975990ae37",
+      "story_id": "c15aed975990ae37",
+      "topic": "India",
+      "score": 5,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (national)",
+          "url": "https://www.thehindu.com/news/national/telangana/mallannasagar-kondapochammasagar-too-have-structural-defects-chief-minister-tells-assembly/article71866160.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "8f0741643fe4949f",
+      "story_id": "8f0741643fe4949f",
+      "topic": "India",
+      "score": 5,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (national)",
+          "url": "https://www.thehindu.com/news/national/jammu-and-kashmir/hundreds-of-tourists-stranded-in-sonamarg-hotels-with-snow-covering-two-floors-many-post-soses-online/article71866082.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "2cadd2fc95f3b558",
+      "story_id": "2cadd2fc95f3b558",
+      "topic": "Tech",
+      "score": 5,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (national)",
+          "url": "https://www.thehindu.com/sci-tech/technology/cert-in-warns-of-apple-vulnerability-for-second-time-in-a-week/article71865753.ece"
+        }
+      ]
+    }
+  ]
+}
