@@ -527,7 +527,7 @@ def test_o9_1_gather_finished_runs_on_main_of_the_week(gh: GitHub, data: Path) -
     assert {"daily", "morning", "digest"} <= {r.workflow for r in got.runs}
 
 
-# GitHub's `branch=main` also lists pull request runs from a fork's own `main`; a deleted fork's run names no repository.
+# GitHub's `branch=main` also lists pull request runs from a fork's own `main`; a deleted fork's run names no repo.
 FORKS = pytest.mark.parametrize("head", [{"full_name": "stranger/r"}, None], ids=["fork", "deleted fork"])
 
 
