@@ -1,0 +1,284 @@
+{
+  "reserves": [
+    {
+      "cluster_id": "ee21f8eb2795bffc",
+      "story_id": "ee21f8eb2795bffc",
+      "topic": "World",
+      "score": 8,
+      "is_update": true,
+      "new_fact": "Cuba's president said the island will never attack the US, while Trump said the US is prepared to go all the way.",
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/us-attacks-cuba-donald-trump-december-28-2026-live-updates/article71864419.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "9c9a43d28fc8b971",
+      "story_id": "9c9a43d28fc8b971",
+      "topic": "World",
+      "score": 7,
+      "is_update": true,
+      "new_fact": "The US says it destroyed a military facility and alleged drone stockpiles, and Trump threatens more attacks.",
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/cuba-defiant-as-trump-threatens-more-us-attacks/article71870104.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "8519266b212a1e1a",
+      "story_id": "8519266b212a1e1a",
+      "topic": "World",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/cmzxx7wv07e7o?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "7718c7068e14267f",
+      "story_id": "7718c7068e14267f",
+      "topic": "World",
+      "score": 7,
+      "is_update": true,
+      "new_fact": "The UN Security Council will hold an emergency meeting on Cuba on December 29.",
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/un-security-council-to-hold-emergency-meeting-on-cuba-on-december-29/article71867176.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "4a244f6efe35fe78",
+      "story_id": "4a244f6efe35fe78",
+      "topic": "World",
+      "score": 7,
+      "is_update": true,
+      "new_fact": "US strikes on Havana occurred, Cuba cut diplomatic ties and expelled US diplomats, and Trump cited a direct threat.",
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/us-news/trump-claims-direct-threat-to-justify-cuba-strikes-experts-say-destroyed-offensive-drones-are-300-hobbyist-copters-11798510612959.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "fea57434df29ac23",
+      "story_id": "fea57434df29ac23",
+      "topic": "World",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/us-news/rubio-spoke-to-castro-family-member-after-strikes-on-cuba-11798585899394.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "05d5f4068cb61c5a",
+      "story_id": "05d5f4068cb61c5a",
+      "topic": "World",
+      "score": 6,
+      "is_update": true,
+      "new_fact": "Army personnel deployed in five southwestern districts as part of a nationwide joint operation amid unrest.",
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/bangladesh-launches-nationwide-joint-operation-amid-unrest-over-hasinas-failed-return-bid/article71870133.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "f2a8dd55903bdd11",
+      "story_id": "f2a8dd55903bdd11",
+      "topic": "World",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/iraq-pm-orders-dismantling-of-iran-backed-brigade/article71870147.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "59f6e5f2d94afa0a",
+      "story_id": "59f6e5f2d94afa0a",
+      "topic": "World",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/28-people-killed-by-strike-in-yemeni-port-health-ministry/article71870148.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "ae549a94b9f8fd7b",
+      "story_id": "ae549a94b9f8fd7b",
+      "topic": "World",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/militant-attacks-surged-in-pakistan-in-2026-as-drone-use-rose-sharply-report-says/article71870131.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "5cedb7b65d82018b",
+      "story_id": "5cedb7b65d82018b",
+      "topic": "World",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/videos/c64gg0w0x2j3o?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "24038c4206961edf",
+      "story_id": "24038c4206961edf",
+      "topic": "Economy",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (economy)",
+          "url": "https://www.livemint.com/economy/higher-welfare-spending-raise-state-revenue-ependiture-h2fy27-icra-capex-borrowing-limit-breach-11798548145870.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "a98aa5af1556dbd0",
+      "story_id": "a98aa5af1556dbd0",
+      "topic": "Economy",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (business)",
+          "url": "https://www.thehindu.com/business/Economy/india-is-not-prepared-for-comprehensive-regulation-of-cryptos-finds-parliamentary-standing-committee/article71868849.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "b03b6432b5be4de0",
+      "story_id": "b03b6432b5be4de0",
+      "topic": "World",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/ckg55yr1yv29o?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "d2b683be3f928c2d",
+      "story_id": "d2b683be3f928c2d",
+      "topic": "Economy",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (economy)",
+          "url": "https://www.livemint.com/economy/services-sector-grows-broad-based-9-9-october-third-slowest-since-april-air-transport-west-asia-conflict-energy-prices-11798535365344.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "37dfc3e01ddadea2",
+      "story_id": "37dfc3e01ddadea2",
+      "topic": "Tech",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (business)",
+          "url": "https://www.thehindu.com/business/Industry/ojanvu-unveils-cloud-accessible-room-temperature-quantum-computer-seeks-2-million-funding/article71868521.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "cd7583aa3002ddb7",
+      "story_id": "cd7583aa3002ddb7",
+      "topic": "World",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/cqkggny12j9ro?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "dd86cd083d355b41",
+      "story_id": "dd86cd083d355b41",
+      "topic": "Economy",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (economy)",
+          "url": "https://www.livemint.com/economy/india-natural-farming-mission-andhra-pradesh-maharashtra-rajasthan-11798517985508.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "58b37ccc86ebee1b",
+      "story_id": "58b37ccc86ebee1b",
+      "topic": "World",
+      "score": 6,
+      "is_update": true,
+      "new_fact": "India's MEA said the developments have serious implications for regional peace and stability.",
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/national/india-deeply-concerned-over-cuba-strike-calls-for-restraint/article71866085.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "c1f48b4518f20662",
+      "story_id": "c1f48b4518f20662",
+      "topic": "Economy",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (business)",
+          "url": "https://www.thehindu.com/business/Economy/lpg-under-recovery-at-339-per-cylinder-omcs-accumulated-losses-top-74000-crore/article71865270.ece"
+        }
+      ]
+    }
+  ]
+}

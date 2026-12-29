@@ -1,0 +1,292 @@
+{
+  "stories": [
+    {
+      "cluster_id": "b6806b4f3c772bb2",
+      "story_id": "b6806b4f3c772bb2",
+      "topic": "World",
+      "score": 9,
+      "is_update": true,
+      "new_fact": "Trump says the US struck a naval facility in Havana after days of speculation about military action.",
+      "sources": [
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/ckz66p2x3lzeo?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "a2b2c49e2298b6a1",
+      "story_id": "a2b2c49e2298b6a1",
+      "topic": "World",
+      "score": 9,
+      "is_update": true,
+      "new_fact": "The US carried out a precision strike on Cuba's drone and missile programme, and Cuba's president suggests no retaliation.",
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/usa-military-strikes-on-cuba-donald-trump-december-28-2026/article71864336.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "1c1f8c38e482cb72",
+      "story_id": "1c1f8c38e482cb72",
+      "topic": "World",
+      "score": 8,
+      "is_update": true,
+      "new_fact": "UN Secretary General Guterres accused the US of breaching international law at an emergency Security Council meeting.",
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/us-and-cuban-diplomats-spar-at-united-nations-over-airstrikes/article71870263.ece"
+        },
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/cm4gg0p7ljnyo?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "066f77c971bfed38",
+      "story_id": "066f77c971bfed38",
+      "topic": "World",
+      "score": 8,
+      "is_update": true,
+      "new_fact": "Cuba breaks off diplomatic relations with the United States.",
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/cuba-breaks-off-diplomatic-ties-with-us-foreign-minister/article71867160.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "db69e860e5b6f3d2",
+      "story_id": "db69e860e5b6f3d2",
+      "topic": "World",
+      "score": 8,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/us-hits-cuban-military-plant-that-officials-said-in-april-made-fuel-saving-stoves-repaired-fishing-boats/article71867367.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "eb22668aec3ae8d5",
+      "story_id": "eb22668aec3ae8d5",
+      "topic": "World",
+      "score": 8,
+      "is_update": true,
+      "new_fact": "The US struck a Cuban military base in the early hours of Monday and ties were severed.",
+      "sources": [
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/videos/c6n88rgk1e30o?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "e93b7a64a9effd4e",
+      "story_id": "e93b7a64a9effd4e",
+      "topic": "Sports",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC Football",
+          "url": "https://www.bbc.co.uk/sport/football/videos/ck879wwwl4gpo?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "f4973f1eb529a9d2",
+      "story_id": "f4973f1eb529a9d2",
+      "topic": "Business",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/jj-moves-ahead-with-55-billion-talc-settlement/article71870126.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "eeabcd5bc1ba42c0",
+      "story_id": "eeabcd5bc1ba42c0",
+      "topic": "India",
+      "score": 7,
+      "is_update": true,
+      "new_fact": "The Lok Sabha has also passed the bill, which the government says will curb sabotage and set up a legal framework for high-speed rail.",
+      "sources": [
+        {
+          "name": "The Hindu (national)",
+          "url": "https://www.thehindu.com/news/national/parliament-winter-session-2026-lok-sabha-rajya-sabha-bjp-congress-debate-live-updates-december-29-2026/article71867365.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "e17336a0c9518ca0",
+      "story_id": "e17336a0c9518ca0",
+      "topic": "Science",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (national)",
+          "url": "https://www.thehindu.com/news/national/drdo-successfully-tests-advanced-pinaka-long-range-guided-rocket-at-maximum-range/article71869755.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "e5a9096389fec7ab",
+      "story_id": "e5a9096389fec7ab",
+      "topic": "India",
+      "score": 7,
+      "is_update": true,
+      "new_fact": "Bangladesh summoned the Indian High Commissioner and handed a protest note, and India's MEA pushed back.",
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/bangladesh-slams-sheikh-hasinas-attempt-to-return-renews-extradition-demand/article71867526.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "ae569ed76a9eac48",
+      "story_id": "ae569ed76a9eac48",
+      "topic": "Sports",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC Cricket",
+          "url": "https://www.bbc.co.uk/sport/cricket/articles/cq2dd4551l01o?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "a07b313818c7a72a",
+      "story_id": "a07b313818c7a72a",
+      "topic": "Economy",
+      "score": 7,
+      "is_update": true,
+      "new_fact": "The Motor Vehicles (Amendment) Bill, 2026 proposes changes to driving licence rules, traffic penalties, transport permits, vehicle registration and medical certification.",
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/india/nitin-gadkari-introduces-motor-vehicles-amendment-bill-proposes-several-reforms-here-s-what-changes-for-motorists-11798529739027.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "32fdec02ecbc5c74",
+      "story_id": "32fdec02ecbc5c74",
+      "topic": "India",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/sunil-kumar-singh-chairman-of-cbdt-income-tax-finance-ministry-11798562099479.html"
+        },
+        {
+          "name": "The Hindu (national)",
+          "url": "https://www.thehindu.com/news/national/govt-appoints-sunil-kumar-singh-as-cbdt-chief/article71870123.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "b3d3c22d18a13913",
+      "story_id": "b3d3c22d18a13913",
+      "topic": "Business",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (national)",
+          "url": "https://www.thehindu.com/news/national/singur-farmers-given-consent-forms-for-land-purchase-signing-doesnt-bind-them-to-sell-official/article71867791.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "672ea5c6809a2e58",
+      "story_id": "672ea5c6809a2e58",
+      "topic": "India",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (national)",
+          "url": "https://www.thehindu.com/news/national/cbi-files-chargesheets-against-23-accused-in-gain-bitcoin-cases-involving-over-159-lakh-bitcoins/article71869184.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "58482176edaf4891",
+      "story_id": "58482176edaf4891",
+      "topic": "India",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/india/repeat-traffic-offenders-could-lose-driving-licences-mandatory-driving-tests-proposed-for-people-above-75-11798564812385.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "89dae88575234627",
+      "story_id": "89dae88575234627",
+      "topic": "Economy",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (economy)",
+          "url": "https://www.livemint.com/economy/ltcg-tax-collections-jump-nearly-10-fold-to-rs-1-81-trillion-in-fy26-government-data-11798561642524.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "416dd3f0398626dc",
+      "story_id": "416dd3f0398626dc",
+      "topic": "India",
+      "score": 6,
+      "is_update": true,
+      "new_fact": "Charity Commissioner has set a January 15 deadline and warned of legal action if disputes are not resolved.",
+      "sources": [
+        {
+          "name": "The Hindu (business)",
+          "url": "https://www.thehindu.com/business/Industry/tata-trusts-given-time-till-january-15-to-resolve-disputes-amicably-by-charity-commissioner/article71867375.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "cbe1c5b2579a2037",
+      "story_id": "cbe1c5b2579a2037",
+      "topic": "Tech",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/trump-visa-curbs-ai-layoffs-and-more-why-72-of-indian-techies-want-to-switch-careers-from-it-explained-11798555989261.html"
+        }
+      ]
+    }
+  ]
+}
