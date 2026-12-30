@@ -1,0 +1,296 @@
+{
+  "stories": [
+    {
+      "cluster_id": "f24399949a94cf36",
+      "story_id": "f24399949a94cf36",
+      "topic": "World",
+      "score": 9,
+      "is_update": true,
+      "new_fact": "Cuban envoy acknowledged the US hit a military installation in the Havana raid, and the UN Security Council held an emergency meeting on the strikes.",
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/us-attacks-cuba-strikes-protest-donald-trump-news-december-29-2026-live-updates/article71867271.ece"
+        },
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/videos/cwlyy3x7j8xmo?at_medium=RSS&at_campaign=rss"
+        },
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/cuba-social-media-us-attack-history-11798606505708.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "8956e54d55f94f97",
+      "story_id": "8956e54d55f94f97",
+      "topic": "World",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/us-working-on-new-round-of-russia-ukraine-peace-talks-in-january-kremlin-says/article71874046.ece"
+        },
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/world/russia-touts-new-peace-talks-with-ukraine-after-trump-call-11798662120450.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "cb38d003b4655dc2",
+      "story_id": "cb38d003b4655dc2",
+      "topic": "Sports",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC Football",
+          "url": "https://www.bbc.co.uk/sport/football/videos/crkgv00eq2z2o?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "0f14e7efba54a9bf",
+      "story_id": "0f14e7efba54a9bf",
+      "topic": "Sports",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC Football",
+          "url": "https://www.bbc.co.uk/sport/football/videos/cm0rkxx0l85no?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "8d4cb6eb53c99c89",
+      "story_id": "8d4cb6eb53c99c89",
+      "topic": "World",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/ckz66dxqwvqyo?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "74a7f7ba01d181ff",
+      "story_id": "74a7f7ba01d181ff",
+      "topic": "India",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (national)",
+          "url": "https://www.thehindu.com/news/national/jammu-and-kashmir/death-toll-in-avalanches-in-jk-ladakh-touches-23-three-others-missing/article71873393.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "7714830a5c7cd560",
+      "story_id": "7714830a5c7cd560",
+      "topic": "Economy",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (business)",
+          "url": "https://www.thehindu.com/business/ai-boom-running-increasingly-on-debt-rbi-report-calls-out-emerging-financial-stability-risks/article71873015.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "0bfeb97746d15acd",
+      "story_id": "0bfeb97746d15acd",
+      "topic": "World",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/pentagon-says-china-has-advanced-its-military-capabilities-as-concerns-grow-over-taiwan/article71873582.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "c486c8cb013b1999",
+      "story_id": "c486c8cb013b1999",
+      "topic": "World",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/turkey-says-offloaded-russian-air-defence-systems-easing-us-tensions/article71873539.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "6ea74bb34ddb5586",
+      "story_id": "6ea74bb34ddb5586",
+      "topic": "Business",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (business)",
+          "url": "https://www.thehindu.com/business/yes-bank-board-approves-53180-crore-investment-by-japans-smbc/article71873557.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "84012e371b295c54",
+      "story_id": "84012e371b295c54",
+      "topic": "World",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/ethiopia-accuses-sudans-army-of-trying-to-drag-it-into-civil-war-as-thousands-flee-border-fighting/article71873456.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "918b01a606c655f7",
+      "story_id": "918b01a606c655f7",
+      "topic": "Economy",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (business)",
+          "url": "https://www.thehindu.com/business/Economy/no-penalty-in-trade-deal-with-us-if-india-doesnt-purchase-500-billion-worth-of-goods-commerce-ministry/article71872715.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "4565eb4d34d55d24",
+      "story_id": "4565eb4d34d55d24",
+      "topic": "Tech",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/rbi-survey-banks-see-vendor-concentration-as-major-ai-risk-11798632253525.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "9c32e781adf6d172",
+      "story_id": "9c32e781adf6d172",
+      "topic": "Tech",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/cw3dd82971jgo?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "63444802159761b6",
+      "story_id": "63444802159761b6",
+      "topic": "Tech",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/us-news/aiassisted-cyberattacks-hit-wyoming-government-systems-state-becomes-fourth-in-us-to-declare-emergency-11798601087701.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "86926b38ebe64c44",
+      "story_id": "86926b38ebe64c44",
+      "topic": "India",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (national)",
+          "url": "https://www.thehindu.com/news/national/karnataka/centre-approves-drought-assistance-of-395783-crore-to-karnataka-but-deducts-sdrf-of-119555-crore/article71873937.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "af8f7a9693571b4c",
+      "story_id": "af8f7a9693571b4c",
+      "topic": "India",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (national)",
+          "url": "https://www.thehindu.com/news/national/centre-forms-delimitation-commission-former-sc-judge-satish-chandra-sharma-to-chair-cec-gyanesh-is-kumar-ex-officio-member/article71874093.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "684365bf9af867e3",
+      "story_id": "684365bf9af867e3",
+      "topic": "Business",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (national)",
+          "url": "https://www.thehindu.com/news/national/karnataka/karnataka-power-corporation-limited-partners-with-jsw-to-establish-1600-mw-thermal-power-plant-in-chhattisgarhs-godhna/article71873090.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "ecf9b3ce5cd79426",
+      "story_id": "ecf9b3ce5cd79426",
+      "topic": "Science",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (national)",
+          "url": "https://www.thehindu.com/news/cities/Hyderabad/tifr-researchers-study-opens-door-to-affordable-treatment-for-rare-immune-disorder/article71872550.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "021860024365b856",
+      "story_id": "021860024365b856",
+      "topic": "India",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (business)",
+          "url": "https://www.thehindu.com/business/Industry/tata-trusts-dispute-charity-commissioner-asks-srtt-to-expand-board-to-six-drop-two-perpetual-members/article71871403.ece"
+        }
+      ]
+    }
+  ]
+}

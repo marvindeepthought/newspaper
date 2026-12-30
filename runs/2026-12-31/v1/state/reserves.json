@@ -1,0 +1,300 @@
+{
+  "reserves": [
+    {
+      "cluster_id": "84788528d8907480",
+      "story_id": "84788528d8907480",
+      "topic": "Sports",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC Football",
+          "url": "https://www.bbc.co.uk/sport/football/videos/cq8j4kkkkrpzo?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "98e39bdcc5478f28",
+      "story_id": "98e39bdcc5478f28",
+      "topic": "Sports",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC Football",
+          "url": "https://www.bbc.co.uk/sport/football/videos/c5gm3eeepypro?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "2432611981a72e4c",
+      "story_id": "2432611981a72e4c",
+      "topic": "World",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/russia-ukraine-final-stage-prisoner-of-war-swap/article71873195.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "585cb8a87f9e2eca",
+      "story_id": "585cb8a87f9e2eca",
+      "topic": "World",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/israel-behind-assassination-of-scientist-near-tehran-iran-state-media/article71872867.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "d9da80038ce4dede",
+      "story_id": "d9da80038ce4dede",
+      "topic": "World",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/china-to-proceed-with-brahmaputra-mega-dam-despite-new-concerns/article71432282.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "c7dfd8ab64e6d435",
+      "story_id": "c7dfd8ab64e6d435",
+      "topic": "World",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/yemens-houthis-say-they-attacked-energy-facilities-across-saudi-arabia/article71871095.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "aa491b28de5542bd",
+      "story_id": "aa491b28de5542bd",
+      "topic": "World",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/north-korea-stole-record-7-billion-in-cryptocurrency-in-2026-seoul/article71871154.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "549d07c56fe0aad6",
+      "story_id": "549d07c56fe0aad6",
+      "topic": "World",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/california-winter-storm-rainfall-flood-updates-december-30-2026/article71871458.ece"
+        },
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/cm2kkvd35dldo?at_medium=RSS&at_campaign=rss"
+        },
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/us-news/california-faces-catastrophic-flooding-as-el-ni-o-fuels-storms-11798661328154.html"
+        },
+        {
+          "name": "BBC Science",
+          "url": "https://www.bbc.co.uk/news/videos/c8wyy7er7zxdo?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "515652b339083a91",
+      "story_id": "515652b339083a91",
+      "topic": "World",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/us-news/trumps-truth-social-paid-access-service-and-the-constitution-why-a-us-judge-flagged-rights-violations-explained-11798595777316.html"
+        },
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/trump-likely-violates-constitution-with-truth-social-posts-fed-first-to-wall-street-says-judge/article71870410.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "6a6375345e1a5490",
+      "story_id": "6a6375345e1a5490",
+      "topic": "Sports",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC Football",
+          "url": "https://www.bbc.co.uk/sport/football/videos/cxlyldde3g24o?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "77edf21f304d8bff",
+      "story_id": "77edf21f304d8bff",
+      "topic": "Sports",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC Football",
+          "url": "https://www.bbc.co.uk/sport/football/videos/ckreg111019po?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "07c276cfc56cf9c5",
+      "story_id": "07c276cfc56cf9c5",
+      "topic": "Economy",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (business)",
+          "url": "https://www.thehindu.com/data/rbi-report-shows-that-payment-frauds-jumped-nearly-30-to-5022-crore-in-2026/article71870456.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "f346fc9a26206117",
+      "story_id": "f346fc9a26206117",
+      "topic": "Economy",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (business)",
+          "url": "https://www.thehindu.com/news/national/the-specific-concern-regarding-the-absence-of-domestic-manufacturing-capacity-in-polysilicon-and-the-limited-capacity-in-ingots-and-wafers-remains-unaddressed-the-panel-stated/article71871727.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "62af7c25efa9ae80",
+      "story_id": "62af7c25efa9ae80",
+      "topic": "World",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/cm3vvwq30vx2o?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "ac905ea20e968ea7",
+      "story_id": "ac905ea20e968ea7",
+      "topic": "World",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/israel-to-advance-settlement-expansion-plans-in-the-occupied-west-bank/article71873617.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "27b42b50b49cf275",
+      "story_id": "27b42b50b49cf275",
+      "topic": "Economy",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/govt-weighs-extension-of-key-tax-refund-schemes-by-up-to-nine-months-11798630297675.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "b583df5ecaa27239",
+      "story_id": "b583df5ecaa27239",
+      "topic": "Economy",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (business)",
+          "url": "https://www.thehindu.com/business/Industry/gccs-drive-one-third-of-tech-jobs-as-indias-workforce-grows-43/article71872644.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "543b4b2d9d5556af",
+      "story_id": "543b4b2d9d5556af",
+      "topic": "Economy",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/india/centre-approves-10-339-crore-in-drought-relief-for-maharashtra-karnataka-11798631950765.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "381b620c5ec411d9",
+      "story_id": "381b620c5ec411d9",
+      "topic": "India",
+      "score": 6,
+      "is_update": true,
+      "new_fact": "He will take charge on or after January 1, 2027.",
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/india/who-is-sunil-kumar-singh-1991-batch-irs-officer-appointed-as-cbdt-chairman-succeeds-ravi-agrawal-11798633017321.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "294db2a7dd5c9b40",
+      "story_id": "294db2a7dd5c9b40",
+      "topic": "Economy",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/rbi-warns-prolonged-geopolitical-conflicts-could-push-banks-bad-loan-ratio-to-3-8-by-march-2028-11798629680667.html"
+        }
+      ]
+    }
+  ]
+}

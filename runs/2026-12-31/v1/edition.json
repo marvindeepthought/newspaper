@@ -1,0 +1,212 @@
+{
+  "schema_version": 1,
+  "edition_date": "2026-12-31",
+  "edition_version": 1,
+  "published_at": "2026-12-31T05:08:34+05:30",
+  "stories": [
+    {
+      "id": "f24399949a94cf36",
+      "headline": "UN Security Council meets on US strikes on Cuba as protests spread",
+      "summary": "A Cuban envoy acknowledged that the US hit a military installation in the Havana raid, and the UN Security Council held an emergency meeting on the strikes. The Hindu reported that Trump faces mounting questions as protests erupted across Europe and India. Alina Fernández, who lives in the US, said she hopes the military action will bring political change in Cuba.",
+      "why": null,
+      "topic": "World",
+      "score": 9,
+      "is_update": true,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/us-attacks-cuba-strikes-protest-donald-trump-news-december-29-2026-live-updates/article71867271.ece"
+        },
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/videos/cwlyy3x7j8xmo?at_medium=RSS&at_campaign=rss"
+        },
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/cuba-social-media-us-attack-history-11798606505708.html"
+        }
+      ]
+    },
+    {
+      "id": "8956e54d55f94f97",
+      "headline": "New Russia-Ukraine peace talks may be held in Abu Dhabi in January",
+      "summary": "A new round of peace talks between Russia and Ukraine may take place in Abu Dhabi in January, an aide to President Vladimir Putin said on Wednesday. Both sides exchanged more prisoners and are preparing for a brief New Year ceasefire. A first round of U.S.-brokered talks in Abu Dhabi in November produced no breakthrough, and fighting has continued.",
+      "why": null,
+      "topic": "World",
+      "score": 7,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/us-working-on-new-round-of-russia-ukraine-peace-talks-in-january-kremlin-says/article71874046.ece"
+        },
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/world/russia-touts-new-peace-talks-with-ukraine-after-trump-call-11798662120450.html"
+        }
+      ]
+    },
+    {
+      "id": "cb38d003b4655dc2",
+      "headline": "Rashford scores as Manchester United beat Sunderland 2-0 at Old Trafford",
+      "summary": "Marcus Rashford scored Manchester United's fastest goal of the season as Mauricio Pochettino's side beat Sunderland 2-0 at Old Trafford in the Premier League. The result gives United back-to-back wins for the first time since May, according to the BBC's match report summary. No further match details were available in the source text.",
+      "why": null,
+      "topic": "Sports",
+      "score": 7,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "BBC Football",
+          "url": "https://www.bbc.co.uk/sport/football/videos/crkgv00eq2z2o?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "id": "0f14e7efba54a9bf",
+      "headline": "Chelsea beat Ipswich Town 4-0, leaving hosts bottom of Premier League",
+      "summary": "Chelsea beat Ipswich Town 4-0 at Portman Road in the Premier League, according to a BBC Football match report. Morgan Rogers scored what the report calls the pick of the goals, a brilliant curling effort. The result leaves Ipswich, the home side, rooted to the bottom of the Premier League table. The report gives no further details on the other goals.",
+      "why": null,
+      "topic": "Sports",
+      "score": 7,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "BBC Football",
+          "url": "https://www.bbc.co.uk/sport/football/videos/cm0rkxx0l85no?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "id": "8d4cb6eb53c99c89",
+      "headline": "Russia-Ukraine ceasefire takes effect until evening of 1 January after deadly strikes",
+      "summary": "A truce between Moscow and Kyiv began at 23:00 on Wednesday and runs until the evening of 1 January, after deadly strikes by both sides. Ukraine's drone strike on Lgov killed 18, the Kursk governor said. A Russian attack killed one in Kyiv. The first 700 of 1,400 prisoners were swapped in Belarus.",
+      "why": null,
+      "topic": "World",
+      "score": 7,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/ckz66dxqwvqyo?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "id": "4565eb4d34d55d24",
+      "headline": "RBI survey flags lenders' reliance on few global tech firms for AI",
+      "summary": "A Reserve Bank of India survey of 26 lenders found three firms account for nearly two-thirds of their AI provider relationships. About 70% of lenders detected attempted AI-enabled attacks, and two reported losses from deepfake impersonation. The RBI's Financial Stability Report said gaps remain in inventory management, cyber resilience and insurance coverage. It said findings should not be seen as sector-wide trends.",
+      "why": "The RBI warns that heavy dependence on a few outside providers could create risks for financial stability. Mint reported that breaches can push customers to spread deposits across banks and could eventually raise borrowing costs for weaker lenders.",
+      "topic": "Tech",
+      "score": 7,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/rbi-survey-banks-see-vendor-concentration-as-major-ai-risk-11798632253525.html"
+        }
+      ]
+    },
+    {
+      "id": "9c32e781adf6d172",
+      "headline": "Google says hackers stole code for two Gemini 4 AI models",
+      "summary": "Google said hackers stole copies of the code behind two AI models, Gemini 4 Hydrogen and Gemini 4 Carbon, in a cyber intrusion on 24 and 25 December. The attacker used an employee's credential to get into a testing environment. Google says access was blocked, and it found no tampering or customer data access. It is working with the FBI.",
+      "why": "Google's security chiefs said there were no signs of customer data being accessed. The breach shows even the largest tech firms face attacks on AI code, and US executives from Google, OpenAI and Anthropic must testify to Congress in February.",
+      "topic": "Tech",
+      "score": 7,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/cw3dd82971jgo?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "id": "63444802159761b6",
+      "headline": "Wyoming declares state of emergency after cyberattacks on government websites",
+      "summary": "Wyoming Governor Mark Gordon declared a state of emergency after cyberattacks on state government websites and applications. He confirmed some residents' personal information was stolen. The latest attack came on Christmas morning. An earlier attack on December 20 disrupted the payroll system, delaying payments to vendors and contractors. National Guard members and the federal CISA are assisting.",
+      "why": null,
+      "topic": "Tech",
+      "score": 7,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/us-news/aiassisted-cyberattacks-hit-wyoming-government-systems-state-becomes-fourth-in-us-to-declare-emergency-11798601087701.html"
+        }
+      ]
+    },
+    {
+      "id": "549d07c56fe0aad6",
+      "headline": "Powerful winter storms set to hit California with flooding and heavy snow",
+      "summary": "A massive winter storm is expected to bring several days of soaking rain and extraordinary amounts of snow to California, according to The Hindu. Much of southern California is on flood watch, with excessive rain and powerful winds forecast, BBC reported. Livemint said El Niño-powered storms are taking aim at the West Coast, bringing risks of flooding, blizzards and landslides. Forecasters warn conditions could continue into the new year.",
+      "why": "Forecasters say heavy rain, strong winds and mountain snow could disrupt travel and New Year celebrations in California, with dangerous flooding, blizzards and landslides possible.",
+      "topic": "World",
+      "score": 6,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/california-winter-storm-rainfall-flood-updates-december-30-2026/article71871458.ece"
+        },
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/cm2kkvd35dldo?at_medium=RSS&at_campaign=rss"
+        },
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/us-news/california-faces-catastrophic-flooding-as-el-ni-o-fuels-storms-11798661328154.html"
+        },
+        {
+          "name": "BBC Science",
+          "url": "https://www.bbc.co.uk/news/videos/c8wyy7er7zxdo?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "id": "62af7c25efa9ae80",
+      "headline": "34 people found beheaded after church abductions in northern Mozambique, bishop says",
+      "summary": "A Catholic bishop told the BBC that 34 people were found beheaded after gunmen abducted them from three churches in a remote village in Niassa province on 20 December. Bishop Atanásio Amosse Canira said more people were seized and the toll may rise. More than 1,800 people have fled. Mozambique's government condemned the violence.",
+      "why": null,
+      "topic": "World",
+      "score": 6,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/cm3vvwq30vx2o?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "id": "543b4b2d9d5556af",
+      "headline": "Centre approves ₹10,339 crore drought aid for Maharashtra and Karnataka",
+      "summary": "The Centre has approved ₹10,339 crore in additional National Disaster Response Fund assistance for Maharashtra and Karnataka, agriculture minister Shivraj Singh Chouhan said. Maharashtra gets ₹7,112 crore and Karnataka ₹3,227 crore, over and above State Disaster Response Fund aid. Deficient 2026 monsoon rain caused kharif crop losses. Six states have declared drought in parts of their territories.",
+      "why": "The aid supports drought-hit farmers and rural livelihoods. Rabi sowing stood at 58.25 million hectares on 25 December, down 7.64% from a year earlier, though Chouhan said the country has adequate wheat and rice stocks.",
+      "topic": "Economy",
+      "score": 6,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/india/centre-approves-10-339-crore-in-drought-relief-for-maharashtra-karnataka-11798631950765.html"
+        }
+      ]
+    },
+    {
+      "id": "294db2a7dd5c9b40",
+      "headline": "RBI says bank bad loans fall to 1.6%, flags geopolitical risk",
+      "summary": "Indian banks' gross NPA ratio fell to 1.6% in September 2026 from 1.8% in March, the RBI said in its December Financial Stability Report. Under a severe scenario of prolonged geopolitical conflict, the ratio could rise to 3.8% by March 2028. The baseline projection stays at 1.6%, and all banks would stay above minimum CET1 requirements.",
+      "why": "Banks' asset quality is at its best in decades, but the RBI warns that prolonged geopolitical conflict, higher inflation and weaker growth could raise bad loans, with public sector banks hit harder under a sharper credit shock.",
+      "topic": "Economy",
+      "score": 6,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/rbi-warns-prolonged-geopolitical-conflicts-could-push-banks-bad-loan-ratio-to-3-8-by-march-2028-11798629680667.html"
+        }
+      ]
+    }
+  ]
+}
