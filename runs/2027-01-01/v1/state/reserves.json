@@ -1,0 +1,284 @@
+{
+  "reserves": [
+    {
+      "cluster_id": "6b68004cc3af767d",
+      "story_id": "6b68004cc3af767d",
+      "topic": "World",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/cxr556j571y1o?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "2b63b4a9c9035338",
+      "story_id": "2b63b4a9c9035338",
+      "topic": "World",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/iran-loaded-locked-as-trump-reportedly-mulls-new-strikes/article71876710.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "51a36335ad3f9902",
+      "story_id": "51a36335ad3f9902",
+      "topic": "World",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/antonio-guterres-wraps-up-his-10-year-tenure-as-un-secretary-general/article71875457.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "441383bd20231fee",
+      "story_id": "441383bd20231fee",
+      "topic": "World",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/trump-signs-bill-banning-chinese-car-sales-in-us-for-15-years/article71875976.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "ee45204c26ad8b7f",
+      "story_id": "ee45204c26ad8b7f",
+      "topic": "World",
+      "score": 7,
+      "is_update": true,
+      "new_fact": "Russia and Ukraine agreed a new 2-day New Year ceasefire and plan to swap more prisoners.",
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/russia-ukraine-new-year-ceasefire/article71875093.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "2477b6830e7ddc9d",
+      "story_id": "2477b6830e7ddc9d",
+      "topic": "World",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/iran-says-seven-tankers-caught-fire-after-hitting-naval-mines-in-hormuz/article71875716.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "45d8dcee1d33def2",
+      "story_id": "45d8dcee1d33def2",
+      "topic": "World",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/cr622xg3x9z9o?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "02f74c46b0e937b7",
+      "story_id": "02f74c46b0e937b7",
+      "topic": "World",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/tanker-at-saudi-refinery-hit-by-projectile-maritime-agency/article71871453.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "0bded3836d3dd793",
+      "story_id": "0bded3836d3dd793",
+      "topic": "World",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/china-extends-tariff-suspensions-on-canadian-farm-seafood-goods-through-2028/article71875330.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "8f9b96cc8af9f719",
+      "story_id": "8f9b96cc8af9f719",
+      "topic": "World",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/trump-signs-legislation-to-ban-chinese-cars-through-at-least-2042/article71875274.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "09563e6d5bf7bffb",
+      "story_id": "09563e6d5bf7bffb",
+      "topic": "World",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/trump-mulling-new-attacks-on-iran-reports/article71875075.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "e23edb49a38ba39c",
+      "story_id": "e23edb49a38ba39c",
+      "topic": "World",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/congo-and-rebel-groups-agree-to-one-month-fighting-pause-for-delivery-of-humanitarian-aid/article71878012.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "24a5af370e917374",
+      "story_id": "24a5af370e917374",
+      "topic": "World",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/c6d99l5721g3o?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "8d4cb6eb53c99c89",
+      "story_id": "8d4cb6eb53c99c89",
+      "topic": "World",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/ckz66dxqwvqyo?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "2175d63088e07c64",
+      "story_id": "2175d63088e07c64",
+      "topic": "World",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/23-soldiers-killed-45-terrorists-neutralised-in-security-operations-in-pakistan-army/article71877734.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "f7ab8e70be5be7c6",
+      "story_id": "f7ab8e70be5be7c6",
+      "topic": "World",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/xi-calls-on-more-people-in-taiwan-to-join-reunification-cause-in-new-year-message/article71877677.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "a966e98cafcf7883",
+      "story_id": "a966e98cafcf7883",
+      "topic": "World",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/us-news/trump-signs-new-us-export-bank-law-blocking-his-own-family-from-profiting-off-its-deals-11798734435558.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "712d277d3564954f",
+      "story_id": "712d277d3564954f",
+      "topic": "India",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (national)",
+          "url": "https://www.thehindu.com/sci-tech/energy-and-environment/why-kashmir-is-reeling-against-a-succession-of-avalanches-explained/article71877583.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "c3e08da2157e4434",
+      "story_id": "c3e08da2157e4434",
+      "topic": "Science",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC Science",
+          "url": "https://www.bbc.co.uk/news/articles/cmx22y85enewo?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "b42ddfbf5cc1615d",
+      "story_id": "b42ddfbf5cc1615d",
+      "topic": "India",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (national)",
+          "url": "https://www.thehindu.com/news/national/ladakh/efforts-to-induct-heavy-machinery-on-sixth-day-of-avalanche-rescue-ops-in-ladakh/article71877494.ece"
+        }
+      ]
+    }
+  ]
+}
