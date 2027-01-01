@@ -1,0 +1,773 @@
+{"stage": "fetch", "id": "fe80a4d4e35b4567", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-national: published 2027-01-02T03:32:19+05:30"}
+{"stage": "fetch", "id": "1e1d4354adbec534", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-national: published 2027-01-02T02:52:17+05:30"}
+{"stage": "fetch", "id": "2dfe12e33cfc29d7", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-national: published 2027-01-02T02:51:52+05:30"}
+{"stage": "fetch", "id": "9bc1ace059a62476", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-national: published 2027-01-02T02:48:22+05:30"}
+{"stage": "fetch", "id": "5796677aa59168dd", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-national: published 2027-01-02T02:27:05+05:30"}
+{"stage": "fetch", "id": "81854beb2ec821e0", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-national: published 2027-01-02T02:18:17+05:30"}
+{"stage": "fetch", "id": "e0457cd0e5b7cb82", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-national: published 2027-01-02T01:53:28+05:30"}
+{"stage": "fetch", "id": "00ec41651e6f5be9", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-national: published 2027-01-02T01:45:34+05:30"}
+{"stage": "fetch", "id": "f393da0878250fbe", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-national: published 2027-01-02T01:31:06+05:30"}
+{"stage": "fetch", "id": "b34329905b85ff7e", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-national: published 2027-01-02T00:56:00+05:30"}
+{"stage": "fetch", "id": "9099e6f2d8884bdf", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-national: published 2027-01-02T00:55:35+05:30"}
+{"stage": "fetch", "id": "d7b0e33e171e2ed2", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-national: published 2027-01-02T00:54:35+05:30"}
+{"stage": "fetch", "id": "8b7ad5a4aec9faa0", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-national: published 2027-01-02T00:54:32+05:30"}
+{"stage": "fetch", "id": "7738b759dba51b32", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-national: published 2027-01-02T00:54:14+05:30"}
+{"stage": "fetch", "id": "d93123ff018349b4", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-national: published 2027-01-02T00:52:55+05:30"}
+{"stage": "fetch", "id": "17cad78861b7160b", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-national: published 2027-01-02T00:49:53+05:30"}
+{"stage": "fetch", "id": "846071140495ac48", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-national: published 2027-01-02T00:48:15+05:30"}
+{"stage": "fetch", "id": "df360f08b12d6735", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-national: published 2027-01-02T00:48:00+05:30"}
+{"stage": "fetch", "id": "cc2d3aec84e74d0d", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-national: published 2027-01-02T00:46:37+05:30"}
+{"stage": "fetch", "id": "ae9d3cff72bcc042", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-national: published 2027-01-02T00:37:51+05:30"}
+{"stage": "fetch", "id": "bb8aadcfff8cdf89", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-national: published 2027-01-02T00:35:18+05:30"}
+{"stage": "fetch", "id": "e2f245796cbc891d", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-national: published 2027-01-02T00:29:49+05:30"}
+{"stage": "fetch", "id": "f824f5308f946926", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-national: published 2027-01-02T00:27:32+05:30"}
+{"stage": "fetch", "id": "c5904ecc653ed190", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-national: published 2027-01-02T00:24:11+05:30"}
+{"stage": "fetch", "id": "65e5e924c9daa903", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-national: published 2027-01-02T00:22:23+05:30"}
+{"stage": "fetch", "id": "77bbffa2cdc52d2e", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-national: published 2027-01-02T00:03:44+05:30"}
+{"stage": "fetch", "id": "5f3101a33f5b0cdc", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-national: published 2027-01-02T00:01:34+05:30"}
+{"stage": "fetch", "id": "f808c5ddc9d6bdce", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-national: published 2027-01-01T23:59:28+05:30"}
+{"stage": "fetch", "id": "56b7a8fc52affde4", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-national: published 2027-01-01T23:40:31+05:30"}
+{"stage": "fetch", "id": "e38a155fdbc7b2fd", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-national: published 2027-01-01T23:28:50+05:30"}
+{"stage": "fetch", "id": "9fa649e2a1dc175c", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-national: published 2027-01-01T23:28:12+05:30"}
+{"stage": "fetch", "id": "98339e29f7dd02d0", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-national: published 2027-01-01T23:13:50+05:30"}
+{"stage": "fetch", "id": "d2a4add3cbd673fc", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-national: published 2027-01-01T23:00:41+05:30"}
+{"stage": "fetch", "id": "9efd3e44f0bd980c", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-national: published 2027-01-01T22:57:51+05:30"}
+{"stage": "fetch", "id": "07e3895d06735b23", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-national: published 2027-01-01T22:55:52+05:30"}
+{"stage": "fetch", "id": "bb6f1c07e08232db", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-national: published 2027-01-01T22:55:40+05:30"}
+{"stage": "fetch", "id": "e7294f074c8c9694", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-national: published 2027-01-01T22:53:31+05:30"}
+{"stage": "fetch", "id": "f89f4f2eec976f83", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-national: published 2027-01-01T22:49:56+05:30"}
+{"stage": "fetch", "id": "88b17bf963830cfa", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-national: published 2027-01-01T22:41:59+05:30"}
+{"stage": "fetch", "id": "f8e036445973fc17", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-national: published 2027-01-01T22:40:38+05:30"}
+{"stage": "fetch", "id": "345351261aefe39d", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-national: published 2027-01-01T22:39:05+05:30"}
+{"stage": "fetch", "id": "11788f17c6569e53", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-national: published 2027-01-01T22:36:04+05:30"}
+{"stage": "fetch", "id": "fbdded8d2a768d80", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-national: published 2027-01-01T22:34:37+05:30"}
+{"stage": "fetch", "id": "0ff70ad73e665745", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-national: published 2027-01-01T22:34:12+05:30"}
+{"stage": "fetch", "id": "df6bb8b20a0f0c23", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-national: published 2027-01-01T22:24:37+05:30"}
+{"stage": "fetch", "id": "2d957855640fdd59", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-national: published 2027-01-01T22:22:23+05:30"}
+{"stage": "fetch", "id": "e62b884e6c41a353", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-national: published 2027-01-01T22:21:42+05:30"}
+{"stage": "fetch", "id": "c3d603082c64d634", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-national: published 2027-01-01T22:08:42+05:30"}
+{"stage": "fetch", "id": "57f656aa1d8319cc", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-national: published 2027-01-01T22:04:20+05:30"}
+{"stage": "fetch", "id": "89cc7e04822060f7", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-national: published 2027-01-01T22:01:41+05:30"}
+{"stage": "fetch", "id": "1bd93fa1f1ff3df3", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-national: published 2027-01-01T21:53:13+05:30"}
+{"stage": "fetch", "id": "1fc43612db43e507", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-national: published 2027-01-01T21:51:51+05:30"}
+{"stage": "fetch", "id": "a7588bda4874dc9f", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-national: published 2027-01-01T21:45:24+05:30"}
+{"stage": "fetch", "id": "57f62474d7ba6292", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-national: published 2027-01-01T21:44:37+05:30"}
+{"stage": "fetch", "id": "825214809b0bf5bc", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-national: published 2027-01-01T21:39:33+05:30"}
+{"stage": "fetch", "id": "e8a9cb746fedd392", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-national: published 2027-01-01T21:35:54+05:30"}
+{"stage": "fetch", "id": "9b705b50fc70ca7e", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-national: published 2027-01-01T21:35:06+05:30"}
+{"stage": "fetch", "id": "a3ef6bd8eaf389a1", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-national: published 2027-01-01T21:34:45+05:30"}
+{"stage": "fetch", "id": "1a002b0a0d2d7fff", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-national: published 2027-01-01T21:34:25+05:30"}
+{"stage": "fetch", "id": "b8ca9fcf3e8fe8af", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-national: published 2027-01-01T21:32:34+05:30"}
+{"stage": "fetch", "id": "53a603f20a98703a", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-international: published 2027-01-02T05:00:04+05:30"}
+{"stage": "fetch", "id": "3e368d43f10072b3", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-international: published 2027-01-02T04:34:46+05:30"}
+{"stage": "fetch", "id": "e44066b9ffc8491a", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-international: published 2027-01-02T04:29:17+05:30"}
+{"stage": "fetch", "id": "1957810e286e55ca", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-international: published 2027-01-02T04:19:22+05:30"}
+{"stage": "fetch", "id": "a0157030760684dc", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-international: published 2027-01-02T00:33:53+05:30"}
+{"stage": "fetch", "id": "3072c6463ed23761", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-international: published 2027-01-02T00:28:23+05:30"}
+{"stage": "fetch", "id": "91128b408f3d35e7", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-international: published 2027-01-01T23:53:01+05:30"}
+{"stage": "fetch", "id": "0ecc197e2aae4305", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-international: published 2027-01-01T23:04:40+05:30"}
+{"stage": "fetch", "id": "6e1b80684c25be15", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-international: published 2027-01-01T22:36:50+05:30"}
+{"stage": "fetch", "id": "559f6af0bf106f65", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-international: published 2027-01-01T22:23:02+05:30"}
+{"stage": "fetch", "id": "5d69bd53788fc866", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-international: published 2027-01-01T20:01:38+05:30"}
+{"stage": "fetch", "id": "2910f21746f835c2", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-international: published 2027-01-01T19:40:42+05:30"}
+{"stage": "fetch", "id": "d5aeb430eb646809", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-international: published 2027-01-01T18:50:48+05:30"}
+{"stage": "fetch", "id": "e8d579796cd25c19", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-international: published 2027-01-01T18:48:10+05:30"}
+{"stage": "fetch", "id": "85e8ace5677dbaa8", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-international: published 2027-01-01T18:35:33+05:30"}
+{"stage": "fetch", "id": "a5ccee3c710f198a", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-international: published 2027-01-01T18:35:22+05:30"}
+{"stage": "fetch", "id": "13f538759a27be2f", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-international: published 2027-01-01T16:44:25+05:30"}
+{"stage": "fetch", "id": "90eddfef0ba42bd5", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-international: published 2027-01-01T15:28:50+05:30"}
+{"stage": "fetch", "id": "7d40cb0f8434ec7f", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-international: published 2027-01-01T15:28:26+05:30"}
+{"stage": "fetch", "id": "17be73bd569c2e1e", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-international: published 2027-01-01T15:24:04+05:30"}
+{"stage": "fetch", "id": "5256287666c7d976", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-international: published 2027-01-01T13:47:45+05:30"}
+{"stage": "fetch", "id": "784547de39d0bf7d", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-international: published 2027-01-01T11:15:38+05:30"}
+{"stage": "fetch", "id": "b4b83e2087513e7a", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-international: published 2027-01-01T11:00:11+05:30"}
+{"stage": "fetch", "id": "7b6810fcd43f867a", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-international: published 2027-01-01T10:59:17+05:30"}
+{"stage": "fetch", "id": "44e03b31e09b83bf", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-international: published 2027-01-01T10:53:16+05:30"}
+{"stage": "fetch", "id": "6ecdd89c100c9af6", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-international: published 2027-01-01T10:48:28+05:30"}
+{"stage": "fetch", "id": "20b487afbaf71dcc", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-international: published 2027-01-01T10:05:54+05:30"}
+{"stage": "fetch", "id": "d2d0355f60735a8e", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-international: published 2027-01-01T09:14:28+05:30"}
+{"stage": "fetch", "id": "bf05d16b6cfe6a98", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-international: published 2027-01-01T09:03:01+05:30"}
+{"stage": "fetch", "id": "d0d03eb61bc26c92", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-international: published 2027-01-01T09:02:32+05:30"}
+{"stage": "fetch", "id": "f38bb0bc7369ebe9", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-international: published 2027-01-01T08:46:11+05:30"}
+{"stage": "fetch", "id": "ef41b704fd387324", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-international: published 2027-01-01T08:37:38+05:30"}
+{"stage": "fetch", "id": "3d3f07249225da56", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-international: published 2027-01-01T08:31:41+05:30"}
+{"stage": "fetch", "id": "0e9d51a9b699bab5", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-international: published 2027-01-01T08:22:00+05:30"}
+{"stage": "fetch", "id": "3dcc9601ed693506", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-international: published 2027-01-01T08:11:21+05:30"}
+{"stage": "fetch", "id": "bd03b561e05986d8", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-international: published 2027-01-01T08:04:27+05:30"}
+{"stage": "fetch", "id": "1cdf9bf1faf92570", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-international: published 2027-01-01T07:30:00+05:30"}
+{"stage": "fetch", "id": "2b65275c8376d2a0", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-international: published 2027-01-01T05:44:44+05:30"}
+{"stage": "fetch", "id": "db2309a5da94fcd2", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-international: published 2027-01-01T05:07:08+05:30"}
+{"stage": "fetch", "id": "e23edb49a38ba39c", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-international: published 2027-01-01T05:02:02+05:30"}
+{"stage": "fetch", "id": "9fe8c766cdbb3786", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-international: published 2027-01-01T04:58:26+05:30"}
+{"stage": "fetch", "id": "25a6dc8763829c73", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-international: published 2027-01-01T04:50:27+05:30"}
+{"stage": "fetch", "id": "a91792a3f81cf541", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-international: published 2027-01-01T02:03:45+05:30"}
+{"stage": "fetch", "id": "1ca9a5b3a87b3e19", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-international: published 2027-01-01T00:56:29+05:30"}
+{"stage": "fetch", "id": "2175d63088e07c64", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-international: published 2026-12-31T23:13:44+05:30"}
+{"stage": "fetch", "id": "f7ab8e70be5be7c6", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-international: published 2026-12-31T22:42:47+05:30"}
+{"stage": "fetch", "id": "2b63b4a9c9035338", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-international: published 2026-12-31T19:02:48+05:30"}
+{"stage": "fetch", "id": "51a36335ad3f9902", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-international: published 2026-12-31T16:21:24+05:30"}
+{"stage": "fetch", "id": "172c6fe8f095b30a", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-international: published 2026-12-31T16:05:44+05:30"}
+{"stage": "fetch", "id": "441383bd20231fee", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-international: published 2026-12-31T15:15:03+05:30"}
+{"stage": "fetch", "id": "4f76048ffc35bef7", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-international: published 2026-12-31T14:20:44+05:30"}
+{"stage": "fetch", "id": "ee45204c26ad8b7f", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-international: published 2026-12-31T13:59:55+05:30"}
+{"stage": "fetch", "id": "18b968b8a9a756a3", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-international: published 2026-12-31T13:36:12+05:30"}
+{"stage": "fetch", "id": "2477b6830e7ddc9d", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-international: published 2026-12-31T13:05:56+05:30"}
+{"stage": "fetch", "id": "726ea1e923bbf8c5", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-international: published 2026-12-31T13:05:52+05:30"}
+{"stage": "fetch", "id": "0e8bd485d3757ea3", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-international: published 2026-12-31T12:45:55+05:30"}
+{"stage": "fetch", "id": "528cc415c645f8b5", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-international: published 2026-12-31T12:45:21+05:30"}
+{"stage": "fetch", "id": "f26432f9bd9e9256", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-international: published 2026-12-31T12:40:41+05:30"}
+{"stage": "fetch", "id": "649c96f7cfb667f5", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-business: published 2027-01-01T22:19:34+05:30"}
+{"stage": "fetch", "id": "9d39008716b19b07", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-business: published 2027-01-01T21:14:13+05:30"}
+{"stage": "fetch", "id": "e8b376a1e42c4789", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-business: published 2027-01-01T21:00:20+05:30"}
+{"stage": "fetch", "id": "e9dfb4f30ee7cc5c", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-business: published 2027-01-01T20:57:47+05:30"}
+{"stage": "fetch", "id": "a9cc9cdd8f2ec1c8", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-business: published 2027-01-01T20:23:57+05:30"}
+{"stage": "fetch", "id": "6e4d6bbd37833ca9", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-business: published 2027-01-01T20:16:22+05:30"}
+{"stage": "fetch", "id": "1dee7efd5e6938a3", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-business: published 2027-01-01T20:03:11+05:30"}
+{"stage": "fetch", "id": "fb020fed00348aae", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-business: published 2027-01-01T19:30:05+05:30"}
+{"stage": "fetch", "id": "8e556f2d72f9a1d0", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-business: published 2027-01-01T17:33:00+05:30"}
+{"stage": "fetch", "id": "f187c83c61e8fb0b", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-business: published 2027-01-01T17:32:52+05:30"}
+{"stage": "fetch", "id": "30727dbc1ad0746f", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-business: published 2027-01-01T17:10:36+05:30"}
+{"stage": "fetch", "id": "8fb063ec5c0c6bfc", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-business: published 2027-01-01T17:05:13+05:30"}
+{"stage": "fetch", "id": "5d645eae3d8c311d", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-business: published 2027-01-01T13:50:56+05:30"}
+{"stage": "fetch", "id": "e7582a2b5cfa33ff", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-business: published 2027-01-01T13:16:56+05:30"}
+{"stage": "fetch", "id": "a2233d941daa26e2", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-business: published 2027-01-01T13:03:47+05:30"}
+{"stage": "fetch", "id": "a3a4c47d483edbc8", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-business: published 2027-01-01T11:56:11+05:30"}
+{"stage": "fetch", "id": "f336ebe0edef49c6", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-business: published 2027-01-01T11:45:15+05:30"}
+{"stage": "fetch", "id": "7dc5b586b8ab0ba4", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-business: published 2027-01-01T10:59:01+05:30"}
+{"stage": "fetch", "id": "e2aabba9e5dcf57a", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-business: published 2027-01-01T10:43:42+05:30"}
+{"stage": "fetch", "id": "c63f789f31696e7c", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-business: published 2027-01-01T10:31:43+05:30"}
+{"stage": "fetch", "id": "6611641a1105102c", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-business: published 2026-12-31T22:53:33+05:30"}
+{"stage": "fetch", "id": "f8fae352dbc5d79e", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-business: published 2026-12-31T22:16:52+05:30"}
+{"stage": "fetch", "id": "960d3298628e83d1", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-business: published 2026-12-31T22:05:32+05:30"}
+{"stage": "fetch", "id": "60903ff5307364b7", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-business: published 2026-12-31T21:40:43+05:30"}
+{"stage": "fetch", "id": "91f7a0173e01721e", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-business: published 2026-12-31T20:19:05+05:30"}
+{"stage": "fetch", "id": "220998820650c01a", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-business: published 2026-12-31T19:55:25+05:30"}
+{"stage": "fetch", "id": "f180481d167aea84", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-business: published 2026-12-31T19:46:45+05:30"}
+{"stage": "fetch", "id": "f640132bb6796fc2", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-business: published 2026-12-31T19:37:22+05:30"}
+{"stage": "fetch", "id": "5b6741cbd2fcbb7a", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-business: published 2026-12-31T19:21:55+05:30"}
+{"stage": "fetch", "id": "8f8c70f4bcd43646", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-business: published 2026-12-31T18:39:44+05:30"}
+{"stage": "fetch", "id": "b286d1993e27cd0e", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-business: published 2026-12-31T18:31:12+05:30"}
+{"stage": "fetch", "id": "414885296baaee97", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-business: published 2026-12-31T17:26:20+05:30"}
+{"stage": "fetch", "id": "1b455bf5284cf241", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-business: published 2026-12-31T16:35:16+05:30"}
+{"stage": "fetch", "id": "918b01a606c655f7", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-business: published 2026-12-31T16:05:50+05:30"}
+{"stage": "fetch", "id": "172c6fe8f095b30a", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-business: published 2026-12-31T16:05:44+05:30"}
+{"stage": "fetch", "id": "dc36b7572e5cbb2b", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-business: published 2026-12-31T12:24:30+05:30"}
+{"stage": "fetch", "id": "186da70269142c58", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-business: published 2026-12-31T11:18:33+05:30"}
+{"stage": "fetch", "id": "9944ad027542d256", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-business: published 2026-12-31T10:19:20+05:30"}
+{"stage": "fetch", "id": "79afbfb6a98a64e9", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-business: published 2026-12-31T09:50:01+05:30"}
+{"stage": "fetch", "id": "dfd125163e014125", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-business: published 2026-12-31T08:43:30+05:30"}
+{"stage": "fetch", "id": "0f3e5424f7b8dff6", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-business: published 2026-12-31T06:38:15+05:30"}
+{"stage": "fetch", "id": "53771680b9e2b177", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-business: published 2026-12-30T23:32:10+05:30"}
+{"stage": "fetch", "id": "021860024365b856", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-business: published 2026-12-30T21:44:12+05:30"}
+{"stage": "fetch", "id": "9aa8c851049bd996", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-business: published 2026-12-30T21:28:50+05:30"}
+{"stage": "fetch", "id": "07c276cfc56cf9c5", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-business: published 2026-12-30T21:21:24+05:30"}
+{"stage": "fetch", "id": "f346fc9a26206117", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-business: published 2026-12-30T21:13:57+05:30"}
+{"stage": "fetch", "id": "58084e13cca147a8", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-business: published 2026-12-30T21:05:26+05:30"}
+{"stage": "fetch", "id": "6ea74bb34ddb5586", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-business: published 2026-12-30T20:44:48+05:30"}
+{"stage": "fetch", "id": "7714830a5c7cd560", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-business: published 2026-12-30T19:02:14+05:30"}
+{"stage": "fetch", "id": "b583df5ecaa27239", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-business: published 2026-12-30T18:57:54+05:30"}
+{"stage": "fetch", "id": "198c9e463dd88483", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-business: published 2026-12-30T18:09:07+05:30"}
+{"stage": "fetch", "id": "235a77ec3e7f0b4a", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-business: published 2026-12-30T16:53:23+05:30"}
+{"stage": "fetch", "id": "87b1d4967bd12c64", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-business: published 2026-12-30T16:52:36+05:30"}
+{"stage": "fetch", "id": "41b8af3223785242", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-business: published 2026-12-30T15:22:50+05:30"}
+{"stage": "fetch", "id": "dc7689f07bada734", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-business: published 2026-12-30T15:08:37+05:30"}
+{"stage": "fetch", "id": "9a2c7bf6dee2471e", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-business: published 2026-12-30T14:54:30+05:30"}
+{"stage": "fetch", "id": "2111003e89f62a62", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-business: published 2026-12-30T13:48:13+05:30"}
+{"stage": "fetch", "id": "3dd5236ff76376e2", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-business: published 2026-12-30T10:26:53+05:30"}
+{"stage": "fetch", "id": "6ea9fb169b72858b", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-business: published 2026-12-30T10:26:36+05:30"}
+{"stage": "fetch", "id": "90132889d9364ca3", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "livemint-news: published 2027-01-02T00:03:08+05:30"}
+{"stage": "fetch", "id": "170ba1c8de409c3c", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "livemint-news: published 2027-01-01T23:51:54+05:30"}
+{"stage": "fetch", "id": "91ea6e320d9d76f5", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "livemint-news: published 2027-01-01T23:22:59+05:30"}
+{"stage": "fetch", "id": "048a2e43f8eb7888", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "livemint-news: published 2027-01-01T22:55:03+05:30"}
+{"stage": "fetch", "id": "d6c069ef08d5cb29", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "livemint-news: published 2027-01-01T22:50:30+05:30"}
+{"stage": "fetch", "id": "c73fd008df68f072", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "livemint-news: published 2027-01-01T21:55:45+05:30"}
+{"stage": "fetch", "id": "dd32ebcf644560e7", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "livemint-news: published 2027-01-01T21:14:48+05:30"}
+{"stage": "fetch", "id": "f80ab14e6c09ec00", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "livemint-news: published 2027-01-01T20:48:21+05:30"}
+{"stage": "fetch", "id": "0a71caec1c74cbd1", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "livemint-news: published 2027-01-01T20:35:29+05:30"}
+{"stage": "fetch", "id": "339ef0d128b7d515", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "livemint-news: published 2027-01-01T20:21:33+05:30"}
+{"stage": "fetch", "id": "ce46579e79387d31", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "livemint-news: published 2027-01-01T20:11:17+05:30"}
+{"stage": "fetch", "id": "4260fc5f8b310c9e", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "livemint-news: published 2027-01-01T19:57:17+05:30"}
+{"stage": "fetch", "id": "8789db29389cb80c", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "livemint-news: published 2027-01-01T19:33:55+05:30"}
+{"stage": "fetch", "id": "3678322eedd16dcf", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "livemint-news: published 2027-01-01T18:41:40+05:30"}
+{"stage": "fetch", "id": "b37aa0ea70eb5374", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "livemint-news: published 2027-01-01T16:58:11+05:30"}
+{"stage": "fetch", "id": "3c6c6d25411f2990", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "livemint-news: published 2027-01-01T16:56:06+05:30"}
+{"stage": "fetch", "id": "7b3ce7fa57a3085a", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "livemint-news: published 2027-01-01T15:59:49+05:30"}
+{"stage": "fetch", "id": "e0d62f75c67477fd", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "livemint-news: published 2027-01-01T15:01:28+05:30"}
+{"stage": "fetch", "id": "049cde0e9c57cc47", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "livemint-news: published 2027-01-01T13:49:13+05:30"}
+{"stage": "fetch", "id": "07757c3540e9d493", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "livemint-news: published 2027-01-01T13:40:37+05:30"}
+{"stage": "fetch", "id": "acdd2b0c4d5bd78a", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "livemint-news: published 2027-01-01T13:03:14+05:30"}
+{"stage": "fetch", "id": "8c49784a66eff75d", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "livemint-news: published 2027-01-01T12:51:28+05:30"}
+{"stage": "fetch", "id": "ed94d0313bbe4123", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "livemint-news: published 2027-01-01T12:20:07+05:30"}
+{"stage": "fetch", "id": "ad8a6c94e6c0c413", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "livemint-news: published 2027-01-01T10:30:05+05:30"}
+{"stage": "fetch", "id": "856396e56e7bf7de", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "livemint-news: published 2027-01-01T09:26:13+05:30"}
+{"stage": "fetch", "id": "31c80ea871a0301f", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "livemint-news: published 2027-01-01T08:29:18+05:30"}
+{"stage": "fetch", "id": "d79589856710c3f7", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "livemint-news: published 2027-01-01T07:25:54+05:30"}
+{"stage": "fetch", "id": "5e5bcb4461132b13", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "livemint-news: published 2027-01-01T06:46:36+05:30"}
+{"stage": "fetch", "id": "dd90f3e221ef9d38", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "livemint-news: published 2027-01-01T06:00:14+05:30"}
+{"stage": "fetch", "id": "a7cfe1a150bd5b29", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "livemint-news: published 2027-01-01T06:00:14+05:30"}
+{"stage": "fetch", "id": "de3785172d113751", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "livemint-news: published 2027-01-01T01:24:41+05:30"}
+{"stage": "fetch", "id": "4b5f35f1609717e6", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "livemint-news: published 2026-12-31T23:38:22+05:30"}
+{"stage": "fetch", "id": "36d0c7d92c76d3ec", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "livemint-news: published 2026-12-31T23:23:41+05:30"}
+{"stage": "fetch", "id": "23b372c1038d4846", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "livemint-news: published 2026-12-31T23:13:14+05:30"}
+{"stage": "fetch", "id": "c297f715bc8bf774", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "livemint-news: published 2026-12-31T22:26:40+05:30"}
+{"stage": "fetch", "id": "0ae8e84e721fd747", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "livemint-economy: published 2027-01-01T23:33:46+05:30"}
+{"stage": "fetch", "id": "7c2a7dc820cc55c4", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "livemint-economy: published 2027-01-01T19:10:48+05:30"}
+{"stage": "fetch", "id": "058dd12ceacb2ba9", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "livemint-economy: published 2027-01-01T06:00:19+05:30"}
+{"stage": "fetch", "id": "67828b7be4581b5e", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "livemint-economy: published 2026-12-31T23:14:41+05:30"}
+{"stage": "fetch", "id": "6d70c4a7a3c8423f", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "livemint-economy: published 2026-12-31T22:27:16+05:30"}
+{"stage": "fetch", "id": "6ae02a9aab45c232", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "livemint-economy: published 2026-12-31T19:04:31+05:30"}
+{"stage": "fetch", "id": "5b800fd7b54cd29b", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "livemint-economy: published 2026-12-31T16:58:43+05:30"}
+{"stage": "fetch", "id": "a7006c85d88d8ec4", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "livemint-economy: published 2026-12-31T16:44:27+05:30"}
+{"stage": "fetch", "id": "6ada90ceddf3070e", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "livemint-economy: published 2026-12-31T09:42:46+05:30"}
+{"stage": "fetch", "id": "5b450c04b90e9b71", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "livemint-economy: published 2026-12-31T06:00:08+05:30"}
+{"stage": "fetch", "id": "9c3d90ae5b0a41ef", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "livemint-economy: published 2026-12-31T06:00:08+05:30"}
+{"stage": "fetch", "id": "f3315538e5a9fc87", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "livemint-economy: published 2026-12-31T06:00:07+05:30"}
+{"stage": "fetch", "id": "f4024b502f0dd7d5", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "livemint-economy: published 2026-12-31T05:30:01+05:30"}
+{"stage": "fetch", "id": "7c77a11584a1ad48", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "livemint-economy: published 2026-12-30T14:02:05+05:30"}
+{"stage": "fetch", "id": "7aefa265e704c7c4", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "livemint-economy: published 2026-12-30T09:00:01+05:30"}
+{"stage": "fetch", "id": "62ceb7744d572e37", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "livemint-economy: published 2026-12-30T08:30:00+05:30"}
+{"stage": "fetch", "id": "d5f1c1633fbe3553", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "livemint-economy: published 2026-12-30T08:00:00+05:30"}
+{"stage": "fetch", "id": "7e4b32c577a17497", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "livemint-economy: published 2026-12-30T06:30:17+05:30"}
+{"stage": "fetch", "id": "2b2122f0a65f5687", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "livemint-economy: published 2026-12-30T06:00:20+05:30"}
+{"stage": "fetch", "id": "4f0c5e0b42d0595b", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "livemint-economy: published 2026-12-30T06:00:16+05:30"}
+{"stage": "fetch", "id": "89dae88575234627", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "livemint-economy: published 2026-12-29T22:25:57+05:30"}
+{"stage": "fetch", "id": "24038c4206961edf", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "livemint-economy: published 2026-12-29T19:51:06+05:30"}
+{"stage": "fetch", "id": "d2b683be3f928c2d", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "livemint-economy: published 2026-12-29T18:19:18+05:30"}
+{"stage": "fetch", "id": "dd86cd083d355b41", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "livemint-economy: published 2026-12-29T13:39:50+05:30"}
+{"stage": "fetch", "id": "8de76cfaf40bb316", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "livemint-economy: published 2026-12-29T11:52:11+05:30"}
+{"stage": "fetch", "id": "cadcd24c4c5f9b2c", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "livemint-economy: published 2026-12-28T21:27:19+05:30"}
+{"stage": "fetch", "id": "31d454b7355d5915", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "livemint-economy: published 2026-12-28T17:17:49+05:30"}
+{"stage": "fetch", "id": "d0047768c41ea443", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "livemint-economy: published 2026-12-28T16:37:35+05:30"}
+{"stage": "fetch", "id": "0b070d49ef48e6a5", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "livemint-economy: published 2026-12-28T06:05:03+05:30"}
+{"stage": "fetch", "id": "24d7124cc4af0ef2", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "livemint-economy: published 2026-12-27T22:53:10+05:30"}
+{"stage": "fetch", "id": "66433e836ee1b924", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "livemint-economy: published 2026-12-27T21:07:34+05:30"}
+{"stage": "fetch", "id": "1874c79ccf858e7e", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "livemint-economy: published 2026-12-27T14:01:46+05:30"}
+{"stage": "fetch", "id": "c78744e46928c01e", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "livemint-economy: published 2026-12-26T20:46:39+05:30"}
+{"stage": "fetch", "id": "d157ff09b9610e55", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "livemint-economy: published 2026-12-26T05:50:19+05:30"}
+{"stage": "fetch", "id": "6bbe2ccfbb0719ee", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "livemint-economy: published 2026-12-25T21:47:32+05:30"}
+{"stage": "fetch", "id": "6d98d6bf869ee6a7", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "bbc-world: published 2027-01-01T23:07:50+05:30"}
+{"stage": "fetch", "id": "7714b965e21bb8a6", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "bbc-world: published 2027-01-01T22:42:38+05:30"}
+{"stage": "fetch", "id": "533e36f9e051c8cc", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "bbc-world: published 2027-01-01T23:48:02+05:30"}
+{"stage": "fetch", "id": "30789ef60e534f7c", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "bbc-world: published 2027-01-02T03:50:53+05:30"}
+{"stage": "fetch", "id": "f50c49a625ee31f6", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "bbc-world: published 2027-01-01T20:51:46+05:30"}
+{"stage": "fetch", "id": "cd2e8374127ef3b1", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "bbc-world: published 2027-01-02T04:36:33+05:30"}
+{"stage": "fetch", "id": "c542652fb3ac6213", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "bbc-world: published 2027-01-01T17:17:07+05:30"}
+{"stage": "fetch", "id": "f5626b0be85658ff", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "bbc-world: published 2027-01-02T02:08:39+05:30"}
+{"stage": "fetch", "id": "d431bb9937ef4d50", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "bbc-world: published 2027-01-02T01:22:32+05:30"}
+{"stage": "fetch", "id": "6b68004cc3af767d", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "bbc-world: published 2027-01-01T09:40:27+05:30"}
+{"stage": "fetch", "id": "54d0bb1d53008028", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "bbc-world: published 2027-01-01T06:38:55+05:30"}
+{"stage": "fetch", "id": "4dc60b23c982852c", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "bbc-world: published 2027-01-02T03:18:47+05:30"}
+{"stage": "fetch", "id": "8d4cb6eb53c99c89", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-world: published 2027-01-01T01:45:31+05:30"}
+{"stage": "fetch", "id": "2e1d5bd27bfe0d72", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-world: published 2026-12-31T18:03:17+05:30"}
+{"stage": "fetch", "id": "ef169598df02c1b7", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-world: published 2026-12-31T22:39:13+05:30"}
+{"stage": "fetch", "id": "45d8dcee1d33def2", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-world: published 2026-12-31T12:50:23+05:30"}
+{"stage": "fetch", "id": "df5e9f4d1fed7395", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-world: published 2026-12-31T16:38:35+05:30"}
+{"stage": "fetch", "id": "0924788a02c450f7", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-world: published 2026-12-31T16:22:37+05:30"}
+{"stage": "fetch", "id": "4586bbef2bbfa92b", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-world: published 2026-12-31T15:41:44+05:30"}
+{"stage": "fetch", "id": "9103a0e01db3ed0c", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-world: published 2026-12-31T07:22:39+05:30"}
+{"stage": "fetch", "id": "33c0933a76bba5a7", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-world: published 2026-12-31T12:18:52+05:30"}
+{"stage": "fetch", "id": "c8516f2fc55ee55e", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-world: published 2026-12-31T15:56:02+05:30"}
+{"stage": "fetch", "id": "0e090af50ffdc63e", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-world: published 2026-12-30T21:57:31+05:30"}
+{"stage": "fetch", "id": "fd4cbb07c8b8900e", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-world: published 2026-12-30T23:32:06+05:30"}
+{"stage": "fetch", "id": "62af7c25efa9ae80", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-world: published 2026-12-31T06:46:09+05:30"}
+{"stage": "fetch", "id": "ed68d4c26705d602", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-world: published 2026-12-30T21:42:12+05:30"}
+{"stage": "fetch", "id": "2683f407a23943c2", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "bbc-world: published 2027-01-01T08:13:08+05:30"}
+{"stage": "fetch", "id": "69897bfec0828f28", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "bbc-world: published 2027-01-01T17:46:53+05:30"}
+{"stage": "fetch", "id": "62e08e14acb98f3c", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-world: published 2027-01-01T02:39:02+05:30"}
+{"stage": "fetch", "id": "b47a8014a9413918", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "bbc-world: published 2027-01-01T20:09:55+05:30"}
+{"stage": "fetch", "id": "e1842ab124905e89", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-world: published 2027-01-01T03:31:34+05:30"}
+{"stage": "fetch", "id": "887cff4d45577eb6", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-world: published 2026-12-31T23:21:20+05:30"}
+{"stage": "fetch", "id": "da35916500da31d1", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-world: published 2026-12-31T01:29:03+05:30"}
+{"stage": "fetch", "id": "67c9dbc8d3fc8e38", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-world: published 2026-12-30T18:32:34+05:30"}
+{"stage": "fetch", "id": "719a0643ba051dca", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-world: published 2026-12-30T11:40:02+05:30"}
+{"stage": "fetch", "id": "9ae06493018643c7", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-world: published 2026-12-30T22:52:24+05:30"}
+{"stage": "fetch", "id": "8f00ef60f6e5ce28", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "bbc-world: published 2027-01-01T06:08:44+05:30"}
+{"stage": "fetch", "id": "da08ee6e448bd1d3", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-world: published 2027-01-01T02:42:28+05:30"}
+{"stage": "fetch", "id": "90d30977c8871514", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-world: published 2026-12-31T20:46:36+05:30"}
+{"stage": "fetch", "id": "0ecd6f2c026cace6", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-world: published 2026-12-31T00:47:46+05:30"}
+{"stage": "fetch", "id": "bb21cba0aeb0a338", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-world: published 2026-12-31T00:19:24+05:30"}
+{"stage": "fetch", "id": "ba6ec2e4570ad5e4", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "bbc-cricket: published 2027-01-01T18:06:19+05:30"}
+{"stage": "fetch", "id": "fe3a11776b8f9b7b", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-cricket: published 2026-12-31T11:53:35+05:30"}
+{"stage": "fetch", "id": "b1f83c0b38877dcb", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "bbc-cricket: published 2027-01-01T05:30:00+05:30"}
+{"stage": "fetch", "id": "0243203ca00ede0e", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "bbc-cricket: published 2027-01-01T05:30:00+05:30"}
+{"stage": "fetch", "id": "2eae507dc938964b", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-cricket: published 2026-12-31T15:59:16+05:30"}
+{"stage": "fetch", "id": "75c5f7bf8d11062b", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-cricket: published 2026-12-30T17:30:07+05:30"}
+{"stage": "fetch", "id": "db4dbdba0001c9fe", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-cricket: published 2026-12-31T05:30:00+05:30"}
+{"stage": "fetch", "id": "341b6268f2ce5d7f", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-cricket: published 2026-12-30T00:43:29+05:30"}
+{"stage": "fetch", "id": "e4c830eeb871c0de", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-cricket: published 2026-12-29T20:05:57+05:30"}
+{"stage": "fetch", "id": "486858d9b52f037a", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-cricket: published 2026-12-30T20:46:28+05:30"}
+{"stage": "fetch", "id": "e129f2c0f70f3937", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-cricket: published 2026-12-31T16:16:24+05:30"}
+{"stage": "fetch", "id": "963a615d0c072614", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-cricket: published 2026-12-30T16:54:00+05:30"}
+{"stage": "fetch", "id": "5a4c1caf6fadd7b9", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-cricket: published 2026-12-29T19:27:24+05:30"}
+{"stage": "fetch", "id": "3928f6ad7dbb76a5", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-cricket: published 2026-12-29T21:41:00+05:30"}
+{"stage": "fetch", "id": "5ae979436f712e92", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-cricket: published 2026-12-29T18:36:40+05:30"}
+{"stage": "fetch", "id": "0850303ef17cc1ac", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-cricket: published 2026-12-29T20:41:28+05:30"}
+{"stage": "fetch", "id": "e2d1cc847fee8a87", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-cricket: published 2026-12-29T00:36:37+05:30"}
+{"stage": "fetch", "id": "372defed7ce71408", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-cricket: published 2026-12-27T22:10:12+05:30"}
+{"stage": "fetch", "id": "ff47f50117274ecf", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-cricket: published 2026-12-25T13:55:35+05:30"}
+{"stage": "fetch", "id": "deaa033a107633c1", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-cricket: published 2026-12-26T23:02:00+05:30"}
+{"stage": "fetch", "id": "b72422260e83eae0", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-cricket: published 2026-12-20T22:37:00+05:30"}
+{"stage": "fetch", "id": "b5ade5c772e769f9", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-cricket: published 2026-12-21T22:00:00+05:30"}
+{"stage": "fetch", "id": "f68549d71f9782bf", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-cricket: published 2026-12-19T22:58:00+05:30"}
+{"stage": "fetch", "id": "b2653caaa519640f", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-cricket: published 2026-12-18T22:42:00+05:30"}
+{"stage": "fetch", "id": "443282b28c2987c9", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-cricket: published 2026-12-08T19:18:53+05:30"}
+{"stage": "fetch", "id": "2a80e5d494421cc2", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-cricket: published 2026-12-09T19:44:15+05:30"}
+{"stage": "fetch", "id": "45da52b117596caf", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-cricket: published 2026-10-19T15:31:26+05:30"}
+{"stage": "fetch", "id": "3ad1b005ded3c3be", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-cricket: published 2026-12-17T16:12:11+05:30"}
+{"stage": "fetch", "id": "08e7b6ff62d998ef", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-cricket: published 2026-12-17T17:26:22+05:30"}
+{"stage": "fetch", "id": "3cb0e53bba489d7e", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-cricket: published 2026-09-02T18:46:46+05:30"}
+{"stage": "fetch", "id": "dfebbec0ba267b61", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-cricket: published 2026-06-09T18:27:25+05:30"}
+{"stage": "fetch", "id": "0d42218841902c97", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-cricket: published 2026-12-30T11:30:00+05:30"}
+{"stage": "fetch", "id": "7b452113fee8ac06", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "bbc-football: published 2027-01-02T04:30:55+05:30"}
+{"stage": "fetch", "id": "833c12ce50fab1ba", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "bbc-football: published 2027-01-02T04:09:12+05:30"}
+{"stage": "fetch", "id": "27465ec3d188cc9d", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "bbc-football: published 2027-01-02T00:38:26+05:30"}
+{"stage": "fetch", "id": "621db9b953220a65", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "bbc-football: published 2027-01-01T21:14:39+05:30"}
+{"stage": "fetch", "id": "b8c7e32fbbf06386", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "bbc-football: published 2027-01-02T04:47:56+05:30"}
+{"stage": "fetch", "id": "258c9373fbe8b411", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "bbc-football: published 2027-01-01T22:22:59+05:30"}
+{"stage": "fetch", "id": "8c94103b403fbbed", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "bbc-football: published 2027-01-01T18:20:54+05:30"}
+{"stage": "fetch", "id": "c1ee882237762945", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "bbc-football: published 2027-01-02T01:47:58+05:30"}
+{"stage": "fetch", "id": "9c4ec587a9cf5d5d", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "bbc-football: published 2027-01-01T15:20:10+05:30"}
+{"stage": "fetch", "id": "1cc209bcdd1e9ed7", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-football: published 2027-01-01T00:37:30+05:30"}
+{"stage": "fetch", "id": "1984753508a37317", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "bbc-football: published 2027-01-02T04:25:23+05:30"}
+{"stage": "fetch", "id": "d815ab748139325e", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "bbc-football: published 2027-01-02T04:16:49+05:30"}
+{"stage": "fetch", "id": "c9d13e245dc8440e", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-football: published 2026-12-31T05:29:26+05:30"}
+{"stage": "fetch", "id": "fbb755883df93e0f", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-football: published 2026-12-31T05:26:18+05:30"}
+{"stage": "fetch", "id": "eb7ddd894293c228", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-football: published 2026-12-31T04:38:07+05:30"}
+{"stage": "fetch", "id": "26c58610fa8c57d8", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-football: published 2026-12-31T21:02:45+05:30"}
+{"stage": "fetch", "id": "28411ac791b04e6e", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-football: published 2026-12-31T21:58:02+05:30"}
+{"stage": "fetch", "id": "07ab65f90eda0a3f", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-football: published 2027-01-01T01:33:49+05:30"}
+{"stage": "fetch", "id": "6246adc3c8591e61", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "bbc-football: published 2027-01-01T18:46:30+05:30"}
+{"stage": "fetch", "id": "0b7189df16098f39", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-football: published 2026-12-31T13:35:56+05:30"}
+{"stage": "fetch", "id": "bba334c9ed1fd899", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-football: published 2027-01-01T01:18:17+05:30"}
+{"stage": "fetch", "id": "03b3acd24561b147", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-football: published 2026-12-31T18:19:00+05:30"}
+{"stage": "fetch", "id": "9313b105e147d1fa", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-football: published 2026-12-31T11:59:03+05:30"}
+{"stage": "fetch", "id": "8694ab1a6e0ae5bf", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-football: published 2026-12-31T04:24:06+05:30"}
+{"stage": "fetch", "id": "1634b836672225fb", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-football: published 2026-12-31T05:38:36+05:30"}
+{"stage": "fetch", "id": "97ffd5f8d2776de8", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-football: published 2026-12-31T05:25:58+05:30"}
+{"stage": "fetch", "id": "739631cde2e4780b", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-football: published 2026-12-31T04:45:21+05:30"}
+{"stage": "fetch", "id": "abcd120cc63e9074", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-football: published 2026-12-31T05:02:50+05:30"}
+{"stage": "fetch", "id": "e93b7a64a9effd4e", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-football: published 2026-12-30T03:59:08+05:30"}
+{"stage": "fetch", "id": "658dfb4dc46e8eb9", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-football: published 2026-12-30T03:59:05+05:30"}
+{"stage": "fetch", "id": "e6097721dfb7962a", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-football: published 2026-12-31T13:26:20+05:30"}
+{"stage": "fetch", "id": "2e58cb411829863c", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-football: published 2026-12-31T05:26:42+05:30"}
+{"stage": "fetch", "id": "9f457754005c5950", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-football: published 2026-12-30T17:48:13+05:30"}
+{"stage": "fetch", "id": "b6a5628b8dc2e8df", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-football: published 2026-12-30T16:46:57+05:30"}
+{"stage": "fetch", "id": "869e30126ce1688b", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-football: published 2026-12-29T13:51:46+05:30"}
+{"stage": "fetch", "id": "310ef6a2bc7bca65", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-football: published 2026-12-29T10:15:25+05:30"}
+{"stage": "fetch", "id": "e90345bb5b846fb4", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-football: published 2026-12-30T22:37:32+05:30"}
+{"stage": "fetch", "id": "3a953ea4e6548eed", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "bbc-football: published 2027-01-01T17:05:03+05:30"}
+{"stage": "fetch", "id": "6c0f00c719d2228f", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-football: published 2026-12-22T21:03:06+05:30"}
+{"stage": "fetch", "id": "57eade3b268b5ac4", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-football: published 2026-10-02T12:07:49+05:30"}
+{"stage": "fetch", "id": "a86d055ab9f3db01", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-football: published 2026-07-21T11:17:13+05:30"}
+{"stage": "fetch", "id": "f6bc080e9ec4fe5f", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-football: published 2026-11-28T12:00:34+05:30"}
+{"stage": "fetch", "id": "ea5454cc968fd9d9", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-football: published 2026-08-07T18:11:51+05:30"}
+{"stage": "fetch", "id": "9e37102156a225fb", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-football: published 2026-09-30T11:37:28+05:30"}
+{"stage": "fetch", "id": "30e8564f417e7286", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-football: published 2026-09-04T15:01:21+05:30"}
+{"stage": "fetch", "id": "0d42218841902c97", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-football: published 2026-12-30T11:30:00+05:30"}
+{"stage": "fetch", "id": "b7783332fb9f841d", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-football: published 2026-12-22T15:24:29+05:30"}
+{"stage": "fetch", "id": "1315fdfbfefb6c01", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-football: published 2026-12-10T13:58:00+05:30"}
+{"stage": "fetch", "id": "d91d3efbe2309b7f", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-football: published 2026-12-08T22:22:06+05:30"}
+{"stage": "fetch", "id": "371212eb7f3b8af0", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-football: published 2026-12-08T17:03:47+05:30"}
+{"stage": "fetch", "id": "b265be7bec86cb08", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-football: published 2026-11-25T16:55:51+05:30"}
+{"stage": "fetch", "id": "2ef037a2d09384a3", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-football: published 2026-11-24T21:02:56+05:30"}
+{"stage": "fetch", "id": "b798b264f6169733", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-football: published 2026-11-24T19:50:43+05:30"}
+{"stage": "fetch", "id": "80ea9a499caf86d5", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-football: published 2026-11-19T16:02:01+05:30"}
+{"stage": "fetch", "id": "78749ce859b39f33", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-football: published 2026-09-01T15:31:04+05:30"}
+{"stage": "fetch", "id": "af635806d64d56b1", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-football: published 2027-01-01T00:30:00+05:30"}
+{"stage": "fetch", "id": "f97811f0e3b1c539", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-football: published 2026-12-31T16:34:13+05:30"}
+{"stage": "fetch", "id": "b4190b87530f31b7", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-football: published 2026-12-31T05:36:24+05:30"}
+{"stage": "fetch", "id": "7177ca84d34e0584", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-football: published 2026-12-30T17:57:57+05:30"}
+{"stage": "fetch", "id": "40aae7c8bdc38c9f", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-football: published 2026-12-31T18:55:23+05:30"}
+{"stage": "fetch", "id": "9b4d828d30720eb5", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-football: published 2026-12-27T14:05:14+05:30"}
+{"stage": "fetch", "id": "7d4fc39ad4d9cd5f", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-football: published 2026-12-23T23:15:27+05:30"}
+{"stage": "fetch", "id": "e5ddd48a70a751f0", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-football: published 2026-12-23T00:58:20+05:30"}
+{"stage": "fetch", "id": "3449e5da19402947", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-football: published 2026-12-23T05:44:21+05:30"}
+{"stage": "fetch", "id": "09478b043a1996f0", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-football: published 2026-12-22T22:11:08+05:30"}
+{"stage": "fetch", "id": "a09d3ac796674633", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-football: published 2026-12-22T20:13:21+05:30"}
+{"stage": "fetch", "id": "ae265518a09a1b6a", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-football: published 2026-12-20T23:42:52+05:30"}
+{"stage": "fetch", "id": "45d8dcee1d33def2", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-technology: published 2026-12-31T12:50:23+05:30"}
+{"stage": "fetch", "id": "9103a0e01db3ed0c", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-technology: published 2026-12-31T07:22:39+05:30"}
+{"stage": "fetch", "id": "fd4cbb07c8b8900e", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-technology: published 2026-12-30T23:32:06+05:30"}
+{"stage": "fetch", "id": "ef8a9aa3bfc1d2d2", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-technology: published 2026-12-30T21:02:19+05:30"}
+{"stage": "fetch", "id": "9c32e781adf6d172", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-technology: published 2026-12-30T16:17:35+05:30"}
+{"stage": "fetch", "id": "73d0bf88a28e9931", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-technology: published 2026-12-29T07:14:59+05:30"}
+{"stage": "fetch", "id": "6a01f58908504070", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-technology: published 2026-12-28T09:07:58+05:30"}
+{"stage": "fetch", "id": "61679764d5eedca6", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-technology: published 2026-12-28T05:50:31+05:30"}
+{"stage": "fetch", "id": "1fb99adda7bc9f8b", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-technology: published 2026-12-26T05:45:05+05:30"}
+{"stage": "fetch", "id": "997b4981fa7807c0", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-technology: published 2026-12-25T19:31:20+05:30"}
+{"stage": "fetch", "id": "256d38d1c89b5abe", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-technology: published 2026-12-24T22:10:54+05:30"}
+{"stage": "fetch", "id": "8337105d813014d3", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-technology: published 2026-12-24T18:22:12+05:30"}
+{"stage": "fetch", "id": "4b44870a09e2f09f", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-technology: published 2026-12-23T18:06:17+05:30"}
+{"stage": "fetch", "id": "6b0e042ffa7ad207", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-technology: published 2026-12-30T02:00:00+05:30"}
+{"stage": "fetch", "id": "1d7dfe18d31aceac", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-technology: published 2026-12-23T04:00:00+05:30"}
+{"stage": "fetch", "id": "dfb33e121b0f5324", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-technology: published 2026-12-16T02:30:00+05:30"}
+{"stage": "fetch", "id": "432035bbec88e26d", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-technology: published 2026-12-09T02:30:00+05:30"}
+{"stage": "fetch", "id": "aa5f4ee6eb7e5d05", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-technology: published 2026-12-19T06:30:00+05:30"}
+{"stage": "fetch", "id": "45200a65706a9f44", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-technology: published 2026-12-12T06:30:00+05:30"}
+{"stage": "fetch", "id": "b9512f08fc075b1e", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-technology: published 2026-12-05T06:30:17+05:30"}
+{"stage": "fetch", "id": "c9198c669d7cc42c", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-technology: published 2026-11-28T06:30:00+05:30"}
+{"stage": "fetch", "id": "833c886cffe13f78", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "ars-technica: published 2027-01-02T00:31:50+05:30"}
+{"stage": "fetch", "id": "8c602ccee1640524", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "ars-technica: published 2027-01-01T22:31:02+05:30"}
+{"stage": "fetch", "id": "38cf3dadcbeb7820", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "ars-technica: published 2027-01-01T21:51:15+05:30"}
+{"stage": "fetch", "id": "2ba741122e35697a", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "ars-technica: published 2027-01-01T19:41:07+05:30"}
+{"stage": "fetch", "id": "2e2676f3fd0cbfac", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "ars-technica: published 2027-01-01T18:30:00+05:30"}
+{"stage": "fetch", "id": "2e1d2af3602328b6", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "ars-technica: published 2027-01-01T17:30:59+05:30"}
+{"stage": "fetch", "id": "f16215f14f131130", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "ars-technica: published 2026-12-31T18:30:55+05:30"}
+{"stage": "fetch", "id": "226862c55de02efa", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "ars-technica: published 2026-12-31T17:30:03+05:30"}
+{"stage": "fetch", "id": "eb5f030f32ffc832", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "ars-technica: published 2026-12-31T02:37:58+05:30"}
+{"stage": "fetch", "id": "19f2a28bc9722f06", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "ars-technica: published 2026-12-31T01:42:33+05:30"}
+{"stage": "fetch", "id": "555d7c049c588a55", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "ars-technica: published 2026-12-30T18:30:27+05:30"}
+{"stage": "fetch", "id": "b71970ea40cae611", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "ars-technica: published 2026-12-30T17:30:04+05:30"}
+{"stage": "fetch", "id": "3475446aa9fd384b", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "ars-technica: published 2026-12-30T02:11:40+05:30"}
+{"stage": "fetch", "id": "895c9011676b7e25", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "ars-technica: published 2026-12-29T23:40:01+05:30"}
+{"stage": "fetch", "id": "b41b729e14ae0d92", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "ars-technica: published 2026-12-29T18:30:18+05:30"}
+{"stage": "fetch", "id": "04f115ff508daed2", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "ars-technica: published 2026-12-29T17:30:15+05:30"}
+{"stage": "fetch", "id": "9f47467b07da427d", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "ars-technica: published 2026-12-29T02:36:04+05:30"}
+{"stage": "fetch", "id": "3b483c9d0e744e98", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "ars-technica: published 2026-12-29T01:05:02+05:30"}
+{"stage": "fetch", "id": "a677e679c707deb4", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "ars-technica: published 2026-12-28T22:35:07+05:30"}
+{"stage": "fetch", "id": "0beffc987bfcda2e", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "ars-technica: published 2026-12-28T20:43:05+05:30"}
+{"stage": "fetch", "id": "48fbc1140ba7f879", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-sci-tech: published 2027-01-01T14:31:49+05:30"}
+{"stage": "fetch", "id": "1f9d3882a68b5d0e", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "the-hindu-sci-tech: published 2027-01-01T11:21:49+05:30"}
+{"stage": "fetch", "id": "ffc93f16ac78905b", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-sci-tech: published 2026-12-31T21:01:57+05:30"}
+{"stage": "fetch", "id": "aaad494e03281fdd", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-sci-tech: published 2026-12-31T14:56:40+05:30"}
+{"stage": "fetch", "id": "8d013b43c411f951", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-sci-tech: published 2026-12-31T11:35:45+05:30"}
+{"stage": "fetch", "id": "ee6454a56282a341", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-sci-tech: published 2026-12-30T16:53:03+05:30"}
+{"stage": "fetch", "id": "567bad362fd6a3ee", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-sci-tech: published 2026-12-29T09:37:27+05:30"}
+{"stage": "fetch", "id": "a2a651e22e617650", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-sci-tech: published 2026-12-29T08:44:49+05:30"}
+{"stage": "fetch", "id": "81630e68d107ae08", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-sci-tech: published 2026-12-29T07:42:28+05:30"}
+{"stage": "fetch", "id": "dff876d599c2b0d6", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-sci-tech: published 2026-12-29T07:17:34+05:30"}
+{"stage": "fetch", "id": "87662c4f5f0b7f61", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-sci-tech: published 2026-12-28T22:54:50+05:30"}
+{"stage": "fetch", "id": "16aa03f83dc91a6d", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-sci-tech: published 2026-12-28T20:36:26+05:30"}
+{"stage": "fetch", "id": "81685fbe0bd373b0", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-sci-tech: published 2026-12-28T20:36:01+05:30"}
+{"stage": "fetch", "id": "df7c040b16295cd8", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-sci-tech: published 2026-12-28T20:33:12+05:30"}
+{"stage": "fetch", "id": "52e2dad567817805", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-sci-tech: published 2026-12-28T20:32:03+05:30"}
+{"stage": "fetch", "id": "9ba4057a0529a3e6", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-sci-tech: published 2026-12-28T20:30:16+05:30"}
+{"stage": "fetch", "id": "47790c7ce6624b59", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-sci-tech: published 2026-12-28T20:26:56+05:30"}
+{"stage": "fetch", "id": "246d68bc6e2a94de", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-sci-tech: published 2026-12-28T19:45:11+05:30"}
+{"stage": "fetch", "id": "4118f8d689f8d5b1", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-sci-tech: published 2026-12-28T19:16:55+05:30"}
+{"stage": "fetch", "id": "3403eb202711e1ec", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-sci-tech: published 2026-12-27T12:43:30+05:30"}
+{"stage": "fetch", "id": "018f1a2f4bbe8beb", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-sci-tech: published 2026-12-27T10:15:51+05:30"}
+{"stage": "fetch", "id": "a572ebadd391f300", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-sci-tech: published 2026-12-26T13:26:55+05:30"}
+{"stage": "fetch", "id": "e760b17b98a755b4", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-sci-tech: published 2026-12-24T09:13:50+05:30"}
+{"stage": "fetch", "id": "86ff5fa0159b129d", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-sci-tech: published 2026-12-23T20:43:08+05:30"}
+{"stage": "fetch", "id": "893fd794863dcbb2", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-sci-tech: published 2026-12-23T17:13:52+05:30"}
+{"stage": "fetch", "id": "1ca419f44b972bf2", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-sci-tech: published 2026-12-22T21:40:12+05:30"}
+{"stage": "fetch", "id": "665e7daf245c201e", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-sci-tech: published 2026-12-22T21:28:37+05:30"}
+{"stage": "fetch", "id": "6d4f50011b168cd8", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-sci-tech: published 2026-12-22T21:27:23+05:30"}
+{"stage": "fetch", "id": "62da277b5a780da7", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-sci-tech: published 2026-12-22T19:54:09+05:30"}
+{"stage": "fetch", "id": "9a2c1f341ae47171", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-sci-tech: published 2026-12-22T14:57:08+05:30"}
+{"stage": "fetch", "id": "5690da1ecfe807d9", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-sci-tech: published 2026-12-22T10:44:28+05:30"}
+{"stage": "fetch", "id": "4c9d673941fddc0f", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-sci-tech: published 2026-12-22T10:20:50+05:30"}
+{"stage": "fetch", "id": "3e49fc99b8ec8bbd", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-sci-tech: published 2026-12-22T09:28:17+05:30"}
+{"stage": "fetch", "id": "3e1e64c128b8e94c", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-sci-tech: published 2026-12-22T09:19:29+05:30"}
+{"stage": "fetch", "id": "66cdc900e2953868", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-sci-tech: published 2026-12-22T03:06:41+05:30"}
+{"stage": "fetch", "id": "2074c93d051cda44", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-sci-tech: published 2026-12-21T18:56:58+05:30"}
+{"stage": "fetch", "id": "e22750ec2a5e7914", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-sci-tech: published 2026-12-21T16:32:14+05:30"}
+{"stage": "fetch", "id": "9e39fc861227f7da", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-sci-tech: published 2026-12-21T15:16:14+05:30"}
+{"stage": "fetch", "id": "9adc3bec89241138", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-sci-tech: published 2026-12-21T12:17:18+05:30"}
+{"stage": "fetch", "id": "31fb62c257743d4a", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-sci-tech: published 2026-12-21T12:05:21+05:30"}
+{"stage": "fetch", "id": "17b53da1b769ffa3", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-sci-tech: published 2026-12-21T06:36:31+05:30"}
+{"stage": "fetch", "id": "e239f628cb292bca", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-sci-tech: published 2026-12-21T03:25:40+05:30"}
+{"stage": "fetch", "id": "0f829b40aa7d22b5", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-sci-tech: published 2026-12-20T21:48:49+05:30"}
+{"stage": "fetch", "id": "24d891fd940162cc", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-sci-tech: published 2026-12-20T17:37:13+05:30"}
+{"stage": "fetch", "id": "c8320362dc2b1fc7", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-sci-tech: published 2026-12-19T21:57:21+05:30"}
+{"stage": "fetch", "id": "1d5fca3d90bbb4b7", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-sci-tech: published 2026-12-19T16:58:11+05:30"}
+{"stage": "fetch", "id": "68f14c1b7b5bf560", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-sci-tech: published 2026-12-19T11:47:18+05:30"}
+{"stage": "fetch", "id": "039596fce8a45a9b", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-sci-tech: published 2026-12-18T12:24:44+05:30"}
+{"stage": "fetch", "id": "c411487f61070860", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-sci-tech: published 2026-12-18T08:15:53+05:30"}
+{"stage": "fetch", "id": "d263a814e2441da3", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-sci-tech: published 2026-12-18T07:44:25+05:30"}
+{"stage": "fetch", "id": "b502f302e0272c5a", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-sci-tech: published 2026-12-17T17:35:40+05:30"}
+{"stage": "fetch", "id": "ee7b97603f872760", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-sci-tech: published 2026-12-16T09:29:50+05:30"}
+{"stage": "fetch", "id": "d11e4b2ee0edd66d", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-sci-tech: published 2026-12-16T09:11:35+05:30"}
+{"stage": "fetch", "id": "b13dbe04de48051d", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-sci-tech: published 2026-12-16T07:31:44+05:30"}
+{"stage": "fetch", "id": "4f8713b52bf61d16", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-sci-tech: published 2026-12-15T12:08:22+05:30"}
+{"stage": "fetch", "id": "860d1fdc6c4e807d", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-sci-tech: published 2026-12-15T10:37:56+05:30"}
+{"stage": "fetch", "id": "2daacb5007c1bb4d", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-sci-tech: published 2026-12-15T10:04:59+05:30"}
+{"stage": "fetch", "id": "2798db47e4db348e", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-sci-tech: published 2026-12-14T17:15:00+05:30"}
+{"stage": "fetch", "id": "acb19506fe03cd05", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-sci-tech: published 2026-12-14T17:12:08+05:30"}
+{"stage": "fetch", "id": "897dd704bd17df35", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "the-hindu-sci-tech: published 2026-12-14T16:32:59+05:30"}
+{"stage": "fetch", "id": "8c8c54f259cef2d0", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "bbc-science: published 2027-01-02T03:53:24+05:30"}
+{"stage": "fetch", "id": "a789835b3a45dc79", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "bbc-science: published 2027-01-02T01:01:21+05:30"}
+{"stage": "fetch", "id": "87296f79a4293fed", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "bbc-science: published 2027-01-01T23:59:39+05:30"}
+{"stage": "fetch", "id": "a08fc77b25e88c19", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "bbc-science: published 2027-01-01T23:14:05+05:30"}
+{"stage": "fetch", "id": "cdb64ad7b9b723f1", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "bbc-science: published 2027-01-01T21:12:07+05:30"}
+{"stage": "fetch", "id": "715ff12c77afefb1", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "bbc-science: published 2027-01-01T12:09:03+05:30"}
+{"stage": "fetch", "id": "2c3c4d8465cf36b9", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-science: published 2027-01-01T00:41:20+05:30"}
+{"stage": "fetch", "id": "752e7168a67215f1", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-science: published 2026-12-31T16:50:21+05:30"}
+{"stage": "fetch", "id": "58e9aba620657caf", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-science: published 2026-12-31T12:22:41+05:30"}
+{"stage": "fetch", "id": "d162570584faa57e", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-science: published 2026-12-31T05:40:50+05:30"}
+{"stage": "fetch", "id": "2c4df5dc3c3097d3", "topic": null, "score": null, "kept": true, "decision": "in_window", "reason": "bbc-science: published 2027-01-01T12:44:50+05:30"}
+{"stage": "fetch", "id": "c3e08da2157e4434", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-science: published 2026-12-31T22:00:59+05:30"}
+{"stage": "fetch", "id": "ae187f4bbac24354", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-science: published 2026-12-31T11:43:34+05:30"}
+{"stage": "fetch", "id": "9ccb4340b7afc0b1", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-science: published 2026-12-31T11:40:39+05:30"}
+{"stage": "fetch", "id": "f6cf99787fc43def", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-science: published 2026-12-30T19:44:11+05:30"}
+{"stage": "fetch", "id": "46b6083f55b95bda", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-science: published 2026-12-31T11:44:43+05:30"}
+{"stage": "fetch", "id": "1d2b363a61d232b5", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-science: published 2026-12-30T11:35:25+05:30"}
+{"stage": "fetch", "id": "9aab87ae12fc35d8", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-science: published 2026-12-29T12:36:39+05:30"}
+{"stage": "fetch", "id": "0ecc45c12bb5cc94", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-science: published 2026-12-28T03:14:10+05:30"}
+{"stage": "fetch", "id": "d162570584faa57e", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-science: published 2026-12-31T05:40:50+05:30"}
+{"stage": "fetch", "id": "f46717614e4e8b89", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-science: published 2026-12-29T12:28:34+05:30"}
+{"stage": "fetch", "id": "0dfd4acb8dc8d8c5", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-science: published 2026-12-25T14:44:22+05:30"}
+{"stage": "fetch", "id": "32ce33bb59a2dc04", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-science: published 2026-12-25T03:32:12+05:30"}
+{"stage": "fetch", "id": "c80e0f56abefaed3", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-science: published 2026-12-23T15:48:51+05:30"}
+{"stage": "fetch", "id": "2bf1bdf5a93102fe", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-science: published 2026-12-23T11:30:05+05:30"}
+{"stage": "fetch", "id": "cde17cfcb918d3ba", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-science: published 2026-12-11T11:32:24+05:30"}
+{"stage": "fetch", "id": "5fa41bf64a0d51b2", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-science: published 2026-11-26T01:41:46+05:30"}
+{"stage": "fetch", "id": "ad9d81f8adab49f8", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-science: published 2026-11-25T23:00:16+05:30"}
+{"stage": "fetch", "id": "50e29ab8b1b82a19", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-science: published 2026-11-22T16:14:12+05:30"}
+{"stage": "fetch", "id": "e8732951c04209fc", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-science: published 2027-01-01T02:30:00+05:30"}
+{"stage": "fetch", "id": "7e17c0b5c82dc227", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-science: published 2026-12-31T22:30:00+05:30"}
+{"stage": "fetch", "id": "184c0e8fc95fc983", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-science: published 2026-12-25T02:30:00+05:30"}
+{"stage": "fetch", "id": "26b35e1215d81f3c", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-science: published 2026-12-18T02:30:00+05:30"}
+{"stage": "fetch", "id": "3ebc1f42ce2a5b7d", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-science: published 2026-12-14T06:39:17+05:30"}
+{"stage": "fetch", "id": "a46e724cc727c88b", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-science: published 2026-12-10T05:57:23+05:30"}
+{"stage": "fetch", "id": "6f5337e44c737991", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-science: published 2026-11-10T05:38:28+05:30"}
+{"stage": "fetch", "id": "174ae06e913e3a81", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-science: published 2026-10-28T06:31:02+05:30"}
+{"stage": "fetch", "id": "d86c256fa093ebc1", "topic": null, "score": null, "kept": false, "decision": "out_of_window", "reason": "bbc-science: published 2026-09-09T04:41:52+05:30"}
+{"stage": "select", "id": "53a603f20a98703a", "topic": "World", "score": 8, "kept": true, "decision": "update", "reason": "7 to 8: live reporting of US strikes on Iran with explosions in Tehran; a major geopolitical development, continuing the Iran story."}
+{"stage": "select", "id": "3e368d43f10072b3", "topic": "World", "score": 8, "kept": true, "decision": "update", "reason": "7 to 8: fresh US and Israeli strikes on Iran, a geopolitical development with few details yet; single source."}
+{"stage": "select", "id": "1e1d4354adbec534", "topic": "India", "score": 8, "kept": true, "decision": "update", "reason": "7 to 8: Avalanche death toll rises to 72 with an inquiry ordered into mitigation delays; a major disaster update with new figures; single source."}
+{"stage": "select", "id": "1957810e286e55ca", "topic": "World", "score": 7, "kept": true, "decision": "update", "reason": "7 to 8: WSJ reports Pentagon moving offensive equipment for possible second round of strikes on Cuba, a geopolitical escalation; single source, no adjustment."}
+{"stage": "select", "id": "833c12ce50fab1ba", "topic": "Sports", "score": 7, "kept": true, "decision": "kept", "reason": "7 to 8: Premier League result moving Leeds into fourth, a concrete football result from the reader's interests"}
+{"stage": "select", "id": "87296f79a4293fed", "topic": "India", "score": 7, "kept": true, "decision": "update", "reason": "7 to 8: Kashmir avalanche death toll rising to at least 72, continuing yesterday's Gurez disaster with a new higher toll; the story is a major disaster but not linked by continues since the toll figure is a new development"}
+{"stage": "select", "id": "a08fc77b25e88c19", "topic": "India", "score": 7, "kept": true, "decision": "update", "reason": "7 to 8: major disaster in Kashmir with at least 31 dead and dozens missing, a new development in the Gurez avalanche story; single source."}
+{"stage": "select", "id": "07e3895d06735b23", "topic": "India", "score": 7, "kept": true, "decision": "update", "reason": "7 to 8: Gurez avalanche death toll rising to 72 with rescue updates; new development on yesterday's avalanche story, single source."}
+{"stage": "select", "id": "649c96f7cfb667f5", "topic": "Business", "score": 7, "kept": true, "decision": "kept", "reason": "7 to 8: major company investment plan of $100 billion in AI data centres and energy with concrete capacity targets."}
+{"stage": "select", "id": "5d69bd53788fc866", "topic": "World", "score": 7, "kept": true, "decision": "kept", "reason": "7 to 8: EU ban on Russian LNG taking effect is a concrete energy and geopolitical move with new effect."}
+{"stage": "select", "id": "85e8ace5677dbaa8", "topic": "World", "score": 7, "kept": true, "decision": "kept", "reason": "7 to 8: Pakistan strikes in Afghanistan after a deadly mine attack, a geopolitical development with new facts"}
+{"stage": "select", "id": "8fb063ec5c0c6bfc", "topic": "Economy", "score": 7, "kept": true, "decision": "kept", "reason": "7 to 8: RBI decision to issue new \u20b910 and \u20b920 notes with enhanced security and thickness, a concrete policy move affecting all readers."}
+{"stage": "select", "id": "17be73bd569c2e1e", "topic": "World", "score": 7, "kept": true, "decision": "update", "reason": "7 to 8: Iran to host regional mediation summit amid US strike threats, a geopolitical development with a new party (regional mediators) and a planned meeting; single source, no adjustment."}
+{"stage": "select", "id": "7b6810fcd43f867a", "topic": "World", "score": 7, "kept": false, "decision": "topic_cap", "reason": "7 to 8: Trump says no imminent Iran strikes while Tehran seeks regional talks; a geopolitical development following yesterday's Iran story, with a new diplomatic move."}
+{"stage": "select", "id": "7dc5b586b8ab0ba4", "topic": "Economy", "score": 7, "kept": true, "decision": "update", "reason": "7 to 8: Revised back-series GDP data shows Modi-era growth figures differently; substantive new government data on India's growth, following yesterday's GDP revision story."}
+{"stage": "select", "id": "44e03b31e09b83bf", "topic": "Economy", "score": 7, "kept": true, "decision": "update", "reason": "7 to 8: US trade move raising tariffs on Canadian autos to 35%, a concrete trade policy change; continues yesterday's tariff story."}
+{"stage": "select", "id": "cd2e8374127ef3b1", "topic": "World", "score": 6, "kept": false, "decision": "topic_cap", "reason": "6: staff pulled from UK embassy in Iran ahead of reported explosions, a geopolitical development relevant to the Iran and US story, single source."}
+{"stage": "select", "id": "d93123ff018349b4", "topic": "India", "score": 6, "kept": true, "decision": "kept", "reason": "6: Telangana High Court sets norms restricting AI use in official administration, a new policy-like ruling with wider relevance, single source."}
+{"stage": "select", "id": "833c886cffe13f78", "topic": "Science", "score": 6, "kept": true, "decision": "kept", "reason": "6: research result on quantum vortex modelling via soap bubbles, interesting but narrow and single-source"}
+{"stage": "select", "id": "3072c6463ed23761", "topic": "World", "score": 6, "kept": false, "decision": "topic_cap", "reason": "6: Cuba disputes US claim that bombed site built attack drones; a follow-up to the US strikes with a new party's response, single source."}
+{"stage": "select", "id": "0ae8e84e721fd747", "topic": "Business", "score": 6, "kept": true, "decision": "kept", "reason": "6: India cuts duties on UK liquor as second phase of India-UK trade deal takes effect; concrete trade move, single source."}
+{"stage": "select", "id": "0ecc197e2aae4305", "topic": "World", "score": 6, "kept": false, "decision": "topic_cap", "reason": "6: UN peacekeeping force begins withdrawal from Lebanon, a geopolitical development with concrete detail; single source."}
+{"stage": "select", "id": "8c602ccee1640524", "topic": "Science", "score": 6, "kept": true, "decision": "kept", "reason": "6: cell biology finding that bacterial debris resets cellular clocks, a new result though narrow and single-source"}
+{"stage": "select", "id": "df6bb8b20a0f0c23", "topic": "India", "score": 6, "kept": true, "decision": "kept", "reason": "6: Centre's draft proposal for motor insurance discounts for safe driving, a policy move with concrete numbers but only a draft from one source."}
+{"stage": "select", "id": "a7588bda4874dc9f", "topic": "India", "score": 6, "kept": false, "decision": "topic_cap", "reason": "6: Mumbai-Ahmedabad bullet train first 50 km stretch timeline set for 2027 second half; concrete infrastructure news, single source."}
+{"stage": "select", "id": "dd32ebcf644560e7", "topic": "Tech", "score": 6, "kept": false, "decision": "cap", "reason": "6: explainer on why China struggles to build Nvidia-class AI chips, informative analysis on AI chips from one source."}
+{"stage": "select", "id": "ce46579e79387d31", "topic": "Economy", "score": 6, "kept": false, "decision": "cap", "reason": "6: government policy move cutting windfall excise on diesel exports to zero, concrete and new, single source."}
+{"stage": "select", "id": "d5aeb430eb646809", "topic": "India", "score": 6, "kept": false, "decision": "topic_cap", "reason": "6: Indian families protest over relatives allegedly pushed into Russian military service, a concrete and wider-relevance story, single source."}
+{"stage": "select", "id": "e8d579796cd25c19", "topic": "World", "score": 6, "kept": false, "decision": "topic_cap", "reason": "6: Nigeria recalling its UN envoy over Cuba remarks is a diplomatic development tied to the Cuba strikes, single source."}
+{"stage": "select", "id": "a5ccee3c710f198a", "topic": "World", "score": 6, "kept": false, "decision": "topic_cap", "reason": "6: Pakistan warns Afghan Taliban after terror attacks, a geopolitical development with some substance; single source and largely a routine warning statement."}
+{"stage": "select", "id": "2e2676f3fd0cbfac", "topic": "Science", "score": 6, "kept": false, "decision": "cap", "reason": "6: Palaeontology finding that a prehistoric squid was unusually large; a genuinely new science result, single source, narrower interest."}
+{"stage": "select", "id": "8e556f2d72f9a1d0", "topic": "Economy", "score": 6, "kept": false, "decision": "cap", "reason": "6: solid economic data with concrete numbers (GST collections up 24% in December), single source, but mainly a monthly figure with commentary."}
+{"stage": "select", "id": "049cde0e9c57cc47", "topic": "World", "score": 6, "kept": false, "decision": "topic_cap", "reason": "6: US executive order banning money transfers to Somalia is a concrete policy move affecting migrants; single source, narrower in scope."}
+{"stage": "select", "id": "07757c3540e9d493", "topic": "Economy", "score": 6, "kept": false, "decision": "cap", "reason": "6: GST collections data with concrete numbers for April-December; a solid economic indicator, single source."}
+{"stage": "select", "id": "e7582a2b5cfa33ff", "topic": "Economy", "score": 6, "kept": false, "decision": "cap", "reason": "6: ATF prices cut by Rs 19.68 a litre with fuel prices unchanged, a second monthly cut with concrete numbers."}
+{"stage": "select", "id": "a2233d941daa26e2", "topic": "Economy", "score": 6, "kept": false, "decision": "cap", "reason": "6: RBI customer liability and borrower rule changes effective January 1, concrete and useful for a reader but single source and mostly a rules notice."}
+{"stage": "select", "id": "a3a4c47d483edbc8", "topic": "Economy", "score": 6, "kept": false, "decision": "cap", "reason": "6: record UPI transaction value of \u20b932.4 lakh crore in December with concrete numbers; single source."}
+{"stage": "select", "id": "784547de39d0bf7d", "topic": "World", "score": 6, "kept": false, "decision": "topic_cap", "reason": "6: China vows countermeasures to the new US law banning Chinese cars; a follow-up to yesterday's story with a new Chinese reaction, though mostly a routine statement."}
+{"stage": "select", "id": "b4b83e2087513e7a", "topic": "Tech", "score": 6, "kept": false, "decision": "cap", "reason": "6: Taiwan president rebuts Trump's remark that chips are made in China, a geopolitical and semiconductor development with concrete statements; single source"}
+{"stage": "select", "id": "c63f789f31696e7c", "topic": "Business", "score": 6, "kept": false, "decision": "cap", "reason": "6: rupee falls to 93.90 as oil surges on Iran tensions, a concrete market move with numbers; single source, continues no yesterday story directly"}
+{"stage": "select", "id": "20b487afbaf71dcc", "topic": "World", "score": 6, "kept": false, "decision": "topic_cap", "reason": "6: Britain enacts law to create a smoke-free generation, a notable policy move of narrower relevance to the reader; single source."}
+{"stage": "select", "id": "f38bb0bc7369ebe9", "topic": "World", "score": 6, "kept": false, "decision": "topic_cap", "reason": "6: Sheikh Hasina's announced return to Bangladesh is a significant regional political development, single source."}
+{"stage": "select", "id": "3d3f07249225da56", "topic": "World", "score": 6, "kept": false, "decision": "topic_cap", "reason": "6: a sequence of US state emergency declarations over cyber threats, a notable trend with concrete numbers, single source."}
+{"stage": "select", "id": "bd03b561e05986d8", "topic": "Economy", "score": 6, "kept": false, "decision": "cap", "reason": "6: USTR lists the India interim trade deal among 2026 wins, restating a concluded agreement with concrete terms, single source"}
+{"stage": "select", "id": "1cdf9bf1faf92570", "topic": "World", "score": 6, "kept": false, "decision": "topic_cap", "reason": "6: Cuba signals openness to dialogue after US strikes and reports increased military presence, solid follow-up with concrete detail; single source."}
+{"stage": "select", "id": "2b65275c8376d2a0", "topic": "World", "score": 6, "kept": false, "decision": "topic_cap", "reason": "6: Turkey expects US sanctions lifting after S-400s removed; a geopolitical development with concrete news, single source."}
+{"stage": "select", "id": "e44066b9ffc8491a", "topic": "World", "score": 5, "kept": false, "decision": "topic_cap", "reason": "3 to 5: six killed in clashes between Awami League activists and security forces in Bangladesh, a real but single-source violent event that is closer to crime-style reporting; kept modest."}
+{"stage": "select", "id": "5f3101a33f5b0cdc", "topic": "India", "score": 5, "kept": false, "decision": "topic_cap", "reason": "3 to 5: minister's announcement of future train services, planned rollout with little immediate use."}
+{"stage": "select", "id": "91128b408f3d35e7", "topic": "World", "score": 5, "kept": false, "decision": "topic_cap", "reason": "3 to 5: Pakistan spokesperson saying the US-Iran Islamabad MoU is not dead, a routine diplomatic statement, though it touches a live geopolitical issue."}
+{"stage": "select", "id": "533e36f9e051c8cc", "topic": "World", "score": 5, "kept": false, "decision": "topic_cap", "reason": "3 to 5: Cuba says drones hit in US strikes were defensive; a routine government statement on the ongoing Cuba story."}
+{"stage": "select", "id": "d6c069ef08d5cb29", "topic": "World", "score": 5, "kept": false, "decision": "topic_cap", "reason": "3 to 5: explainer on US directive NSPM-7 on domestic terrorism; informs but is a US policy item of limited use to this reader."}
+{"stage": "select", "id": "559f6af0bf106f65", "topic": "World", "score": 5, "kept": false, "decision": "topic_cap", "reason": "3 to 5: Bangladesh PM's New Year greeting to Modi promising reset of ties; a routine diplomatic statement with some relevance."}
+{"stage": "select", "id": "57f656aa1d8319cc", "topic": "World", "score": 5, "kept": false, "decision": "topic_cap", "reason": "3 to 5: MEA routine response to Maldives president's remarks; diplomatic but a routine statement."}
+{"stage": "select", "id": "1a002b0a0d2d7fff", "topic": "India", "score": 5, "kept": false, "decision": "topic_cap", "reason": "3 to 5: Kerala High Court refuses to stay I&B ministry order cancelling Reporter TV broadcast permission, a real press-freedom legal item of modest reach; single source."}
+{"stage": "select", "id": "9d39008716b19b07", "topic": "Business", "score": 5, "kept": false, "decision": "cap", "reason": "3 to 5: NMDC iron ore output up 19.5% to 44 MT through Q3, a company production update of modest interest."}
+{"stage": "select", "id": "e9dfb4f30ee7cc5c", "topic": "Business", "score": 5, "kept": false, "decision": "cap", "reason": "3 to 5: Regulator's draft proposals on insurance policy and grievance norms; useful to policyholders but a proposal with limited reach, single source."}
+{"stage": "select", "id": "0a71caec1c74cbd1", "topic": "India", "score": 5, "kept": false, "decision": "topic_cap", "reason": "3 to 5: new railway rules with fines for stone-pelting and damage; policy relevance but mostly a regulatory notice, single source."}
+{"stage": "select", "id": "a9cc9cdd8f2ec1c8", "topic": "Business", "score": 5, "kept": false, "decision": "cap", "reason": "3 to 5: Coal India December output up 9% to 82.2 MT, routine monthly figure of little use to the reader."}
+{"stage": "select", "id": "6e4d6bbd37833ca9", "topic": "Business", "score": 5, "kept": false, "decision": "cap", "reason": "3 to 5: December auto wholesale figures for individual companies; routine monthly data with some concrete numbers, single source."}
+{"stage": "select", "id": "1dee7efd5e6938a3", "topic": "Economy", "score": 5, "kept": false, "decision": "cap", "reason": "3 to 5: Extension of customs duty exemption on cotton benefits the textile sector; a policy move of narrower interest; single source, no description."}
+{"stage": "select", "id": "fb020fed00348aae", "topic": "Economy", "score": 5, "kept": false, "decision": "cap", "reason": "3 to 5: Forex reserves rise by $1.56 bn is a routine weekly data point with little use to the reader; the description cites an all-time high from an earlier week, which is somewhat informative but not major. Single source, no adjustment."}
+{"stage": "select", "id": "13f538759a27be2f", "topic": "World", "score": 5, "kept": false, "decision": "topic_cap", "reason": "3 to 5: Russian attacks kill 6 in Ukraine amid mutual ceasefire accusations; routine conflict update with little new, single source."}
+{"stage": "select", "id": "ed94d0313bbe4123", "topic": "India", "score": 5, "kept": false, "decision": "topic_cap", "reason": "3 to 5: Explainer on the Delimitation Commission; informative but the underlying bill is already known, single source."}
+{"stage": "select", "id": "e2aabba9e5dcf57a", "topic": "Business", "score": 5, "kept": false, "decision": "cap", "reason": "3 to 5: SpiceJet to announce results and has cancelled flights amid a financial crunch; a company distress story of moderate interest."}
+{"stage": "select", "id": "ef41b704fd387324", "topic": "World", "score": 5, "kept": false, "decision": "topic_cap", "reason": "3 to 5: Islamist march toward the Indian mission in Dhaka was halted by police; a protest event of limited wider consequence, single source."}
+{"stage": "select", "id": "a7cfe1a150bd5b29", "topic": "Business", "score": 5, "kept": false, "decision": "cap", "reason": "3 to 5: trend piece on corporate bond market with rising yields, real but light on concrete numbers; single source."}
+{"stage": "select", "id": "db2309a5da94fcd2", "topic": "World", "score": 5, "kept": false, "decision": "topic_cap", "reason": "3 to 5: Russia-Ukraine accuse each other of breaking New Year truce while 700 POWs exchanged; a war development but single source and mostly routine exchange of accusations."}
+{"stage": "select", "id": "30789ef60e534f7c", "topic": "World", "score": 4, "kept": false, "decision": "topic_cap", "reason": "3 to 5: Israeli attacks killing 20 in Gaza; ongoing conflict reporting with no major new development."}
+{"stage": "select", "id": "2dfe12e33cfc29d7", "topic": "India", "score": 4, "kept": false, "decision": "topic_cap", "reason": "3 to 5: State-level administrative plan for medicine warehouses in Maharashtra; a local government notice with limited wider relevance."}
+{"stage": "select", "id": "5796677aa59168dd", "topic": "India", "score": 4, "kept": false, "decision": "topic_cap", "reason": "3 to 5: state exam irregularity protest and probe panel; local administrative item of limited use."}
+{"stage": "select", "id": "e0457cd0e5b7cb82", "topic": "India", "score": 4, "kept": false, "decision": "topic_cap", "reason": "3 to 5: Assam chief minister's hopes for a rare earth hub, a state-level aspiration with limited concrete news."}
+{"stage": "select", "id": "d7b0e33e171e2ed2", "topic": "Economy", "score": 4, "kept": false, "decision": "cap", "reason": "3 to 5: Karnataka tomato price slump hitting farmers, a local market item with limited use."}
+{"stage": "select", "id": "17cad78861b7160b", "topic": "India", "score": 4, "kept": false, "decision": "topic_cap", "reason": "3 to 5: Tamil Nadu dog bite and rabies statistics, a local health notice with little use to the reader; single source."}
+{"stage": "select", "id": "846071140495ac48", "topic": "India", "score": 4, "kept": false, "decision": "topic_cap", "reason": "3 to 5: Kerala state electricity board procurement complaint, a regional administrative matter of limited use"}
+{"stage": "select", "id": "f824f5308f946926", "topic": "India", "score": 4, "kept": false, "decision": "topic_cap", "reason": "3 to 5: New Cyberabad bus routes are a local transport notice of little use beyond Hyderabad, single source."}
+{"stage": "select", "id": "90132889d9364ca3", "topic": "World", "score": 4, "kept": false, "decision": "topic_cap", "reason": "3 to 5: explainer-style list of US immigration rule changes from 2027, useful for some but mostly a routine rule roundup from one source."}
+{"stage": "select", "id": "9fa649e2a1dc175c", "topic": "India", "score": 4, "kept": false, "decision": "topic_cap", "reason": "3 to 5: political commentary on Rahul Gandhi's line on allies and the Congress poll performance, analysis rather than a new fact."}
+{"stage": "select", "id": "88b17bf963830cfa", "topic": "India", "score": 4, "kept": false, "decision": "topic_cap", "reason": "3 to 5: Home Ministry launches a monitoring portal, an administrative step of modest interest"}
+{"stage": "select", "id": "11788f17c6569e53", "topic": "India", "score": 4, "kept": false, "decision": "topic_cap", "reason": "3 to 5: J&K probe into delayed pit plate construction in avalanche-prone area; administrative follow-up to the avalanche, single source."}
+{"stage": "select", "id": "e62b884e6c41a353", "topic": "India", "score": 4, "kept": false, "decision": "topic_cap", "reason": "3 to 5: Kerala government calendar marking a temple consecration day sparks political controversy, a state-level item of limited use."}
+{"stage": "select", "id": "e8b376a1e42c4789", "topic": "Economy", "score": 4, "kept": false, "decision": "cap", "reason": "3 to 5: Routine daily rupee movement with a quote; little new beyond the exchange level, single source."}
+{"stage": "select", "id": "f50c49a625ee31f6", "topic": "World", "score": 4, "kept": false, "decision": "topic_cap", "reason": "3 to 5: Anniversary human-interest feature on the Crans-Montana fire; no new fact, single source."}
+{"stage": "select", "id": "2910f21746f835c2", "topic": "World", "score": 4, "kept": false, "decision": "topic_cap", "reason": "3 to 5: Near-daily Israeli strikes in Gaza with 18 killed; a continuing conflict report with a daily toll, single source and no clear new policy development."}
+{"stage": "select", "id": "8789db29389cb80c", "topic": "Economy", "score": 4, "kept": false, "decision": "cap", "reason": "3 to 5: routine appointment of a tax chief ahead of the budget, an administrative change with little news"}
+{"stage": "select", "id": "6246adc3c8591e61", "topic": "Sports", "score": 4, "kept": false, "decision": "cap", "reason": "3 to 5: minor football signing on a short-term deal by a lower-division club."}
+{"stage": "select", "id": "69897bfec0828f28", "topic": "World", "score": 4, "kept": false, "decision": "topic_cap", "reason": "3 to 5: anniversary human-interest feature on a Swiss fire, no new development."}
+{"stage": "select", "id": "30727dbc1ad0746f", "topic": "Economy", "score": 4, "kept": false, "decision": "cap", "reason": "3 to 5: Routine market session report on a bearish open driven by oil prices; little new beyond daily market movement."}
+{"stage": "select", "id": "90eddfef0ba42bd5", "topic": "World", "score": 4, "kept": false, "decision": "topic_cap", "reason": "3 to 5: magnitude 6.0 earthquake off Java with some damaged offices, a natural event of limited reach for the reader, single source."}
+{"stage": "select", "id": "7d40cb0f8434ec7f", "topic": "World", "score": 4, "kept": false, "decision": "topic_cap", "reason": "3 to 5: Flash floods in Sulawesi with several dead; a natural disaster of regional scope, single source."}
+{"stage": "select", "id": "e0d62f75c67477fd", "topic": "Business", "score": 4, "kept": false, "decision": "cap", "reason": "3 to 5: explainer on IIT placements and AI reshaping tech hiring, a sector trend but narrow and single source."}
+{"stage": "select", "id": "48fbc1140ba7f879", "topic": "Science", "score": 4, "kept": false, "decision": "cap", "reason": "3 to 5: ISRO invites proposals to use XPoSat data; an administrative notice for researchers, though relevant to science interests."}
+{"stage": "select", "id": "8c49784a66eff75d", "topic": "Economy", "score": 4, "kept": false, "decision": "cap", "reason": "3 to 5: government recruitment event with appointment letters, a routine official event"}
+{"stage": "select", "id": "f336ebe0edef49c6", "topic": "Economy", "score": 4, "kept": false, "decision": "cap", "reason": "3 to 5: Regulatory penalty on city gas distributors for missed piped gas targets; niche administrative notice, single source."}
+{"stage": "select", "id": "6ecdd89c100c9af6", "topic": "World", "score": 4, "kept": false, "decision": "topic_cap", "reason": "3 to 5: Macron's farewell address reflecting on his decade in power; a soft commentary-style statement, single source."}
+{"stage": "select", "id": "2683f407a23943c2", "topic": "World", "score": 4, "kept": false, "decision": "topic_cap", "reason": "3 to 5: California's Rose Parade postponed over a storm, a local event notice with little use to the reader; single source."}
+{"stage": "select", "id": "3dcc9601ed693506", "topic": "World", "score": 4, "kept": false, "decision": "topic_cap", "reason": "3 to 5: New Year storms damage in California; a regional weather event of limited use to the reader."}
+{"stage": "select", "id": "5e5bcb4461132b13", "topic": "India", "score": 4, "kept": false, "decision": "topic_cap", "reason": "3 to 5: weather forecast and fog alert, routine notice of limited use."}
+{"stage": "select", "id": "8f00ef60f6e5ce28", "topic": "World", "score": 4, "kept": false, "decision": "topic_cap", "reason": "3 to 5: soft feature on drones used by security firms against crime in South Africa, single source."}
+{"stage": "select", "id": "058dd12ceacb2ba9", "topic": "Economy", "score": 4, "kept": false, "decision": "cap", "reason": "3 to 5: government weighing a farm export mission in the budget; plans still at consideration stage, single source."}
+{"stage": "select", "id": "fe80a4d4e35b4567", "topic": "India", "score": 3, "kept": false, "decision": "topic_cap", "reason": "3 to 5: A routine judicial transfer of a High Court Chief Justice is an administrative notice of little use to the reader; single source, no adjustment."}
+{"stage": "select", "id": "a789835b3a45dc79", "topic": "World", "score": 3, "kept": false, "decision": "topic_cap", "reason": "3 to 5: weather disruption from Storm Eric in the UK, a routine local event with little use to the reader."}
+{"stage": "select", "id": "b34329905b85ff7e", "topic": "India", "score": 3, "kept": false, "decision": "topic_cap", "reason": "3 to 5: local farmers' demand for water release from a dam in Tiruvannamalai, a local item of limited reach."}
+{"stage": "select", "id": "7738b759dba51b32", "topic": "India", "score": 3, "kept": false, "decision": "topic_cap", "reason": "3 to 5: Local municipal demolition of encroachments at a bus terminus; local administrative notice."}
+{"stage": "select", "id": "df360f08b12d6735", "topic": "Business", "score": 3, "kept": false, "decision": "cap", "reason": "3 to 5: regional PE-VC investment data for Tamil Nadu with only a marginal dip, little use to the reader."}
+{"stage": "select", "id": "27465ec3d188cc9d", "topic": "Sports", "score": 3, "kept": false, "decision": "cap", "reason": "3 to 5: Death of a 24-year-old Brazilian striker after a training head injury; a sad sports news item, but not cricket or football major news beyond a personal tragedy, and it is a death of a footballer (not celebrity), so it is kept at a modest score; single source."}
+{"stage": "select", "id": "e2f245796cbc891d", "topic": "India", "score": 3, "kept": false, "decision": "topic_cap", "reason": "3 to 5: opposition leader criticises Tamil Nadu government on governance, a routine political statement."}
+{"stage": "select", "id": "c5904ecc653ed190", "topic": "India", "score": 3, "kept": false, "decision": "topic_cap", "reason": "3 to 5: local police drive against child labour and trafficking, an administrative notice from one city"}
+{"stage": "select", "id": "65e5e924c9daa903", "topic": "India", "score": 3, "kept": false, "decision": "topic_cap", "reason": "3 to 5: local exhibition inauguration remarks on land transfer, a local notice."}
+{"stage": "select", "id": "f808c5ddc9d6bdce", "topic": "India", "score": 3, "kept": false, "decision": "topic_cap", "reason": "3 to 5: Preliminary answer key for a Telangana police recruitment exam; administrative notice of narrow use."}
+{"stage": "select", "id": "170ba1c8de409c3c", "topic": "India", "score": 3, "kept": false, "decision": "topic_cap", "reason": "3 to 5: same immigration boarding pass change reported as a travel tip; duplicate of the other boarding pass story, single source."}
+{"stage": "select", "id": "98339e29f7dd02d0", "topic": "India", "score": 3, "kept": false, "decision": "topic_cap", "reason": "3 to 5: Karnataka Lokayukta issuing a routine notice to a former official after allegations, a local administrative matter."}
+{"stage": "select", "id": "bb6f1c07e08232db", "topic": "India", "score": 3, "kept": false, "decision": "topic_cap", "reason": "3 to 5: political factional row over a party foundation day event and police permission, routine local political news"}
+{"stage": "select", "id": "048a2e43f8eb7888", "topic": "India", "score": 3, "kept": false, "decision": "topic_cap", "reason": "3 to 5: administrative immigration procedure change allowing digital boarding passes; practical notice of little depth, single source."}
+{"stage": "select", "id": "f89f4f2eec976f83", "topic": "India", "score": 3, "kept": false, "decision": "topic_cap", "reason": "3 to 5: Karnataka excise revenue figures for New Year's period; local routine statistic, single source."}
+{"stage": "select", "id": "6e1b80684c25be15", "topic": "World", "score": 3, "kept": false, "decision": "topic_cap", "reason": "3 to 5: Train service resumption on Bangladesh routes after a short suspension; minor, single source."}
+{"stage": "select", "id": "c73fd008df68f072", "topic": "World", "score": 3, "kept": false, "decision": "topic_cap", "reason": "3 to 5: weather event in Los Angeles, a single source; a storm alert with little lasting use to the reader."}
+{"stage": "select", "id": "1bd93fa1f1ff3df3", "topic": "India", "score": 3, "kept": false, "decision": "topic_cap", "reason": "3 to 5: UP political statements on UGC equity rules and reservation ahead of an election, routine political rhetoric; single source."}
+{"stage": "select", "id": "38cf3dadcbeb7820", "topic": "Tech", "score": 3, "kept": false, "decision": "cap", "reason": "3 to 5: a book feature on NSA's historical computing women; soft human-interest with no new event."}
+{"stage": "select", "id": "57f62474d7ba6292", "topic": "India", "score": 3, "kept": false, "decision": "topic_cap", "reason": "3 to 5: administrative recruitment arrangement for local bodies in Tamil Nadu."}
+{"stage": "select", "id": "a3ef6bd8eaf389a1", "topic": "India", "score": 3, "kept": false, "decision": "topic_cap", "reason": "3 to 5: local administrative notice about free metro passes for school arts fest students."}
+{"stage": "select", "id": "b8ca9fcf3e8fe8af", "topic": "India", "score": 3, "kept": false, "decision": "topic_cap", "reason": "3 to 5: state minister's routine promise to act against finance firms harassing farmers, a statement rather than a policy change"}
+{"stage": "select", "id": "339ef0d128b7d515", "topic": "World", "score": 3, "kept": false, "decision": "topic_cap", "reason": "3 to 5: Feature on Pakistan's cashless Islamabad plan and hurdles, with an India UPI comparison; soft analysis with no clear new event."}
+{"stage": "select", "id": "3678322eedd16dcf", "topic": "Economy", "score": 3, "kept": false, "decision": "cap", "reason": "3 to 5: RBI Governor interview remarks on cyber threats and gold loans; a routine statement with no concrete decision."}
+{"stage": "select", "id": "ba6ec2e4570ad5e4", "topic": "Sports", "score": 3, "kept": false, "decision": "cap", "reason": "3 to 5: cricket quote about a possible Test debut in a series decider; a preview-style quote, single source"}
+{"stage": "select", "id": "7b3ce7fa57a3085a", "topic": "India", "score": 3, "kept": false, "decision": "topic_cap", "reason": "3 to 5: Aadhaar free email update waiver deadline; practical notice of limited interest, single source."}
+{"stage": "select", "id": "5d645eae3d8c311d", "topic": "Business", "score": 3, "kept": false, "decision": "cap", "reason": "3 to 5: airline CEO's general comments on customer experience, no concrete new development."}
+{"stage": "select", "id": "2c4df5dc3c3097d3", "topic": "Science", "score": 3, "kept": false, "decision": "cap", "reason": "3 to 5: Local wildlife trust plan to return beavers to a county in 2027; a soft nature feature with little use."}
+{"stage": "select", "id": "1f9d3882a68b5d0e", "topic": "Science", "score": 3, "kept": false, "decision": "cap", "reason": "3 to 5: Anniversary feature on the first usable nuclear electricity in 1951, a historical human-interest piece with no new development; single source."}
+{"stage": "select", "id": "ad8a6c94e6c0c413", "topic": "World", "score": 3, "kept": false, "decision": "topic_cap", "reason": "3 to 5: Moroccan ambassador interview on India ties, a routine diplomatic statement with little new."}
+{"stage": "select", "id": "bf05d16b6cfe6a98", "topic": "World", "score": 3, "kept": false, "decision": "topic_cap", "reason": "3 to 5: explainer on China's coal mine safety regulation; informative but narrow and of little use to the reader"}
+{"stage": "select", "id": "31c80ea871a0301f", "topic": "India", "score": 3, "kept": false, "decision": "topic_cap", "reason": "3 to 5: Profile of a newly appointed Delhi High Court Chief Justice; a person picked for a post, little use to the reader."}
+{"stage": "select", "id": "0e9d51a9b699bab5", "topic": "World", "score": 3, "kept": false, "decision": "topic_cap", "reason": "3 to 5: planning commission approves Trump's DC golf course project amid opposition; a local US matter of little use to the reader, single source."}
+{"stage": "select", "id": "dd90f3e221ef9d38", "topic": "Business", "score": 3, "kept": false, "decision": "cap", "reason": "3 to 5: weekly roundup of numbers covering gold loans, Jio Allianz insurance entry and data centres, a digest of mixed items with little depth."}
+{"stage": "select", "id": "d815ab748139325e", "topic": "Sports", "score": 2, "kept": false, "decision": "cap", "reason": "0 to 2: Farke quote on Calvert-Lewin, a manager's comment; football but quote-only piece."}
+{"stage": "select", "id": "4dc60b23c982852c", "topic": "Sports", "score": 2, "kept": false, "decision": "cap", "reason": "0 to 2: Rose Bowl postponement due to weather; American college football event, not cricket or football, so excluded by rule is not triggered but it is a minor sports item with little relevance."}
+{"stage": "select", "id": "00ec41651e6f5be9", "topic": "India", "score": 2, "kept": false, "decision": "topic_cap", "reason": "0 to 2: local drowning incident in Kollam with no wider relevance; single source."}
+{"stage": "select", "id": "f393da0878250fbe", "topic": "India", "score": 2, "kept": false, "decision": "topic_cap", "reason": "0 to 2: Local New Year transport ridership figures in Kochi; minor local item, single source."}
+{"stage": "select", "id": "cc2d3aec84e74d0d", "topic": "India", "score": 2, "kept": false, "decision": "topic_cap", "reason": "0 to 2: local civic road-works notice in Chennai, single source."}
+{"stage": "select", "id": "ae9d3cff72bcc042", "topic": "India", "score": 2, "kept": false, "decision": "topic_cap", "reason": "0 to 2: local civic cleanup notice after New Year celebrations in Bengaluru."}
+{"stage": "select", "id": "bb8aadcfff8cdf89", "topic": "India", "score": 2, "kept": false, "decision": "topic_cap", "reason": "0 to 2: New Year's Eve crowd footfall in a Bengaluru neighbourhood, local human-interest item with no lasting relevance"}
+{"stage": "select", "id": "77bbffa2cdc52d2e", "topic": "India", "score": 2, "kept": false, "decision": "topic_cap", "reason": "0 to 2: New Year celebrations feature in Hyderabad; festive human-interest piece with no news value."}
+{"stage": "select", "id": "fbdded8d2a768d80", "topic": "India", "score": 2, "kept": false, "decision": "topic_cap", "reason": "0 to 2: A party meeting announcing it will chalk out a political roadmap is a planned event with no substantive news content; single source, no new fact."}
+{"stage": "select", "id": "0ff70ad73e665745", "topic": "India", "score": 2, "kept": false, "decision": "topic_cap", "reason": "0 to 2: human-interest incident of a near snakebite at a facility in Kozhikode; no wider relevance, single source."}
+{"stage": "select", "id": "89cc7e04822060f7", "topic": "India", "score": 2, "kept": false, "decision": "topic_cap", "reason": "0 to 2: local civic infrastructure notice about storm water drainage masterplan"}
+{"stage": "select", "id": "1fc43612db43e507", "topic": "India", "score": 2, "kept": false, "decision": "topic_cap", "reason": "0 to 2: Belagavi minister asks officers to resolve public issues, a routine administrative statement; single source, no description."}
+{"stage": "select", "id": "825214809b0bf5bc", "topic": "India", "score": 2, "kept": false, "decision": "topic_cap", "reason": "0 to 2: political remark by one figure about a hypothetical offer, no concrete new development"}
+{"stage": "select", "id": "e8a9cb746fedd392", "topic": "India", "score": 2, "kept": false, "decision": "topic_cap", "reason": "0 to 2: Telangana police chief's routine priorities statement for the year, a generic statement with no news."}
+{"stage": "select", "id": "cdb64ad7b9b723f1", "topic": "World", "score": 2, "kept": false, "decision": "topic_cap", "reason": "0 to 2: routine UK weather warning for New Year's Day."}
+{"stage": "select", "id": "b47a8014a9413918", "topic": "World", "score": 2, "kept": false, "decision": "topic_cap", "reason": "0 to 2: soft human-interest feature on Russians' outlook for 2027, single source, no new fact"}
+{"stage": "select", "id": "7c2a7dc820cc55c4", "topic": "Economy", "score": 2, "kept": false, "decision": "cap", "reason": "0 to 2: Budget expectations piece listing wishes of different groups; preview with no new decision."}
+{"stage": "select", "id": "2e1d2af3602328b6", "topic": "Tech", "score": 2, "kept": false, "decision": "cap", "reason": "0 to 2: Trend commentary piece on physical AI with no concrete new development."}
+{"stage": "select", "id": "c542652fb3ac6213", "topic": "World", "score": 2, "kept": false, "decision": "topic_cap", "reason": "0 to 2: photo feature of New Year celebrations around the world, soft human-interest with no news"}
+{"stage": "select", "id": "3a953ea4e6548eed", "topic": "Sports", "score": 2, "kept": false, "decision": "cap", "reason": "0 to 2: a listing page of transfer deals; schedule-like noise with no specific new signing reported."}
+{"stage": "select", "id": "acdd2b0c4d5bd78a", "topic": "Economy", "score": 2, "kept": false, "decision": "cap", "reason": "0 to 2: explainer on TReDS platforms, a niche product of limited interest; it explains but is thin for the reader."}
+{"stage": "select", "id": "715ff12c77afefb1", "topic": "Science", "score": 2, "kept": false, "decision": "cap", "reason": "0 to 2: Brief meteor shower notice with no substantive detail, single source."}
+{"stage": "select", "id": "856396e56e7bf7de", "topic": "Business", "score": 2, "kept": false, "decision": "cap", "reason": "0 to 2: promotional-style report of food delivery order volumes on New Year's Eve with no substantive news"}
+{"stage": "select", "id": "d2d0355f60735a8e", "topic": "World", "score": 2, "kept": false, "decision": "topic_cap", "reason": "0 to 2: Zelenskyy speech on wartime accomplishments, mostly promotional rhetoric with no clear new event."}
+{"stage": "select", "id": "b8c7e32fbbf06386", "topic": "Sports", "score": 1, "kept": false, "decision": "threshold", "reason": "0 to 2: manager's comment on a midfielder's role, a quote piece with no new event"}
+{"stage": "select", "id": "7b452113fee8ac06", "topic": "Sports", "score": 1, "kept": false, "decision": "threshold", "reason": "0 to 2: Football interview about death threats against a player's family; a human-interest quote piece, not a result or signing."}
+{"stage": "select", "id": "c1ee882237762945", "topic": "Sports", "score": 1, "kept": false, "decision": "threshold", "reason": "0 to 2: transfer gossip roundup with dismissed rumours, no new fact"}
+{"stage": "select", "id": "56b7a8fc52affde4", "topic": "India", "score": 1, "kept": false, "decision": "threshold", "reason": "0 to 2: event opening promo for a cultural festival with no substantive news."}
+{"stage": "select", "id": "f8e036445973fc17", "topic": "India", "score": 1, "kept": false, "decision": "threshold", "reason": "0 to 2: Promotional partnership announcement from a mental health NGO; no real news."}
+{"stage": "select", "id": "345351261aefe39d", "topic": "World", "score": 1, "kept": false, "decision": "threshold", "reason": "0 to 2: New Year celebrations coverage with general reflections; no news of substance."}
+{"stage": "select", "id": "2d957855640fdd59", "topic": "India", "score": 1, "kept": false, "decision": "threshold", "reason": "0 to 2: Generic remark by a police chief about embracing AI; routine statement with no new fact."}
+{"stage": "select", "id": "621db9b953220a65", "topic": "Sports", "score": 1, "kept": false, "decision": "threshold", "reason": "0 to 2: football manager quote on contract talks; comment with no new fact."}
+{"stage": "select", "id": "f80ab14e6c09ec00", "topic": "Business", "score": 1, "kept": false, "decision": "threshold", "reason": "0 to 2: Promotional-style New Year's Eve shopping statistics from a quick-commerce app; no real news."}
+{"stage": "select", "id": "2ba741122e35697a", "topic": "Science", "score": 1, "kept": false, "decision": "threshold", "reason": "0 to 2: Entertainment trailer promotion for a TV series, not of interest to the reader."}
+{"stage": "select", "id": "8c94103b403fbbed", "topic": "Sports", "score": 1, "kept": false, "decision": "threshold", "reason": "0 to 2: manager comment on a chat with a rival manager, a quote piece with no new fact"}
+{"stage": "select", "id": "d0d03eb61bc26c92", "topic": "World", "score": 1, "kept": false, "decision": "threshold", "reason": "0 to 2: opinion essay on the changing role of the state, no news."}
+{"stage": "select", "id": "d79589856710c3f7", "topic": "Economy", "score": 1, "kept": false, "decision": "threshold", "reason": "0 to 2: daily fuel price listing with no change, routine."}
+{"stage": "select", "id": "7714b965e21bb8a6", "topic": "World", "score": 6, "kept": false, "decision": "no_new_fact", "reason": "6: On-the-ground look at the Havana shipyard hit by US strikes; a continuation of yesterday's Cuba strike story with vivid detail but no major new development."}
+{"stage": "select", "id": "6b68004cc3af767d", "topic": "World", "score": 6, "kept": false, "decision": "no_new_fact", "reason": "6: continuing trade story; Trump raised auto tariffs on Canada, already covered yesterday with the 35% rate, so only a narrow update."}
+{"stage": "select", "id": "8b7ad5a4aec9faa0", "topic": "India", "score": 5, "kept": false, "decision": "excluded", "reason": "3 to 5: arrest of an accused in Manipur ethnic violence; it is a criminal case arrest so excluded"}
+{"stage": "select", "id": "6d98d6bf869ee6a7", "topic": "World", "score": 5, "kept": false, "decision": "no_new_fact", "reason": "3 to 5: human-interest account of villagers digging for avalanche survivors, continuing the Gurez avalanche story with no major new fact."}
+{"stage": "select", "id": "d2a4add3cbd673fc", "topic": "India", "score": 5, "kept": false, "decision": "no_new_fact", "reason": "3 to 5: follow-up on the Gurez avalanche, kin fears and shortages; continues the avalanche story with no clear new official fact."}
+{"stage": "select", "id": "f5626b0be85658ff", "topic": "World", "score": 4, "kept": false, "decision": "excluded", "reason": "3 to 5: Accidental truck explosion in New York injuring eight; a local incident, and its main subject is an accidental blast so it is not excluded as crime."}
+{"stage": "select", "id": "c3d603082c64d634", "topic": "India", "score": 4, "kept": false, "decision": "excluded", "reason": "3 to 5: road accident killing seven pilgrims; crime-adjacent fatal incident treated as a tragic accident, single source, excluded as crime-related"}
+{"stage": "select", "id": "8c8c54f259cef2d0", "topic": "India", "score": 3, "kept": false, "decision": "no_new_fact", "reason": "3 to 5: human-interest feature on locals helping stranded tourists in snow"}
+{"stage": "select", "id": "5256287666c7d976", "topic": "World", "score": 3, "kept": false, "decision": "no_new_fact", "reason": "3 to 5: explainer on whether US strikes on Cuba violated international law; analysis piece that informs, but adds no new fact."}
+{"stage": "select", "id": "9bc1ace059a62476", "topic": "India", "score": 2, "kept": false, "decision": "excluded", "reason": "0 to 2: cybercrime arrest in the SBI data theft case, a criminal case story."}
+{"stage": "select", "id": "81854beb2ec821e0", "topic": "India", "score": 2, "kept": false, "decision": "excluded", "reason": "0 to 2: Court revives a 1988 case involving an alleged assault and arson against a politician; this is a criminal case, so excluded."}
+{"stage": "select", "id": "d431bb9937ef4d50", "topic": "World", "score": 2, "kept": false, "decision": "excluded", "reason": "0 to 2: celebratory gunfire shootings in Texas; crime-related story, excluded."}
+{"stage": "select", "id": "a0157030760684dc", "topic": "India", "score": 2, "kept": false, "decision": "excluded", "reason": "0 to 2: crime story (CBI bribery arrests), excluded and low value; single source."}
+{"stage": "select", "id": "91ea6e320d9d76f5", "topic": "Business", "score": 2, "kept": false, "decision": "excluded", "reason": "0 to 2: celebrity net-worth comparison about Elon Musk, gossip-style framing with no real new development."}
+{"stage": "select", "id": "9b705b50fc70ca7e", "topic": "India", "score": 2, "kept": false, "decision": "excluded", "reason": "0 to 2: road accident killing seven pilgrims, a crime-adjacent tragedy with no wider policy angle, single source."}
+{"stage": "select", "id": "b37aa0ea70eb5374", "topic": "India", "score": 2, "kept": false, "decision": "excluded", "reason": "0 to 2: bomb threat hoax emails to a bank and government offices; crime/security incident with no lasting news value, single source"}
+{"stage": "select", "id": "3c6c6d25411f2990", "topic": "India", "score": 2, "kept": false, "decision": "excluded", "reason": "0 to 2: viral social media reaction to a YouTuber's remark on late-night work; commentary with no news."}
+{"stage": "select", "id": "1984753508a37317", "topic": "Sports", "score": 1, "kept": false, "decision": "excluded", "reason": "0 to 2: Everton manager Moyes quoted on survival chances, a reaction piece with no new fact; lowered by the no-news rule."}
+{"stage": "select", "id": "9099e6f2d8884bdf", "topic": "India", "score": 1, "kept": false, "decision": "excluded", "reason": "0 to 2: routine local police arrest for possession of ganja, crime story with no wider interest."}
+{"stage": "select", "id": "9efd3e44f0bd980c", "topic": "India", "score": 1, "kept": false, "decision": "excluded", "reason": "0 to 2: promotion for a Kannada film premiere show, event promo and celebrity-adjacent."}
+{"stage": "select", "id": "e7294f074c8c9694", "topic": "India", "score": 1, "kept": false, "decision": "excluded", "reason": "0 to 2: local road accidents in Bengaluru with three dead, a local notice-level item and crime-adjacent."}
+{"stage": "select", "id": "258c9373fbe8b411", "topic": "Sports", "score": 1, "kept": false, "decision": "excluded", "reason": "0 to 2: Preview-style commentary on the Scottish Premiership's league standings and relegation battle, with no concrete new fact; single source."}
+{"stage": "select", "id": "4260fc5f8b310c9e", "topic": "World", "score": 1, "kept": false, "decision": "excluded", "reason": "0 to 2: celebrity-style speculation about the Russian president's looks; gossip with no news."}
+{"stage": "select", "id": "9c4ec587a9cf5d5d", "topic": "Sports", "score": 1, "kept": false, "decision": "excluded", "reason": "0 to 2: football preview and analysis of overperforming clubs, no new fact, a preview piece."}
+{"stage": "select", "id": "54d0bb1d53008028", "topic": "India", "score": 1, "kept": false, "decision": "excluded", "reason": "0 to 2: celebrity assault charges against an actor; celebrity and crime, excluded."}
+{"stage": "select", "id": "b1f83c0b38877dcb", "topic": "Sports", "score": 1, "kept": false, "decision": "excluded", "reason": "0 to 2: Big Bash League scorecard, a non-cricket-league match report with no substantive news for the reader; excluded as a result summary of a league outside the reader's core interest."}
+{"stage": "select", "id": "e38a155fdbc7b2fd", "topic": "India", "score": 0, "kept": false, "decision": "excluded", "reason": "0 to 2: a local murder in Madurai, crime story excluded."}
+{"stage": "select", "id": "0243203ca00ede0e", "topic": "Sports", "score": 0, "kept": false, "decision": "excluded", "reason": "0 to 2: scorecard-style match report for Big Bash League, a cricket league; routine live scorecard with no analysis, single source."}
+{"stage": "thin_check", "id": "53a603f20a98703a", "topic": "World", "score": 8, "kept": false, "decision": "thin_source", "reason": "10 words of source text, under 40 (RSS text only)"}
+{"stage": "thin_check", "id": "3e368d43f10072b3", "topic": "World", "score": 8, "kept": false, "decision": "thin_source", "reason": "13 words of source text, under 40 (RSS text only)"}
+{"stage": "thin_check", "id": "1e1d4354adbec534", "topic": "India", "score": 8, "kept": false, "decision": "thin_source", "reason": "14 words of source text, under 40 (RSS text only)"}
+{"stage": "thin_check", "id": "1957810e286e55ca", "topic": "World", "score": 7, "kept": false, "decision": "thin_source", "reason": "20 words of source text, under 40 (RSS text only)"}
+{"stage": "thin_check", "id": "07e3895d06735b23", "topic": "India", "score": 7, "kept": false, "decision": "thin_source", "reason": "30 words of source text, under 40 (RSS text only)"}
+{"stage": "thin_check", "id": "649c96f7cfb667f5", "topic": "Business", "score": 7, "kept": false, "decision": "thin_source", "reason": "38 words of source text, under 40 (RSS text only)"}
+{"stage": "thin_check", "id": "5d69bd53788fc866", "topic": "World", "score": 7, "kept": false, "decision": "thin_source", "reason": "27 words of source text, under 40 (RSS text only)"}
+{"stage": "thin_check", "id": "85e8ace5677dbaa8", "topic": "World", "score": 7, "kept": false, "decision": "thin_source", "reason": "29 words of source text, under 40 (RSS text only)"}
+{"stage": "thin_check", "id": "8fb063ec5c0c6bfc", "topic": "Economy", "score": 7, "kept": false, "decision": "thin_source", "reason": "20 words of source text, under 40 (RSS text only)"}
+{"stage": "thin_check", "id": "17be73bd569c2e1e", "topic": "World", "score": 7, "kept": false, "decision": "thin_source", "reason": "34 words of source text, under 40 (RSS text only)"}
+{"stage": "thin_check", "id": "7dc5b586b8ab0ba4", "topic": "Economy", "score": 7, "kept": false, "decision": "thin_source", "reason": "27 words of source text, under 40 (RSS text only)"}
+{"stage": "thin_check", "id": "44e03b31e09b83bf", "topic": "Economy", "score": 7, "kept": false, "decision": "thin_source", "reason": "23 words of source text, under 40 (RSS text only)"}
+{"stage": "thin_check", "id": "df6bb8b20a0f0c23", "topic": "India", "score": 6, "kept": false, "decision": "thin_source", "reason": "33 words of source text, under 40 (RSS text only)"}
+{"stage": "summarise", "id": "833c886cffe13f78", "topic": "Science", "score": 6, "kept": false, "decision": "summary_failed", "reason": "summarise call summarise-833c886cffe13f78 failed twice: SummaryLengthError: headline: 13 words, allowed 1 to 12 words"}
+{"stage": "thin_check", "id": "7b6810fcd43f867a", "topic": "World", "score": 7, "kept": false, "decision": "thin_source", "reason": "16 words of source text, under 40 (RSS text only)"}
+{"stage": "promote", "id": "7b6810fcd43f867a", "topic": "World", "score": 7, "kept": false, "decision": "reserve_unused", "reason": "thin_source"}
+{"stage": "promote", "id": "cd2e8374127ef3b1", "topic": "World", "score": 6, "kept": true, "decision": "promoted", "reason": "promoted"}
+{"stage": "thin_check", "id": "3072c6463ed23761", "topic": "World", "score": 6, "kept": false, "decision": "thin_source", "reason": "27 words of source text, under 40 (RSS text only)"}
+{"stage": "promote", "id": "3072c6463ed23761", "topic": "World", "score": 6, "kept": false, "decision": "reserve_unused", "reason": "thin_source"}
+{"stage": "thin_check", "id": "0ecc197e2aae4305", "topic": "World", "score": 6, "kept": false, "decision": "thin_source", "reason": "33 words of source text, under 40 (RSS text only)"}
+{"stage": "promote", "id": "0ecc197e2aae4305", "topic": "World", "score": 6, "kept": false, "decision": "reserve_unused", "reason": "thin_source"}
+{"stage": "thin_check", "id": "a7588bda4874dc9f", "topic": "India", "score": 6, "kept": false, "decision": "thin_source", "reason": "14 words of source text, under 40 (RSS text only)"}
+{"stage": "promote", "id": "a7588bda4874dc9f", "topic": "India", "score": 6, "kept": false, "decision": "reserve_unused", "reason": "thin_source"}
+{"stage": "summarise", "id": "dd32ebcf644560e7", "topic": "Tech", "score": 6, "kept": false, "decision": "summary_failed", "reason": "summarise call summarise-dd32ebcf644560e7 failed twice: SummaryLengthError: headline: 13 words, allowed 1 to 12 words; summary: 48 words, allowed 50 to 70 words"}
+{"stage": "promote", "id": "dd32ebcf644560e7", "topic": "Tech", "score": 6, "kept": false, "decision": "reserve_unused", "reason": "summary_failed"}
+{"stage": "promote", "id": "ce46579e79387d31", "topic": "Economy", "score": 6, "kept": true, "decision": "promoted", "reason": "promoted"}
+{"stage": "thin_check", "id": "d5aeb430eb646809", "topic": "India", "score": 6, "kept": false, "decision": "thin_source", "reason": "36 words of source text, under 40 (RSS text only)"}
+{"stage": "promote", "id": "d5aeb430eb646809", "topic": "India", "score": 6, "kept": false, "decision": "reserve_unused", "reason": "thin_source"}
+{"stage": "thin_check", "id": "e8d579796cd25c19", "topic": "World", "score": 6, "kept": false, "decision": "thin_source", "reason": "28 words of source text, under 40 (RSS text only)"}
+{"stage": "promote", "id": "e8d579796cd25c19", "topic": "World", "score": 6, "kept": false, "decision": "reserve_unused", "reason": "thin_source"}
+{"stage": "summarise", "id": "a5ccee3c710f198a", "topic": "World", "score": 6, "kept": false, "decision": "summary_failed", "reason": "summarise call summarise-a5ccee3c710f198a failed twice: SummaryLengthError: headline: 15 words, allowed 1 to 12 words"}
+{"stage": "promote", "id": "a5ccee3c710f198a", "topic": "World", "score": 6, "kept": false, "decision": "reserve_unused", "reason": "summary_failed"}
+{"stage": "promote", "id": "2e2676f3fd0cbfac", "topic": "Science", "score": 6, "kept": true, "decision": "promoted", "reason": "promoted"}
+{"stage": "thin_check", "id": "8e556f2d72f9a1d0", "topic": "Economy", "score": 6, "kept": false, "decision": "thin_source", "reason": "24 words of source text, under 40 (RSS text only)"}
+{"stage": "promote", "id": "8e556f2d72f9a1d0", "topic": "Economy", "score": 6, "kept": false, "decision": "reserve_unused", "reason": "thin_source"}
+{"stage": "promote", "id": "049cde0e9c57cc47", "topic": "World", "score": 6, "kept": true, "decision": "promoted", "reason": "promoted"}
+{"stage": "promote", "id": "07757c3540e9d493", "topic": "Economy", "score": 6, "kept": true, "decision": "promoted", "reason": "promoted"}
+{"stage": "thin_check", "id": "e7582a2b5cfa33ff", "topic": "Economy", "score": 6, "kept": false, "decision": "thin_source", "reason": "19 words of source text, under 40 (RSS text only)"}
+{"stage": "promote", "id": "e7582a2b5cfa33ff", "topic": "Economy", "score": 6, "kept": false, "decision": "reserve_unused", "reason": "thin_source"}
+{"stage": "thin_check", "id": "a2233d941daa26e2", "topic": "Economy", "score": 6, "kept": false, "decision": "thin_source", "reason": "18 words of source text, under 40 (RSS text only)"}
+{"stage": "promote", "id": "a2233d941daa26e2", "topic": "Economy", "score": 6, "kept": false, "decision": "reserve_unused", "reason": "thin_source"}
+{"stage": "thin_check", "id": "a3a4c47d483edbc8", "topic": "Economy", "score": 6, "kept": false, "decision": "thin_source", "reason": "24 words of source text, under 40 (RSS text only)"}
+{"stage": "promote", "id": "a3a4c47d483edbc8", "topic": "Economy", "score": 6, "kept": false, "decision": "reserve_unused", "reason": "thin_source"}
+{"stage": "thin_check", "id": "784547de39d0bf7d", "topic": "World", "score": 6, "kept": false, "decision": "thin_source", "reason": "20 words of source text, under 40 (RSS text only)"}
+{"stage": "promote", "id": "784547de39d0bf7d", "topic": "World", "score": 6, "kept": false, "decision": "reserve_unused", "reason": "thin_source"}
+{"stage": "thin_check", "id": "b4b83e2087513e7a", "topic": "Tech", "score": 6, "kept": false, "decision": "thin_source", "reason": "37 words of source text, under 40 (RSS text only)"}
+{"stage": "promote", "id": "b4b83e2087513e7a", "topic": "Tech", "score": 6, "kept": false, "decision": "reserve_unused", "reason": "thin_source"}
+{"stage": "thin_check", "id": "c63f789f31696e7c", "topic": "Business", "score": 6, "kept": false, "decision": "thin_source", "reason": "22 words of source text, under 40 (RSS text only)"}
+{"stage": "promote", "id": "c63f789f31696e7c", "topic": "Business", "score": 6, "kept": false, "decision": "reserve_unused", "reason": "thin_source"}

@@ -1,0 +1,284 @@
+{
+  "reserves": [
+    {
+      "cluster_id": "7b6810fcd43f867a",
+      "story_id": "7b6810fcd43f867a",
+      "topic": "World",
+      "score": 7,
+      "is_update": true,
+      "new_fact": "Tehran is seeking regional talks.",
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/trump-says-nothing-imminent-on-iran-strikes-as-tehran-seeks-regional-talks/article71878970.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "cd2e8374127ef3b1",
+      "story_id": "cd2e8374127ef3b1",
+      "topic": "World",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/cv4gg681zw37o?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "3072c6463ed23761",
+      "story_id": "3072c6463ed23761",
+      "topic": "World",
+      "score": 6,
+      "is_update": true,
+      "new_fact": "Cuba says drones built at the bombed military site were strictly for defence, disputing the US claim.",
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/cuba-says-drones-built-at-bombed-military-site-were-strictly-for-defense/article71881458.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "0ecc197e2aae4305",
+      "story_id": "0ecc197e2aae4305",
+      "topic": "World",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/un-force-begins-orderly-withdrawal-from-lebanon/article71881411.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "a7588bda4874dc9f",
+      "story_id": "a7588bda4874dc9f",
+      "topic": "India",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (national)",
+          "url": "https://www.thehindu.com/news/national/mumbai-ahmedabad-bullet-train-project-first-stretch-to-be-opened-for-public-in-2027-second-half/article71880692.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "dd32ebcf644560e7",
+      "story_id": "dd32ebcf644560e7",
+      "topic": "Tech",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/world/why-cant-china-make-its-own-nvidia-the-four-big-challenges-holding-back-its-ai-chip-ambitions-11798817209209.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "ce46579e79387d31",
+      "story_id": "ce46579e79387d31",
+      "topic": "Economy",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/govt-cuts-windfall-tax-on-diesel-exports-to-zero-11798811071979.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "d5aeb430eb646809",
+      "story_id": "d5aeb430eb646809",
+      "topic": "India",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/cities/Delhi/families-of-indians-trapped-in-russian-military-service-protest-at-ramlila-maidan-seek-safe-return-of-loved-ones/article71879187.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "e8d579796cd25c19",
+      "story_id": "e8d579796cd25c19",
+      "topic": "World",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/nigeria-recalls-un-envoy-over-cuba-remarks/article71880257.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "a5ccee3c710f198a",
+      "story_id": "a5ccee3c710f198a",
+      "topic": "World",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/pakistan-warns-afghan-taliban-of-retribution-if-it-continues-to-harbour-terrorist-groups/article71880205.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "2e2676f3fd0cbfac",
+      "story_id": "2e2676f3fd0cbfac",
+      "topic": "Science",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Ars Technica",
+          "url": "https://arstechnica.com/science/2027/01/strange-prehistoric-squid-was-the-chonkiest-of-its-kind/"
+        }
+      ]
+    },
+    {
+      "cluster_id": "8e556f2d72f9a1d0",
+      "story_id": "8e556f2d72f9a1d0",
+      "topic": "Economy",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (business)",
+          "url": "https://www.thehindu.com/business/Economy/gst-collections-december-data/article71879452.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "049cde0e9c57cc47",
+      "story_id": "049cde0e9c57cc47",
+      "topic": "World",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/us-news/trump-signs-order-to-prohibit-money-transfers-to-somalia-11798791554056.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "07757c3540e9d493",
+      "story_id": "07757c3540e9d493",
+      "topic": "Economy",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/gst-collections-december-gst-revenue-april-december-collections-import-revenue-domestic-gst-finance-ministry-11798787947291.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "e7582a2b5cfa33ff",
+      "story_id": "e7582a2b5cfa33ff",
+      "topic": "Economy",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (business)",
+          "url": "https://www.thehindu.com/business/Economy/atf-price-cut-no-change-in-lpg-rates/article71878892.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "a2233d941daa26e2",
+      "story_id": "a2233d941daa26e2",
+      "topic": "Economy",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (business)",
+          "url": "https://www.thehindu.com/business/Economy/new-rbi-rules-from-january-1-key-changes-for-bank-customers-and-borrowers/article71877827.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "a3a4c47d483edbc8",
+      "story_id": "a3a4c47d483edbc8",
+      "topic": "Economy",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (business)",
+          "url": "https://www.thehindu.com/business/upi-transactions-hit-record-high-of-324-lakh-crore-in-december/article71879279.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "784547de39d0bf7d",
+      "story_id": "784547de39d0bf7d",
+      "topic": "World",
+      "score": 6,
+      "is_update": true,
+      "new_fact": "China has vowed countermeasures against the US law.",
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/china-vows-countermeasures-over-us-law-banning-chinese-cars/article71879122.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "b4b83e2087513e7a",
+      "story_id": "b4b83e2087513e7a",
+      "topic": "Tech",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/taiwan-made-and-china-made-are-different-must-not-be-confused-president-lai-ching-te-after-trumps-remark/article71879005.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "c63f789f31696e7c",
+      "story_id": "c63f789f31696e7c",
+      "topic": "Business",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (business)",
+          "url": "https://www.thehindu.com/business/markets/indian-rupee-us-dollar-forex-markets-on-january-1-20278/article71879054.ece"
+        }
+      ]
+    }
+  ]
+}

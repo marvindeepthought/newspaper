@@ -1,0 +1,173 @@
+{
+  "schema_version": 1,
+  "edition_date": "2027-01-02",
+  "edition_version": 1,
+  "published_at": "2027-01-02T05:07:56+05:30",
+  "stories": [
+    {
+      "id": "833c12ce50fab1ba",
+      "headline": "Leeds United beat Everton 3-1 to go fourth in Premier League",
+      "summary": "Leeds United beat struggling Everton 3-1 in the Premier League and moved up to fourth in the table. Dominic Calvert-Lewin scored against his former side. The result adds more pressure on Everton manager David Moyes, according to the BBC's match preview text. No further details of the match were available in the source.",
+      "why": null,
+      "topic": "Sports",
+      "score": 7,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "BBC Football",
+          "url": "https://www.bbc.co.uk/sport/football/videos/cwkggnxm5n25o?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "id": "87296f79a4293fed",
+      "headline": "Kashmir avalanche death toll rises to 72, 10 still missing",
+      "summary": "Police say at least 72 people have died and 10 are missing after several avalanches in Gurez valley, Indian-administered Kashmir. One avalanche killed at least 47 in GG Sheikh village; 13 bodies were recovered in Abdulhan. The army opened a route to the village, but snow has halted rescue for the day. About 120 people were evacuated Friday.",
+      "why": "Heavy snow has cut off villages and blocked roads, slowing rescue. More snowfall is forecast across the Himalayas. Residents protested in Bandipora, alleging official lapses; the government has not commented.",
+      "topic": "India",
+      "score": 7,
+      "is_update": true,
+      "sources": [
+        {
+          "name": "BBC Science",
+          "url": "https://www.bbc.co.uk/news/articles/cw0778394981o?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "id": "a08fc77b25e88c19",
+      "headline": "Gurez avalanche: 31 dead, 25 missing as rescuers struggle with snow",
+      "summary": "Rescuers are still trying to reach GG Sheikh village in Kashmir's Gurez valley, where an avalanche has killed at least 31 people, officials said. Another 25 are missing and one child was rescued alive. Heavy snow and poor visibility are stopping helicopters from landing, so police teams are trying to reach the village on foot.",
+      "why": "Chief Minister Omar Abdullah said early indications suggest the toll could reach around 60. The avalanche follows others across the Himalayas, with at least 23 weather-related deaths earlier in Jammu and Kashmir and Ladakh, and more snowfall is forecast.",
+      "topic": "India",
+      "score": 7,
+      "is_update": true,
+      "sources": [
+        {
+          "name": "BBC Science",
+          "url": "https://www.bbc.co.uk/news/articles/cwlyy8dexke3o?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "id": "cd2e8374127ef3b1",
+      "headline": "UK temporarily withdraws embassy staff from Iran as a precaution",
+      "summary": "The British Foreign Office said staff at its Tehran embassy have been temporarily withdrawn on security grounds, and the embassy will operate remotely. The move was announced before reports of explosions in several Iranian cities. Trump said on Thursday nothing imminent was planned against Iran, while Iran's foreign minister said its forces were \"locked and loaded\".",
+      "why": null,
+      "topic": "World",
+      "score": 6,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/cv4gg681zw37o?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "id": "d93123ff018349b4",
+      "headline": "Judge rules AI cannot sign or issue official proceedings without independent verification",
+      "summary": "Justice N.V. Shravan Kumar has made it clear that allowing artificial intelligence to digitally sign or issue official proceedings on behalf of a competent authority cannot be permitted. This applies where there is no independent verification and no application of mind. The judge also laid down protocols that authorities must follow when using AI.",
+      "why": null,
+      "topic": "India",
+      "score": 6,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "The Hindu (national)",
+          "url": "https://www.thehindu.com/news/national/telangana/officer-passing-orders-using-ai-is-responsible-for-legality-consequences-hc/article71881214.ece"
+        }
+      ]
+    },
+    {
+      "id": "0ae8e84e721fd747",
+      "headline": "India cuts duties on UK Scotch and cars from 1 January 2027",
+      "summary": "India will roll out the second phase of India-UK trade pact tariff concessions from 1 January 2027, a Finance Ministry notification dated December 30 said. Duties fall on British whisky, beer, rum, gin and vodka, and annual import quotas for UK-made cars rise. Combined duty on bulk Scotch drops from 75% to 71.1%.",
+      "why": "Indian buyers may get wider access to premium imported spirits and cars. Separate tariff cuts under India's trade pacts with EFTA nations, New Zealand and Australia also take effect from the same date.",
+      "topic": "Business",
+      "score": 6,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "Livemint (economy)",
+          "url": "https://www.livemint.com/economy/imported-scotch-whisky-vodka-gin-to-cost-less-india-slashes-duties-on-uk-liquor-as-phase-2-of-trade-deal-kicks-in-11798823831043.html"
+        }
+      ]
+    },
+    {
+      "id": "8c602ccee1640524",
+      "headline": "Bacteria, even dead ones, can reset body clocks in cells, study finds",
+      "summary": "Researchers at the University of Edinburgh and UC Santa Cruz found that bacteria can shift the 24-hour clocks of cells in lab dishes. Boiled bacteria moved mouse cell clocks by as much as 12 hours. Human cells, plants and algae also responded, less strongly. The results come from cells and tissue slices, not living animals.",
+      "why": null,
+      "topic": "Science",
+      "score": 6,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "Ars Technica",
+          "url": "https://arstechnica.com/science/2027/01/bacterial-debris-can-reset-cells-internal-clocks/"
+        }
+      ]
+    },
+    {
+      "id": "ce46579e79387d31",
+      "headline": "India cuts windfall tax on diesel exports to zero",
+      "summary": "The finance ministry on Friday cut the windfall tax, or special additional excise duty, on diesel exports to zero with immediate effect. It had been 50 paise per litre for the past two weeks. The levy on petrol and aviation turbine fuel is already zero. The duty is reviewed every fortnight, and the cut follows a fall in global oil prices.",
+      "why": "The move eases export costs for Indian refiners. The industry body FIPI had asked the finance ministry to remove the levy, saying it eroded refiners' net realizations and international competitiveness. India exports around $45 billion worth of petroleum products annually.",
+      "topic": "Economy",
+      "score": 6,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/govt-cuts-windfall-tax-on-diesel-exports-to-zero-11798811071979.html"
+        }
+      ]
+    },
+    {
+      "id": "2e2676f3fd0cbfac",
+      "headline": "Fossil 'squid butt' from Wyoming identified as thickest belemnite ever found",
+      "summary": "Researchers led by Bill Wahl of the Wyoming Dinosaur Center have named Wyoteuthis linsterorum, an extinct squid relative from Jurassic Wyoming. Two specimens were CT scanned. The rostrum is 6 cm wide for a 10 cm length, thicker than any other belemnite. Researchers estimate the animal was about 60 cm long. Megateuthis giganteus remains the longest belemnite.",
+      "why": null,
+      "topic": "Science",
+      "score": 6,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "Ars Technica",
+          "url": "https://arstechnica.com/science/2027/01/strange-prehistoric-squid-was-the-chonkiest-of-its-kind/"
+        }
+      ]
+    },
+    {
+      "id": "049cde0e9c57cc47",
+      "headline": "Trump signs executive order banning money transfers to Somalia",
+      "summary": "President Donald Trump signed an executive order prohibiting money transfers to Somalia from or through the US, or from a US person anywhere. The White House said it aims to protect national security and stop resources reaching terrorists. Somalia urged the US to drop the plan, saying it would hurt its poorest households, and offered to cooperate on targeted measures.",
+      "why": "Remittances made up 24% of Somalia's GDP in 2025, its Foreign Ministry said. The World Bank says grants and remittances together were nearly half of output, so the ban could hit poor households in one of the world's most aid-dependent countries.",
+      "topic": "World",
+      "score": 6,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/us-news/trump-signs-order-to-prohibit-money-transfers-to-somalia-11798791554056.html"
+        }
+      ]
+    },
+    {
+      "id": "07757c3540e9d493",
+      "headline": "India's gross GST collections hit ₹19.10 trillion in April-December, up 15.8%",
+      "summary": "Gross GST collections were ₹19.10 trillion in April-December 2026, up 15.8% from ₹16.50 trillion a year earlier, provisional finance ministry data showed. December collections rose 24% to ₹2.16 trillion. Imports-related revenue grew 38.3% and domestic collections 17.9%. Cumulative collections are about 86% of FY26's record ₹22.27 trillion, with three months left.",
+      "why": "Strong GST receipts point to healthy tax revenue for the Centre and states. The current fiscal year is on course to pass last year's record, though an EY India tax partner said the test is whether momentum lasts through January to March.",
+      "topic": "Economy",
+      "score": 6,
+      "is_update": false,
+      "sources": [
+        {
+          "name": "Livemint (news)",
+          "url": "https://www.livemint.com/news/gst-collections-december-gst-revenue-april-december-collections-import-revenue-domestic-gst-finance-ministry-11798787947291.html"
+        }
+      ]
+    }
+  ]
+}

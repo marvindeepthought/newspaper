@@ -1,0 +1,284 @@
+{
+  "stories": [
+    {
+      "cluster_id": "53a603f20a98703a",
+      "story_id": "53a603f20a98703a",
+      "topic": "World",
+      "score": 8,
+      "is_update": true,
+      "new_fact": "Trump says the US struck Iran with missile, aerial and drone attacks, and Iranian state media reports explosions in Tehran and other cities.",
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/us-america-trump-israel-strikes-on-iran-on-january-2-2027-toll-updates/article71881679.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "3e368d43f10072b3",
+      "story_id": "3e368d43f10072b3",
+      "topic": "World",
+      "score": 8,
+      "is_update": true,
+      "new_fact": "US and Israel have launched fresh strikes on Iran, though the extent and targets are unclear.",
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/usa-america-israel-strike-iran-updates-january-2-2027/article71881676.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "1e1d4354adbec534",
+      "story_id": "1e1d4354adbec534",
+      "topic": "India",
+      "score": 8,
+      "is_update": true,
+      "new_fact": "Death toll rises to 72 and the J&K CM has ordered an inquiry into delays in mitigation works.",
+      "sources": [
+        {
+          "name": "The Hindu (national)",
+          "url": "https://www.thehindu.com/news/national/jammu-and-kashmir/jammu-kashmir-bandipora-gurez-avalanche-death-toll-rescue-operations-weather-today-live-updates-january-1-2027/article71878842.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "1957810e286e55ca",
+      "story_id": "1957810e286e55ca",
+      "topic": "World",
+      "score": 7,
+      "is_update": true,
+      "new_fact": "Pentagon is reportedly moving offensive military equipment into place for possible further strikes on Cuba.",
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/us-prepares-for-possible-second-round-of-strikes-in-cuba-wsj-reports/article71881530.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "833c12ce50fab1ba",
+      "story_id": "833c12ce50fab1ba",
+      "topic": "Sports",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "BBC Football",
+          "url": "https://www.bbc.co.uk/sport/football/videos/cwkggnxm5n25o?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "87296f79a4293fed",
+      "story_id": "87296f79a4293fed",
+      "topic": "India",
+      "score": 7,
+      "is_update": true,
+      "new_fact": "The death toll from the Kashmir avalanches has risen to at least 72 people.",
+      "sources": [
+        {
+          "name": "BBC Science",
+          "url": "https://www.bbc.co.uk/news/articles/cw0778394981o?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "a08fc77b25e88c19",
+      "story_id": "a08fc77b25e88c19",
+      "topic": "India",
+      "score": 7,
+      "is_update": true,
+      "new_fact": "Toll now at least 31 dead with dozens missing, as search and rescue continues.",
+      "sources": [
+        {
+          "name": "BBC Science",
+          "url": "https://www.bbc.co.uk/news/articles/cwlyy8dexke3o?at_medium=RSS&at_campaign=rss"
+        }
+      ]
+    },
+    {
+      "cluster_id": "07e3895d06735b23",
+      "story_id": "07e3895d06735b23",
+      "topic": "India",
+      "score": 7,
+      "is_update": true,
+      "new_fact": "Death toll has risen to 72 and 120 civilians have been evacuated by helicopter.",
+      "sources": [
+        {
+          "name": "The Hindu (national)",
+          "url": "https://www.thehindu.com/news/national/jammu-and-kashmir/avalanche-in-gurez-rescue-operations-gund-gul-sheikh-village-january-1-2027/article71879022.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "649c96f7cfb667f5",
+      "story_id": "649c96f7cfb667f5",
+      "topic": "Business",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (business)",
+          "url": "https://www.thehindu.com/business/adani-group-bets-100-billion-on-ai-data-centres-energy-and-manufacturing/article71881345.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "5d69bd53788fc866",
+      "story_id": "5d69bd53788fc866",
+      "topic": "World",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/eu-ban-on-russian-lng-imports-comes-into-effect/article71880752.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "85e8ace5677dbaa8",
+      "story_id": "85e8ace5677dbaa8",
+      "topic": "World",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/new-pakistani-airstrikes-in-afghanistan-many-killed-scores-injured/article71847749.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "8fb063ec5c0c6bfc",
+      "story_id": "8fb063ec5c0c6bfc",
+      "topic": "Economy",
+      "score": 7,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (business)",
+          "url": "https://www.thehindu.com/business/Economy/rbi-to-issue-10-and-20-denomination-notes-with-enhanced-security-features/article71879918.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "17be73bd569c2e1e",
+      "story_id": "17be73bd569c2e1e",
+      "topic": "World",
+      "score": 7,
+      "is_update": true,
+      "new_fact": "Iran will host a regional summit with mediators Qatar and Pakistan, date not yet fixed.",
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/iran-to-host-regional-summit-as-us-weighs-new-attacks/article71879716.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "7dc5b586b8ab0ba4",
+      "story_id": "7dc5b586b8ab0ba4",
+      "topic": "Economy",
+      "score": 7,
+      "is_update": true,
+      "new_fact": "The new back-series data shows the Modi government's second term had the second-slowest growth.",
+      "sources": [
+        {
+          "name": "The Hindu (business)",
+          "url": "https://www.thehindu.com/business/Economy/modis-first-term-saw-lowest-average-growth-since-1999-new-government-data-shows/article71876584.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "44e03b31e09b83bf",
+      "story_id": "44e03b31e09b83bf",
+      "topic": "Economy",
+      "score": 7,
+      "is_update": true,
+      "new_fact": "The White House fact sheet confirms duties on Canadian passenger cars and car parts rise to 35% from 25%.",
+      "sources": [
+        {
+          "name": "The Hindu (international)",
+          "url": "https://www.thehindu.com/news/international/trump-boosts-tariff-on-autos-from-canada-to-35-from-25-in-latest-protectionist-move/article71878826.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "d93123ff018349b4",
+      "story_id": "d93123ff018349b4",
+      "topic": "India",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (national)",
+          "url": "https://www.thehindu.com/news/national/telangana/officer-passing-orders-using-ai-is-responsible-for-legality-consequences-hc/article71881214.ece"
+        }
+      ]
+    },
+    {
+      "cluster_id": "833c886cffe13f78",
+      "story_id": "833c886cffe13f78",
+      "topic": "Science",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Ars Technica",
+          "url": "https://arstechnica.com/science/2027/01/exotic-quantum-vortexes-can-be-modeled-with-soap-bubbles/"
+        }
+      ]
+    },
+    {
+      "cluster_id": "0ae8e84e721fd747",
+      "story_id": "0ae8e84e721fd747",
+      "topic": "Business",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Livemint (economy)",
+          "url": "https://www.livemint.com/economy/imported-scotch-whisky-vodka-gin-to-cost-less-india-slashes-duties-on-uk-liquor-as-phase-2-of-trade-deal-kicks-in-11798823831043.html"
+        }
+      ]
+    },
+    {
+      "cluster_id": "8c602ccee1640524",
+      "story_id": "8c602ccee1640524",
+      "topic": "Science",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "Ars Technica",
+          "url": "https://arstechnica.com/science/2027/01/bacterial-debris-can-reset-cells-internal-clocks/"
+        }
+      ]
+    },
+    {
+      "cluster_id": "df6bb8b20a0f0c23",
+      "story_id": "df6bb8b20a0f0c23",
+      "topic": "India",
+      "score": 6,
+      "is_update": false,
+      "new_fact": null,
+      "sources": [
+        {
+          "name": "The Hindu (national)",
+          "url": "https://www.thehindu.com/news/national/centre-proposes-discounts-on-motor-insurance-premiums-for-safe-driving/article71880947.ece"
+        }
+      ]
+    }
+  ]
+}
